@@ -67,4 +67,22 @@ public class SceneTests
         Assert.Equal("s", loaded.Style);
         Assert.Null(store.Load("gibt-es-nicht"));
     }
+
+    [Fact]
+    public void ClearFinishedScenes_OpensAllAndReturnsFiles()
+    {
+        var project = new SceneProject { Name = "p" };
+        project.ApplyText("4 | eins\n5 | zwei");
+        project.Scenes[0].Clip = "szene-01.mp4";
+        project.Scenes[0].Thumbnail = "szene-01.png";
+        project.Scenes[0].Status = SceneStatus.Done;
+        project.Scenes[0].Seed = 42;
+
+        var files = project.ClearFinishedScenes();
+
+        Assert.Equal(["szene-01.mp4", "szene-01.png"], files);
+        Assert.All(project.Scenes, s => Assert.Equal(SceneStatus.Open, s.Status));
+        Assert.Equal(0, project.Scenes[0].Seed);
+        Assert.Equal("eins", project.Scenes[0].Prompt);
+    }
 }

@@ -139,12 +139,45 @@
                                 <TextBox Text="{Binding SceneStyle, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" MinHeight="40"
                                          AutomationProperties.Name="Stil" AutomationProperties.AutomationId="SceneStyle"
                                          ToolTip="z.B. „warm evening light, handheld camera, a golden retriever with a red collar“. Hält das Aussehen zusammen." />
-                                <TextBlock Text="Szenen (eine pro Zeile, wahlweise „5 | Prompt“ für 5 Sekunden)" Style="{StaticResource Text.Label}" Margin="0,10,0,4" />
-                                <TextBox Text="{Binding ScenesText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120"
-                                         MaxHeight="260" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" SpellCheck.IsEnabled="False"
-                                         AutomationProperties.Name="Szenen" AutomationProperties.AutomationId="ScenesText" />
+                                <DockPanel Margin="0,10,0,4">
+                                    <Button DockPanel.Dock="Right" Content="+" Command="{Binding AddSceneCommand}" Padding="10,2"
+                                            AutomationProperties.Name="Szene hinzufügen" AutomationProperties.AutomationId="SceneAdd" />
+                                    <TextBlock Text="Szenen" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding SceneEditors}" AutomationProperties.Name="Szenen bearbeiten"
+                                              AutomationProperties.AutomationId="SceneEditors">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:SceneEditorRow}">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="54" />
+                                                    <ColumnDefinition Width="62" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="38" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Number, StringFormat='Szene {0}'}" VerticalAlignment="Top" Margin="0,7,0,0"
+                                                           FontSize="{StaticResource FontSize.Small}" />
+                                                <TextBox Grid.Column="1" Text="{Binding SecondsText, UpdateSourceTrigger=PropertyChanged}" MaxLength="5"
+                                                         VerticalContentAlignment="Center" AutomationProperties.Name="Länge der Szene in Sekunden"
+                                                         ToolTip="2 bis 8 Sekunden. Komma oder Punkt als Dezimalzeichen." />
+                                                <TextBlock Grid.Column="2" Text="s" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                           Style="{StaticResource Text.Hint}" />
+                                                <TextBox Grid.Column="3" Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                                         MinHeight="76" MaxHeight="180" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                                         AutomationProperties.Name="Beschreibung der Szene"
+                                                         ToolTip="Beschreibe die Szene ausführlich. Mehrzeiliger Text ist möglich." />
+                                                <Button Grid.Column="4" Content="-" Command="{Binding DataContext.RemoveSceneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" Margin="4,0,0,0" Padding="6,2" VerticalAlignment="Top"
+                                                        AutomationProperties.Name="Szene entfernen" AutomationProperties.AutomationId="SceneRemove" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <TextBlock Text="{Binding SceneInfo}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
                                            AutomationProperties.AutomationId="SceneInfo" />
+                                <TextBlock Text="{Binding SceneInputProblem}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           AutomationProperties.AutomationId="SceneInputProblem" />
                                 <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,4,0,0"
                                            Text="Ab Szene 2 startet jede mit dem letzten Bild der vorherigen. Ehrlich: Über viele Szenen verändern sich Figuren und Farben langsam, und der Ton hat an den Übergängen kurze Sprünge." />
                                 <ItemsControl ItemsSource="{Binding SceneRows}" Margin="0,10,0,0" AutomationProperties.Name="Szenen-Status"
@@ -302,7 +335,8 @@
                                     <ComboBox Width="250" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" AutomationProperties.Name="Format"
                                               AutomationProperties.AutomationId="VideoFormat" />
                                 </StackPanel>
-                                <StackPanel Margin="0,0,12,10">
+                                <!-- Im Szenen-Modus hat jede Szene ihre eigene Länge (oben in der Zeile), darum hier ausgeblendet. -->
+                                <StackPanel Margin="0,0,12,10" Visibility="{Binding IsNotScenesMode, Converter={StaticResource BoolToVisibility}}">
                                     <TextBlock Text="Länge" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
                                     <ComboBox Width="140" ItemsSource="{Binding Lengths}" SelectedItem="{Binding SelectedLength}" AutomationProperties.Name="Länge"
                                               AutomationProperties.AutomationId="VideoLength" />
@@ -427,6 +461,19 @@
                                 <TextBlock Text="Noch nichts erzeugt. Schreib links einen Auftrag und klick auf „Video erzeugen“ oder „Bilder erzeugen“." Foreground="{StaticResource Brush.TextMuted}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Center"
                                            Visibility="{Binding HasNoVideos, Converter={StaticResource BoolToVisibility}}" />
+                                <!-- Album: blättern -->
+                                <Button HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8" Width="36" Height="48" Content="◀" FontSize="16"
+                                        Command="{Binding AlbumPreviousCommand}" Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}"
+                                        Background="#90000000" Foreground="White" BorderThickness="0" AutomationProperties.Name="Vorherige Variante"
+                                        AutomationProperties.AutomationId="AlbumPrevious" />
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8" Width="36" Height="48" Content="▶" FontSize="16"
+                                        Command="{Binding AlbumNextCommand}" Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}"
+                                        Background="#90000000" Foreground="White" BorderThickness="0" AutomationProperties.Name="Nächste Variante"
+                                        AutomationProperties.AutomationId="AlbumNext" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8" Padding="8,2" CornerRadius="3" Background="#B0000000"
+                                        Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Foreground="White" Text="{Binding AlbumText}" AutomationProperties.AutomationId="AlbumText" />
+                                </Border>
                                 <TextBlock x:Name="PlayerError" Foreground="{StaticResource Brush.Error}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" Visibility="Collapsed" AutomationProperties.AutomationId="VideoPlayerError" />
                             </Grid>
@@ -449,6 +496,9 @@
                             </StackPanel>
                         </Grid>
                         <WrapPanel Margin="0,10,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                            <Button Style="{StaticResource Button.Primary}" Content="Nur dieses behalten" Command="{Binding KeepOnlyThisCommand}" Margin="0,0,8,8"
+                                    Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="AlbumKeepOnly"
+                                    ToolTip="Favorit gefunden: Die anderen Varianten kommen in den Papierkorb. Lässt du es, bleiben alle als Album." />
                             <Button Style="{StaticResource Button.Primary}" Content="Als Startbild für ein Video" Command="{Binding UseAsStartImageCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="StudioUseAsStart"
                                     ToolTip="Wechselt auf Video. Das Bild wird das erste Bild des Videos." />
@@ -531,6 +581,20 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+                                            </Border>
+                                            <!-- Album: Anzahl Varianten oben rechts -->
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Padding="5,1" CornerRadius="3" Background="#C0000000"
+                                                    ToolTip="Album: mehrere Varianten. Rechts im grossen Bild blättern.">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding AlbumSize}" Value="1">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock FontSize="11" Foreground="White" Text="{Binding AlbumSize, StringFormat='▣ {0}'}" />
                                             </Border>
                                         </Grid>
                                     </Border>

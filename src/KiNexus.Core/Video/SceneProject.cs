@@ -82,6 +82,24 @@ public sealed class SceneProject
         FinalVideo = null;
     }
 
+    /// <summary>
+    /// Nach dem fertigen Film: alle Szenen wieder offen, mit neuem Seed und ohne Dateien. Gibt die Dateinamen zurück,
+    /// die gelöscht werden sollen (Clips, Vorschauen, letzte Bilder). Beim nächsten Erzeugen entstehen alle Szenen neu.
+    /// </summary>
+    public IReadOnlyList<string> ClearFinishedScenes()
+    {
+        var files = Scenes.SelectMany(s => new[] { s.Clip, s.Thumbnail, s.LastFrame }).OfType<string>().ToList();
+        foreach (var scene in Scenes)
+        {
+            (scene.Clip, scene.Thumbnail, scene.LastFrame, scene.Error) = (null, null, null, null);
+            scene.Status = SceneStatus.Open;
+            scene.Seed = 0;
+            scene.GenerationSeconds = 0;
+        }
+
+        return files;
+    }
+
     /// <summary>"Ab hier neu": diese Szene und alle folgenden wieder offen.</summary>
     public void ResetFrom(int index)
     {

@@ -9,6 +9,8 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 ### Neu
 
 - **Gesprächsmodus nur noch im privaten Fun-Tab:** Der Stil „Gespräch“ ist aus dem Chat-Tab und den Einstellungen verschwunden. Gespräch und Avatar liegen jetzt in einem privaten Modul (Ordner `privat\`, nicht im Repository). Fehlt das Modul, gibt es weder den Tab noch die Sprach-Einstellungen. Neu in der App: eine Andockstelle für solche Module (`Modules/AppModules.cs`, lädt nur `KiNexus.Fun.dll` neben der App) und eigene Tab-Symbole als Form.
+- **Bild-Album:** Varianten aus einem Auftrag stehen als eine Kachel in der Galerie, im grossen Bild blättert man mit ◀ ▶, „Nur dieses behalten“ legt die anderen in den Papierkorb.
+- **Szenen:** Jede Szene hat eine eigene Zeile mit Länge und Beschreibung (`+`/`−`, von Mael). Mehrzeilige Beschreibungen bleiben eine Szene. Nach dem fertigen Film werden die einzelnen Clips gelöscht, damit ein neuer Durchgang wirklich neu erzeugt. Die Längen-Auswahl unten ist im Szenen-Modus ausgeblendet.
 - **Feste Antwortform:** Eine Anfrage kann ein JSON-Schema mitgeben (`ChatRequest.ResponseSchema`). llama.cpp bekommt es als `json_schema`, Ollama als `format`, das Modell muss dann genau diese Form schreiben.
 - **Markierungen** wie `[[gefuehl:freude]]` oder `[[geraet:…]]` (alle der Form `[[wort:…]]`) werden im Chat nie angezeigt (`EmotionTags.Strip`).
 

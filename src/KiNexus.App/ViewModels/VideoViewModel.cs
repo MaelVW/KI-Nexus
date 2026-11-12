@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -50,6 +51,14 @@ public sealed record SceneJob(string Project, int Index, int Count, string Promp
 
 /// <summary>Eine Zeile in der Szenenliste: Nummer, Prompt, Status und Vorschaubild.</summary>
 public sealed record SceneRow(int Number, string Text, string StatusText, string? ThumbnailPath);
+
+/// <summary>Eine bearbeitbare Zeile im Szenenformular.</summary>
+public sealed partial class SceneEditorRow(int number, string secondsText, string prompt) : ObservableObject
+{
+    [ObservableProperty] private int _number = number;
+    [ObservableProperty] private string _secondsText = secondsText;
+    [ObservableProperty] private string _prompt = prompt;
+}
 
 /// <summary>Welche Einträge die Galerie zeigt.</summary>
 public enum GalleryFilter
@@ -276,7 +285,8 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     public ObservableCollection<string> SceneProjects { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateScenesCommand), nameof(RegenerateScenesCommand), nameof(ComposeScenesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateScenesCommand), nameof(RegenerateScenesCommand), nameof(ComposeScenesCommand), nameof(AddSceneCommand),
+        nameof(RemoveSceneCommand))]
     private string? _selectedSceneProject;
 
     [ObservableProperty]
@@ -288,12 +298,42 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     /// <summary>Eine Szene pro Zeile, wahlweise "Sekunden | Prompt".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SceneInfo))]
+    [NotifyPropertyChangedFor(nameof(SceneInfo), nameof(SceneInputProblem))]
     private string _scenesText = "";
 
     [ObservableProperty] private string _regenerateFrom = "1";
 
+    public ObservableCollection<SceneEditorRow> SceneEditors { get; } = [];
+
     public ObservableCollection<SceneRow> SceneRows { get; } = [];
+
+    /// <summary>Erklärt ungültige Zeilen, bevor sie ins Projekt übernommen werden.</summary>
+    public string? SceneInputProblem
+    {
+        get
+        {
+            if (SceneEditors.Count == 0)
+            {
+                return "Mit + eine Szene hinzufügen.";
+            }
+
+            foreach (var scene in SceneEditors)
+            {
+                if (!double.TryParse(scene.SecondsText.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+                    || !double.IsFinite(seconds) || seconds is < SceneProject.MinSeconds or > SceneProject.MaxSeconds)
+                {
+                    return $"Szene {scene.Number}: Die Länge muss zwischen {SceneProject.MinSeconds:0} und {SceneProject.MaxSeconds:0} Sekunden liegen.";
+                }
+
+                if (string.IsNullOrWhiteSpace(scene.Prompt))
+                {
+                    return $"Szene {scene.Number}: Schreib in einer Zeile, was in der Szene passiert.";
+                }
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>z.B. "6 Szenen · 24 s · ca. 15 min Rechenzeit (distilled, 768×512)".</summary>
     public string SceneInfo
@@ -318,13 +358,18 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         if (value is not null && SceneStore.Load(value) is { } project)
         {
             SceneStyle = project.Style;
-            ScenesText = project.ToText();
+            SetSceneEditors(project.Scenes);
             if (Formats.FirstOrDefault(f => f.Width == project.Width && f.Height == project.Height) is { } format)
             {
                 SelectedFormat = format;
             }
 
             WithAudio = project.WithAudio;
+        }
+        else
+        {
+            SceneStyle = "";
+            SetSceneEditors([]);
         }
 
         ShowSceneRows();
@@ -354,7 +399,75 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         NewSceneProjectName = "";
         RefreshSceneProjects();
         SelectedSceneProject = name;
-        ShowStatus($"Projekt „{name}“ ist bereit. Schreib die Szenen (eine pro Zeile) und klick auf „Alle Szenen erzeugen“.");
+        ShowStatus($"Projekt „{name}“ ist bereit. Füge mit + Szenen hinzu und beschreib sie einzeln.");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSceneProject))]
+    private void AddScene()
+    {
+        var editor = new SceneEditorRow(SceneEditors.Count + 1, SceneProject.DefaultSeconds.ToString("0.#", CultureInfo.InvariantCulture), "");
+        editor.PropertyChanged += OnSceneEditorPropertyChanged;
+        SceneEditors.Add(editor);
+        UpdateSceneEditorNumbers();
+        UpdateScenesText();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSceneProject))]
+    private void RemoveScene(SceneEditorRow editor)
+    {
+        if (!SceneEditors.Remove(editor))
+        {
+            return;
+        }
+
+        editor.PropertyChanged -= OnSceneEditorPropertyChanged;
+        UpdateSceneEditorNumbers();
+        UpdateScenesText();
+    }
+
+    private void SetSceneEditors(IEnumerable<Scene> scenes)
+    {
+        foreach (var editor in SceneEditors)
+        {
+            editor.PropertyChanged -= OnSceneEditorPropertyChanged;
+        }
+
+        SceneEditors.Clear();
+        foreach (var scene in scenes)
+        {
+            var editor = new SceneEditorRow(SceneEditors.Count + 1, scene.Seconds.ToString("0.#", CultureInfo.InvariantCulture), scene.Prompt);
+            editor.PropertyChanged += OnSceneEditorPropertyChanged;
+            SceneEditors.Add(editor);
+        }
+
+        UpdateScenesText();
+    }
+
+    private void OnSceneEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SceneEditorRow.Prompt) or nameof(SceneEditorRow.SecondsText))
+        {
+            UpdateScenesText();
+        }
+    }
+
+    private void UpdateSceneEditorNumbers()
+    {
+        for (var i = 0; i < SceneEditors.Count; i++)
+        {
+            SceneEditors[i].Number = i + 1;
+        }
+    }
+
+    /// <summary>
+    /// Die Zeilen als Text fürs Projekt ("Sekunden | Prompt", eine Szene pro Zeile). Zeilenumbrüche in einer Beschreibung
+    /// werden zu Leerzeichen, sonst würde daraus beim Speichern eine Szene pro Zeile.
+    /// </summary>
+    private void UpdateScenesText()
+    {
+        ScenesText = string.Join(Environment.NewLine,
+            SceneEditors.Select(scene => $"{scene.SecondsText.Trim()} | {string.Join(' ', scene.Prompt.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))}"));
+        OnPropertyChanged(nameof(SceneInputProblem));
     }
 
     /// <summary>Formular ins Projekt übernehmen. Ändert sich Format oder Ton, müssen alle Szenen neu.</summary>
@@ -384,9 +497,15 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     [RelayCommand(CanExecute = nameof(HasSceneProject))]
     private async Task GenerateScenesAsync()
     {
-        if (SaveSceneForm() is not { } project || project.Scenes.Count == 0)
+        if (SceneInputProblem is { } problem)
         {
-            ShowStatus("Schreib zuerst die Szenen, eine pro Zeile.", isError: true);
+            ShowStatus(problem, isError: true);
+            return;
+        }
+
+        if (SaveSceneForm() is not { } project)
+        {
+            ShowStatus("Das Szenenprojekt konnte nicht geladen werden.", isError: true);
             return;
         }
 
@@ -417,8 +536,19 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     [RelayCommand(CanExecute = nameof(HasSceneProject))]
     private async Task RegenerateScenesAsync()
     {
-        if (SaveSceneForm() is not { } project
-            || !int.TryParse(RegenerateFrom, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number < 1 || number > project.Scenes.Count)
+        if (SceneInputProblem is { } problem)
+        {
+            ShowStatus(problem, isError: true);
+            return;
+        }
+
+        if (SaveSceneForm() is not { } project)
+        {
+            ShowStatus("Das Szenenprojekt konnte nicht geladen werden.", isError: true);
+            return;
+        }
+
+        if (!int.TryParse(RegenerateFrom, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number < 1 || number > project.Scenes.Count)
         {
             ShowStatus($"Gib eine Szenen-Nummer von 1 bis {SceneProject.ParseText(ScenesText).Count} ein.", isError: true);
             return;
@@ -427,6 +557,18 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         project.ResetFrom(number - 1);
         SceneStore.Save(project);
         await GenerateScenesAsync();
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Bleibt liegen, stört nicht: beim nächsten Erzeugen wird die Datei überschrieben.
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSceneProject))]
@@ -567,6 +709,16 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             var entries = await MaybePrivateAsync([await _library.AddAsync(new VideoDone(copy, Math.Round(project.Scenes.Sum(s => s.GenerationSeconds)), thumbnail), request, Models,
                 CancellationToken.None)], job ?? new VideoJob(request, Models) { Private = SaveToPrivate });
             AddEntries(entries);
+
+            // Der Film ist in der Galerie: die einzelnen Szenen kommen weg. Ändert man danach Prompts oder Einstellungen,
+            // entstehen beim nächsten Mal alle Szenen neu (sonst würden die alten Clips wieder zusammengesetzt).
+            foreach (var file in project.ClearFinishedScenes())
+            {
+                TryDelete(Path.Combine(folder, file));
+            }
+
+            SceneStore.Save(project);
+            ShowSceneRows();
             StageText = string.Create(CultureInfo.InvariantCulture, $"Fertig: {clips.Count} Szenen, {seconds:0.0} s.");
             ShowStatus(string.Create(CultureInfo.InvariantCulture, $"Das Video aus {clips.Count} Szenen ist fertig ({seconds:0.0} s)")
                 + (entries[0].IsPrivate ? " und liegt im Privatordner." : " und läuft rechts im Player."));
@@ -1514,7 +1666,9 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     public ObservableCollection<VideoEntry> Videos { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedInfo), nameof(HasSelectedImage), nameof(HasSelectedVideo), nameof(PrivateButtonText))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedInfo), nameof(HasSelectedImage), nameof(HasSelectedVideo), nameof(PrivateButtonText),
+        nameof(IsAlbum), nameof(AlbumText))]
+    [NotifyCanExecuteChangedFor(nameof(AlbumPreviousCommand), nameof(AlbumNextCommand), nameof(KeepOnlyThisCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReusePromptCommand), nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(DeleteVideoCommand))]
     [NotifyCanExecuteChangedFor(nameof(UseAsStartImageCommand), nameof(UseAsReferenceCommand), nameof(UseAsSourceCommand), nameof(TogglePrivateCommand))]
     private VideoEntry? _selectedVideo;
@@ -1545,13 +1699,129 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     {
         var keep = SelectedVideo;
         Videos.Clear();
+
+        // Varianten aus einem Auftrag (Album) stehen als eine Kachel in der Galerie. Gezeigt wird die gewählte Variante, sonst die erste.
+        var albums = new Dictionary<string, int>();
         foreach (var entry in _allEntries.Where(Matches))
         {
-            Videos.Add(entry);
+            entry.AlbumSize = 1;
+            if (entry.AlbumKey is not { } key)
+            {
+                Videos.Add(entry);
+            }
+            else if (albums.TryGetValue(key, out var index))
+            {
+                Videos[index].AlbumSize++;
+                if (ReferenceEquals(entry, keep))
+                {
+                    entry.AlbumSize = Videos[index].AlbumSize;
+                    Videos[index] = entry;
+                }
+            }
+            else
+            {
+                albums[key] = Videos.Count;
+                Videos.Add(entry);
+            }
+        }
+
+        // Die Zahl gehört zur gezeigten Kachel (nach dem Tausch oben die richtige setzen).
+        foreach (var (key, index) in albums)
+        {
+            Videos[index].AlbumSize = Album(Videos[index]).Count;
         }
 
         SelectedVideo = keep is not null && Videos.Contains(keep) ? keep : Videos.FirstOrDefault();
         OnPropertyChanged(nameof(HasNoVideos));
+    }
+
+    // ----------------------------------------------------------- Album (Varianten eines Bildes)
+
+    /// <summary>Alle Varianten, zu denen der Eintrag gehört (im aktuellen Filter), in der Reihenfolge der Erzeugung.</summary>
+    private List<VideoEntry> Album(VideoEntry entry) => entry.AlbumKey is not { } key
+        ? [entry]
+        : [.. _allEntries.Where(e => Matches(e) && e.AlbumKey == key).OrderBy(e => e.BatchIndex)];
+
+    public bool IsAlbum => SelectedVideo is { } v && Album(v).Count > 1;
+
+    /// <summary>z.B. "Variante 2 von 4".</summary>
+    public string AlbumText => SelectedVideo is { } v && Album(v) is { Count: > 1 } album ? $"Variante {album.IndexOf(v) + 1} von {album.Count}" : "";
+
+    [RelayCommand(CanExecute = nameof(IsAlbum))]
+    private void AlbumPrevious() => ShowAlbumVariant(-1);
+
+    [RelayCommand(CanExecute = nameof(IsAlbum))]
+    private void AlbumNext() => ShowAlbumVariant(+1);
+
+    /// <summary>Im Album blättern: Die Kachel in der Galerie zeigt dann diese Variante.</summary>
+    private void ShowAlbumVariant(int step)
+    {
+        if (SelectedVideo is not { } current || Album(current) is not { Count: > 1 } album)
+        {
+            return;
+        }
+
+        var next = album[(album.IndexOf(current) + step + album.Count) % album.Count];
+        var index = Videos.IndexOf(current);
+        next.AlbumSize = album.Count;
+        if (index >= 0)
+        {
+            Videos[index] = next;
+        }
+
+        SelectedVideo = next;
+    }
+
+    /// <summary>Favorit gefunden: die anderen Varianten in den Papierkorb (eine Frage für alle).</summary>
+    [RelayCommand(CanExecute = nameof(IsAlbum))]
+    private void KeepOnlyThis()
+    {
+        if (SelectedVideo is not { } keep || Album(keep) is not { Count: > 1 } album)
+        {
+            return;
+        }
+
+        var others = album.Where(e => !ReferenceEquals(e, keep)).ToList();
+        if (!_dialogs.Confirm("Nur dieses Bild behalten", $"Die anderen {others.Count} Varianten in den Papierkorb verschieben?", "In den Papierkorb"))
+        {
+            return;
+        }
+
+        if (!_shell.MoveToRecycleBin([.. others.SelectMany(_images.FilesOf)]))
+        {
+            ShowStatus("Die Varianten liessen sich nicht löschen. Ist eine noch in einem anderen Programm offen?", isError: true);
+            return;
+        }
+
+        foreach (var other in others)
+        {
+            ForgetImage(other);
+            _allEntries.Remove(other);
+        }
+
+        ApplyFilter();
+        SelectedVideo = keep;
+        ShowStatus($"Behalten: dieses Bild. {others.Count} Varianten liegen im Papierkorb.");
+    }
+
+    /// <summary>Ein gelöschtes Bild darf nicht mehr Startbild, Vorlage oder Referenz sein.</summary>
+    private void ForgetImage(VideoEntry video)
+    {
+        if (SamePathOrNull(StartImagePath, video.VideoPath))
+        {
+            StartImagePath = null;
+        }
+
+        if (SamePathOrNull(SourceImagePath, video.VideoPath))
+        {
+            SourceImagePath = null;
+        }
+
+        if (ReferenceImages.FirstOrDefault(r => SamePath(r, video.VideoPath)) is { } reference)
+        {
+            ReferenceImages.Remove(reference);
+            OnReferencesChanged();
+        }
     }
 
     /// <summary>
@@ -1567,18 +1837,14 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             {
                 Filter = GalleryFilter.All; // ApplyFilter zeigt sie dann schon
                 SelectedVideo = entries[0];
+                ApplyFilter();
             }
 
             return;
         }
 
-        for (var i = entries.Count - 1; i >= 0; i--)
-        {
-            Videos.Insert(0, entries[i]);
-        }
-
         SelectedVideo = entries[0];
-        OnPropertyChanged(nameof(HasNoVideos));
+        ApplyFilter();
     }
 
     /// <summary>„In den Privatordner“ oder „Aus dem Privatordner“, je nach gewähltem Eintrag.</summary>
@@ -1857,26 +2123,20 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             return;
         }
 
-        if (video.IsImage && SamePathOrNull(StartImagePath, video.VideoPath))
+        if (video.IsImage)
         {
-            StartImagePath = null;
+            ForgetImage(video);
         }
 
-        if (video.IsImage && SamePathOrNull(SourceImagePath, video.VideoPath))
-        {
-            SourceImagePath = null;
-        }
-
-        if (video.IsImage && ReferenceImages.FirstOrDefault(r => SamePath(r, video.VideoPath)) is { } reference)
-        {
-            ReferenceImages.Remove(reference);
-            OnReferencesChanged();
-        }
-
+        // Aus einem Album: die Kachel zeigt danach die nächste Variante.
+        var sibling = Album(video).Where(e => !ReferenceEquals(e, video)).FirstOrDefault();
         _allEntries.Remove(video);
-        Videos.Remove(video);
-        SelectedVideo = Videos.Count == 0 ? null : Videos[Math.Min(index, Videos.Count - 1)];
-        OnPropertyChanged(nameof(HasNoVideos));
+        SelectedVideo = sibling;
+        ApplyFilter();
+        if (sibling is null)
+        {
+            SelectedVideo = Videos.Count == 0 ? null : Videos[Math.Min(index, Videos.Count - 1)];
+        }
         ShowStatus($"Das {what} liegt jetzt im Papierkorb.");
     }
 

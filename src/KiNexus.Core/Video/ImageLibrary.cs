@@ -24,6 +24,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
 
         var entries = new List<VideoEntry>();
         var now = DateTimeOffset.Now;
+        var albumId = $"album-{now:yyyyMMdd-HHmmss-fff}";
         for (var i = 0; i < done.ImagePaths.Count; i++)
         {
             var source = done.ImagePaths[i];
@@ -57,6 +58,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
                 Seed = request.Seed,
                 BatchIndex = i,
                 BatchCount = done.ImagePaths.Count,
+                AlbumId = done.ImagePaths.Count > 1 ? albumId : null,
                 ReferenceImages = references,
                 ReferenceImagePaths = [.. references.Select(name => Path.Combine(directory, name))],
                 SourceImage = sourceCopy,

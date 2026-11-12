@@ -201,3 +201,10 @@ Videos und Bilder kann man in einen **Privatordner** legen. Dort stehen sie nich
 - Grössere Formate als 1216×832 und vier Bilder in 1024×1024 auf einmal (Speicher).
 - Z-Image über die App (nur in B0 mit dem Testskript geprüft).
 - Eigene Bildmodelle von Hugging Face: kommt später, wie beim Video.
+
+## Album (Varianten)
+
+- Mehrere Bilder aus einem Auftrag sind ein **Album**: In der Galerie eine Kachel mit „▣ 4“ oben rechts.
+- Im grossen Bild mit **◀ ▶** blättern („Variante 2 von 4“). Die Kachel zeigt die gewählte Variante.
+- **„Nur dieses behalten“**: die anderen Varianten in den Papierkorb (eine Frage). Lässt man es, bleiben alle als Album.
+- Neue Bilder bekommen `albumId` in ihrer JSON-Datei. Ältere werden über Prompt, Seed und Erzeugungszeit zusammengefasst.

@@ -411,10 +411,11 @@ Gefunden und behoben während der Abnahme:
 Längere Videos aus mehreren Clips. Im Studio: Modus **Szenen**.
 
 - **Projekt** in `data\videos\projekte\<name>\` mit `projekt.json` (Stil, Format, Ton, Szenen mit Prompt, Länge, Seed, Status und Dateien), dazu pro Szene `szene-01.mp4`, `szene-01.png` (Vorschau) und `szene-01-ende.png` (letztes Bild).
-- **Szenen** als Text, eine pro Zeile, wahlweise `5 | Prompt` (2–8 s, sonst 4 s). Der **Stil** kommt an jeden Prompt. Videomodell, Ablauf, Format und Ton wie unter Video. Szene 1 darf mit dem Startbild aus dem Formular beginnen.
+- **Szenen** als einzelne Zeilen im Studio: mit `+` hinzufügen, mit `-` entfernen, je eine Länge (2–8 s, Standard 4 s) und Beschreibung (mehrzeilig möglich, wird zu einer Zeile). Die Länge unten im Formular ist im Szenen-Modus ausgeblendet. Der **Stil** kommt an jeden Prompt. Videomodell, Ablauf, Format und Ton wie unter Video. Szene 1 darf mit dem Startbild aus dem Formular beginnen.
 - **Anschluss:** Der Workflow speichert mit `SaveLastFrame` zusätzlich das letzte Bild (`KN_LastFrame`, `ImageFromBatch` mit Index Frames−1). Ab Szene 2 ist es das Startbild (Bild zu Video aus V4).
 - **Ablauf:** „Alle Szenen erzeugen“ legt die offenen Szenen der Reihe nach in die Warteschlange. Fertige bleiben, so geht es nach einem Neustart weiter. Ändert man eine Szene, müssen sie und alle folgenden neu. „Ab Szene N neu erzeugen“ macht das von Hand. Schlägt eine Szene fehl oder wird abgebrochen, kommen die folgenden aus der Warteschlange.
 - **Zusammensetzen** (`python\video\szenen_zusammen.py`, PyAV aus der ComfyUI-Umgebung): Das erste Bild jeder Folgeszene fällt weg (es ist das Startbild), der Ton wird an jedem Übergang je 0.1 s aus- und eingeblendet. Geschieht nach der letzten Szene von selbst. Das Video kommt als `video.mp4` ins Projekt und als Eintrag in die Galerie (auf Wunsch in den Privatordner).
+- **Nach dem fertigen Film** werden die einzelnen Szenen-Clips gelöscht und alle Szenen wieder offen (neuer Seed). Ändert man danach Prompts oder Einstellungen, entstehen beim nächsten „Alle Szenen erzeugen“ alle neu. Vorher wurden die alten Clips einfach nochmals zusammengesetzt.
 - **Nicht gebaut:** S3 (eigene Start- und Endbilder pro Szene, Referenzbild gegen Abdrift), im Bauplan optional. Auch „Szenen vorschlagen“ mit einer KI fehlt noch.
 
 ### Abnahme (5.11.2026, offizielles LTX-2.3 distilled 1.1 Q4_K_M)
@@ -430,4 +431,3 @@ Längere Videos aus mehreren Clips. Im Studio: Modus **Szenen**.
 | Galerie | Die Rechenzeit ist die Summe aller Szenen (vorher fälschlich nur die letzte). |
 
 Hinweis: Ein erster Testlauf lief versehentlich mit dem zuletzt gewählten eigenen Videomodell aus `models\` statt mit dem offiziellen. Er wurde nicht ausgewertet und gelöscht.
-

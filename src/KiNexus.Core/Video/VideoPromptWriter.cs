@@ -32,7 +32,7 @@ public static partial class VideoPromptWriter
     /// <summary>Für Bilder (Bauplan Bild): ein Absatz mit Motiv, Umgebung, Bildaufbau, Licht und Stil. Text im Bild in Anführungszeichen.</summary>
     public const string ImageSystemPrompt =
         "You write prompts for a text-to-image model (FLUX.2 or Z-Image). "
-        + "Turn the user's idea (it may be in German) into ONE English paragraph of 40 to 90 words. "
+        + "Turn the user's idea (it may be in German) into ONE English paragraph of 20 to 90 words. "
         + "Describe: the main subject and what it looks like, the setting, the composition and camera (shot type, angle, lens), "
         + "the lighting and colors, and the style (for example photo, illustration, watercolor). "
         + "If text should appear in the image, write that text in double quotes. Be concrete and visual. "

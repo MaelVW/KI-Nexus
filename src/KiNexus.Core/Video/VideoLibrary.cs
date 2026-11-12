@@ -30,6 +30,20 @@ public sealed record VideoEntry
 
     public int BatchCount { get; init; } = 1;
 
+    /// <summary>Album: alle Bilder aus demselben Auftrag (Varianten) haben dieselbe AlbumId. Null bei einzelnen Bildern.</summary>
+    public string? AlbumId { get; init; }
+
+    /// <summary>
+    /// Wozu das Bild in der Galerie gehört. Ältere Einträge ohne AlbumId: Prompt, Seed und Sekunde der Erzeugung
+    /// (jede Variante ist eine Millisekunde früher gespeichert, das wird zurückgerechnet). Null = einzeln.
+    /// </summary>
+    [JsonIgnore]
+    public string? AlbumKey => !IsImage || BatchCount <= 1 ? null : AlbumId ?? $"{Prompt}|{Seed}|{BatchCount}|{CreatedAt.AddMilliseconds(BatchIndex):yyyyMMddHHmmssfff}";
+
+    /// <summary>Nur für die Galerie: wie viele Varianten das Album gerade hat (die Kachel zeigt die Zahl).</summary>
+    [JsonIgnore]
+    public int AlbumSize { get; set; } = 1;
+
     /// <summary>Bild: Dateinamen der Kopien der Referenzbilder in data/images, z.B. "…_ref1.png". Leer = ohne Referenz.</summary>
     public IReadOnlyList<string> ReferenceImages { get; init; } = [];
 
