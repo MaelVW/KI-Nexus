@@ -15,6 +15,9 @@
     .\scripts\setup-training.ps1
 #>
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
+# Fehler zeigen eine Windows-Meldung mit Code (Liste: docs\13-Fehlercodes.md).
+trap { Stop-KnFromError $_ "KN-510" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -25,9 +28,8 @@ $ConvertDir = Join-Path $LlamaDir "convert"
 # ---------------------------------------------------------------- 1. Python-Umgebung
 
 Write-Host "1/3  Python-Umgebung für das Training (uv, ca. 2.3 GB) ..."
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    throw "uv fehlt. Installieren: https://docs.astral.sh/uv/ (danach dieses Skript nochmals starten)."
-}
+# Fehlt uv, wird es geladen (KN-400 bei einem Fehler).
+Install-KnUv
 Push-Location $TrainingDir
 try {
     uv sync --python 3.12

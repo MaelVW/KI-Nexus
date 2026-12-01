@@ -20,8 +20,10 @@ irm https://raw.githubusercontent.com/MaelVW/KI-Nexus/main/scripts/install.ps1 |
   ```
 
   Das setzt die neueste Version über den bestehenden Ordner. Chats, Einstellungen, Modelle und KIs bleiben.
-- Voraussetzung: das **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`). Fehlt es, sagt das Skript Bescheid und installiert nichts selbst.
-- Danach wie gewohnt: llama.cpp lädt `Start-KI-Nexus.bat` beim ersten Start (fragt vorher), Sprache, Training und Video mit den Skripten in `scripts\`.
+- Voraussetzung: nur das **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`, ein neueres SDK geht auch). Fehlt es, bricht das Skript **vor** dem Download ab und zeigt die Meldung „Fehlercode KN-100“ bzw. „KN-101“.
+- Den Rest richtet `scripts\einrichten.ps1` selbst ein (ohne Rückfrage): llama.cpp (ca. 560 MB) und uv (ca. 20 MB). Es läuft auch bei jedem Start über `Start-KI-Nexus.bat` und braucht dann unter einer Sekunde. Sprache, Training und Video bleiben Extra-Schritte (mehrere GB), die App bietet sie an.
+- Jeder Fehler: Windows-Meldung mit Fehlercode, Knopf zur passenden Stelle in [13-Fehlercodes.md](13-Fehlercodes.md), Eintrag in `data\logs\installation.log`.
+- Für KI-Assistenten, die für jemanden installieren: [14-LLM-Installation.md](14-LLM-Installation.md) (mit `-NoPopup`, ohne Meldungsfenster).
 
 ### Aktualisieren
 

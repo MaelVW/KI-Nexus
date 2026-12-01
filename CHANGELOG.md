@@ -8,6 +8,12 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ### Neu
 
+- **Installation einfacher:** Selbst installieren muss man nur noch das .NET 10 SDK (ein neueres geht auch). llama.cpp und uv lädt das neue `scripts\einrichten.ps1` ohne Rückfrage, nach der Installation und bei jedem Start (`Start-KI-Nexus.bat`). Fehlt uv, holen es auch die Skripte für Sprache, Training und Video selbst.
+- **Fehlercodes:** Geht bei Installation, Start oder Einrichten etwas schief, zeigt eine Windows-Meldung „Fehlercode KN-xxx ist fehlgeschlagen“ mit Knopf zur Hilfe-Seite `docs/13-Fehlercodes.md` (Ursache und Lösung pro Code). Alles steht auch in `data\logs\installation.log`, Build-Fehler in `data\logs\build.log`. Exit-Code = Nummer des Codes.
+- **Für KI-Assistenten:** `docs/14-LLM-Installation.md`, eine Kurzanleitung für LLMs, die KI-Nexus für jemanden installieren (mit `-NoPopup`, ohne Meldungsfenster).
+- `global.json` nimmt jedes .NET SDK ab 10.0.100 (vorher nur 10.0.400 und neuere 10er).
+- Getestet: Installation aus ZIP in einen leeren Ordner (llama.cpp mit Prüfsumme geladen, 77 s), danach `Start-KI-Nexus.bat` gebaut (SDK 11.0.100, ohne Warnungen) und gestartet. Fehlerfälle KN-100 (kein dotnet), KN-101 (nur SDK 9), KN-202 (kaputte ZIP) liefern den richtigen Exit-Code, die Windows-Meldung erscheint.
+
 - **Gesprächsmodus nur noch im privaten Fun-Tab:** Der Stil „Gespräch“ ist aus dem Chat-Tab und den Einstellungen verschwunden. Gespräch und Avatar liegen jetzt in einem privaten Modul (Ordner `privat\`, nicht im Repository). Fehlt das Modul, gibt es weder den Tab noch die Sprach-Einstellungen. Neu in der App: eine Andockstelle für solche Module (`Modules/AppModules.cs`, lädt nur `KiNexus.Fun.dll` neben der App) und eigene Tab-Symbole als Form.
 - **Bild-Album:** Varianten aus einem Auftrag stehen als eine Kachel in der Galerie, im grossen Bild blättert man mit ◀ ▶, „Nur dieses behalten“ legt die anderen in den Papierkorb.
 - **Szenen:** Jede Szene hat eine eigene Zeile mit Länge und Beschreibung (`+`/`−`, von Mael). Mehrzeilige Beschreibungen bleiben eine Szene. Nach dem fertigen Film werden die einzelnen Clips gelöscht, damit ein neuer Durchgang wirklich neu erzeugt. Die Längen-Auswahl unten ist im Szenen-Modus ausgeblendet.

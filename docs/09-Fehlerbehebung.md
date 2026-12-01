@@ -2,13 +2,14 @@
 
 Hier stehen häufige Probleme und wie du sie löst.
 Der erste Blick geht immer ins Log: `data/logs/ki-nexus-JJJJMMTT.log` (eine Datei pro Tag).
+**Meldung mit Fehlercode `KN-xxx`** (Installation, Start, Einrichten): siehe [13-Fehlercodes.md](13-Fehlercodes.md).
 
 ## Die App startet nicht
 
 | Anzeichen | Ursache | Lösung |
 |---|---|---|
-| „Das .NET SDK fehlt“ | .NET 10 SDK nicht installiert | .NET 10 SDK installieren, dann `dotnet --list-sdks` prüfen |
-| „Der Build ist fehlgeschlagen“ | Fehler im Code | Fehlermeldung im Fenster lesen. Im Projektordner `dotnet build` ausführen. |
+| Fehlercode KN-100 / KN-101 | .NET 10 SDK nicht installiert | .NET 10 SDK installieren, dann `dotnet --list-sdks` prüfen ([KN-101](13-Fehlercodes.md#kn-101)) |
+| Fehlercode KN-102 | Fehler beim Bauen | Fehlermeldung im Fenster oder in `data\logs\build.log` lesen ([KN-102](13-Fehlercodes.md#kn-102)) |
 | „KI-Nexus läuft schon“ | Die App ist schon offen | In der Taskleiste nachschauen. Sonst im Task-Manager `KI-Nexus.exe` beenden. |
 | Meldung „KI-Nexus konnte nicht starten“ | Fehler beim Start | Details im Log, Zeile mit `[FTL]` |
 

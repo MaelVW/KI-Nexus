@@ -19,13 +19,16 @@ In PowerShell ein Befehl:
 irm https://raw.githubusercontent.com/MaelVW/KI-Nexus/main/scripts/install.ps1 | iex
 ```
 
-Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, baut sie und startet sie. Für einen anderen oder schon bestehenden Ordner: siehe `docs/12-Updates.md`. Voraussetzung: das .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
+Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, richtet llama.cpp und uv selbst ein, baut die App und startet sie. Für einen anderen oder schon bestehenden Ordner: siehe `docs/12-Updates.md`.
+**Selbst installieren musst du nur das .NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`).
+**Fehlercode?** Geht etwas schief, zeigt eine Windows-Meldung einen Code wie `KN-101`. Was er bedeutet und wie du es behebst: [docs/13-Fehlercodes.md](docs/13-Fehlercodes.md).
+**KI-Assistenten (LLMs)**, die KI-Nexus für jemanden installieren: [docs/14-LLM-Installation.md](docs/14-LLM-Installation.md).
 **Aktualisieren:** in der App unter Einstellungen → Updates → „Nach Updates suchen“. KI-Nexus sucht nur, wenn du klickst. Deine Chats, Modelle und KIs bleiben. Details: `docs/12-Updates.md`.
 
 ## Starten
 
 1. Doppelklick auf **`Start-KI-Nexus.bat`**.
-2. Fehlt llama.cpp noch, fragt das Skript, ob es llama.cpp herunterladen soll (ca. 560 MB).
+2. Fehlt llama.cpp oder uv noch, lädt das Skript sie selbst (zusammen ca. 600 MB, nur beim ersten Mal). Fehlt .NET 10, kommt eine Meldung mit Fehlercode.
 3. Beim ersten Mal baut das Skript die App. Das dauert etwa eine halbe Minute.
 4. Das Fenster vom Skript schliesst sich von selbst, und KI-Nexus öffnet sich.
 5. Fehlt einer KI die Modell-Datei, bietet ein Hinweis über dem Chat „Aus Ollama übernehmen“ an. Das braucht keinen zusätzlichen Speicherplatz (Hardlink).
@@ -38,10 +41,10 @@ Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, baut si
 | Was | Version | Prüfen mit |
 |---|---|---|
 | Windows | 11 (10 sollte auch gehen) | – |
-| .NET SDK | 10.0 | `dotnet --list-sdks` |
-| NVIDIA-Treiber | mit CUDA 13 (getestet: 592.01) | `nvidia-smi` |
+| .NET SDK | 10.0 oder neuer (**das Einzige, was du selbst installierst**) | `dotnet --list-sdks` |
+| NVIDIA-Treiber | mit CUDA 13 (getestet: 592.01), ohne geht es langsamer | `nvidia-smi` |
 | Ollama | optional | Ollama-App |
-| uv (Python) | für Training und Video (getestet: 0.11.26) | `uv --version` |
+| uv (Python) | kommt von selbst (0.11.26), für Open WebUI, Training und Video | `uv --version` |
 
 ## Für Entwickler
 

@@ -18,7 +18,10 @@
     3. Ersetzt die Programmteile (src, tests, docs, scripts, python ohne .venv, Dateien im Hauptordner).
        Deine Daten bleiben: data\ (Chats, Einstellungen, Galerie), models\, engines\, die Python-Umgebungen
        und deine KIs in kis\ (neue Beispiel-KIs kommen dazu, bestehende werden nie ueberschrieben).
-    4. Startet Start-KI-Nexus.bat: Es baut die App (braucht das .NET 10 SDK) und startet sie.
+    4. Richtet llama.cpp und uv ein (scripts\einrichten.ps1) und startet Start-KI-Nexus.bat: Es baut die App und startet sie.
+
+    Selbst installieren muss man nur das .NET 10 SDK. Fehlt es oder geht etwas schief, zeigt eine
+    Windows-Meldung den Fehlercode (KN-xxx). Liste mit Loesungen: docs/13-Fehlercodes.md.
 
     Ein Entwickler-Ordner (mit .git) wird nicht angefasst. Dort aktualisiert man mit "git pull".
 
@@ -34,6 +37,8 @@
     Auch installieren, wenn die Version schon dieselbe ist.
 .PARAMETER FromZip
     Fuer Tests: statt von GitHub diese ZIP nehmen (gleicher Aufbau wie das ZIP eines Releases, z.B. von "git archive").
+.PARAMETER NoPopup
+    Keine Windows-Meldungen, nur Text (fuer KI-Assistenten und Skripte). Gleich wie KINEXUS_NOPOPUP=1.
 #>
 param(
     [string]$Path = (Join-Path $env:USERPROFILE "KI-Nexus"),
@@ -41,10 +46,65 @@ param(
     [int]$WaitForPid = 0,
     [switch]$NoStart,
     [switch]$Force,
-    [string]$FromZip = ""
+    [string]$FromZip = "",
+    [switch]$NoPopup
 )
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+# ---------------------------------------------------------------- Fehlercodes
+# Jeder Fehler zeigt eine Windows-Meldung "Fehlercode KN-xxx" mit Link zur Hilfe (docs/13-Fehlercodes.md).
+# Kopie aus scripts\lib\fehlercodes.ps1, weil dieses Skript mit "irm | iex" allein laeuft.
+# -NoPopup oder KINEXUS_NOPOPUP=1: nur Text (fuer KI-Assistenten). Als Datei gestartet: Exit-Code = Nummer des Codes.
+
+$KnWikiUrl = "https://github.com/MaelVW/KI-Nexus/blob/main/docs/13-Fehlercodes.md"
+$KnNoPopup = $NoPopup -or ($env:KINEXUS_NOPOPUP -eq "1")
+$KnTitles = @{
+    "KN-100" = ".NET ist nicht installiert"
+    "KN-101" = "Das .NET 10 SDK fehlt"
+    "KN-104" = "Zu wenig Speicherplatz"
+    "KN-200" = "GitHub ist nicht erreichbar"
+    "KN-201" = "Download von KI-Nexus fehlgeschlagen"
+    "KN-202" = "Die heruntergeladene Datei ist kein KI-Nexus"
+    "KN-203" = "Dateien liessen sich nicht kopieren"
+    "KN-204" = "KI-Nexus laeuft noch"
+    "KN-900" = "Unerwarteter Fehler"
+}
+
+function Stop-KnInstall([string]$Code, [string]$Detail) {
+    $title = $KnTitles[$Code]
+    $help = "$KnWikiUrl#$($Code.ToLowerInvariant())"
+    Write-Host ""
+    Write-Host "FEHLER $Code - $title" -ForegroundColor Red
+    if ($Detail) { Write-Host "  $Detail" }
+    Write-Host "  Hilfe: $help"
+    # Ins Log, wenn es den Ordner schon gibt (beim Update immer, bei einer Neuinstallation erst spaeter).
+    if (Test-Path $Path) {
+        try {
+            $logDir = Join-Path $Path "data\logs"
+            New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+            $line = "{0:yyyy-MM-dd HH:mm:ss}  FEHLER {1} {2}. {3}" -f (Get-Date), $Code, $title, $Detail
+            [IO.File]::AppendAllText((Join-Path $logDir "installation.log"), $line + [Environment]::NewLine, [Text.Encoding]::UTF8)
+        }
+        catch { }
+    }
+    if (-not $KnNoPopup) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            $text = "Fehlercode $Code ist fehlgeschlagen:`n$title`n`n"
+            if ($Detail) { $text += "$Detail`n`n" }
+            $text += "Im Wiki unter $Code steht, was fehlt und wie du es behebst.`nHilfe-Seite jetzt oeffnen?"
+            $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+            $answer = [System.Windows.Forms.MessageBox]::Show($owner, $text, "KI-Nexus - $Code", "YesNo", "Error")
+            $owner.Dispose()
+            if ($answer -eq "Yes") { Start-Process $help }
+        }
+        catch { }
+    }
+    # Mit "irm | iex" wuerde exit das PowerShell-Fenster schliessen, darum dort throw.
+    if ($PSCommandPath) { exit ([int]($Code -replace "\D", "")) }
+    throw "$Code - $title"
+}
 
 $Repo = "MaelVW/KI-Nexus"
 $Api = "https://api.github.com/repos/$Repo"
@@ -62,6 +122,27 @@ if ((Test-Path (Join-Path $Path ".git"))) {
     Write-Host "Das ist ein Entwickler-Ordner (git). Das Skript ueberschreibt ihn nicht." -ForegroundColor Yellow
     Write-Host "Aktualisieren mit:  git pull   und danach Start-KI-Nexus.bat"
     return
+}
+
+# Das .NET 10 SDK ist das Einzige, was man selbst installieren muss (es baut die App). Ein neueres SDK geht auch.
+# Fehlt es, bricht das Skript ab, bevor es etwas laedt.
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    Stop-KnInstall "KN-100" "Installiere das .NET 10 SDK (winget install Microsoft.DotNet.SDK.10) und starte die Installation nochmals."
+}
+$sdks = @(& dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split " ")[0] } | Where-Object { $_ -match "^\d+\." })
+if (-not ($sdks | Where-Object { [int]($_.Split(".")[0]) -ge 10 })) {
+    $found = if ($sdks) { "Gefunden: SDK $($sdks -join ', ')." } else { "Gefunden: nur die .NET-Laufzeit, kein SDK." }
+    Stop-KnInstall "KN-101" "$found Noetig ist das .NET 10 SDK (winget install Microsoft.DotNet.SDK.10)."
+}
+
+# Platz fuer Programm, Build und llama.cpp (ohne Modelle).
+try {
+    $drive = [IO.Path]::GetPathRoot($Path)
+    $freeGb = (New-Object IO.DriveInfo $drive).AvailableFreeSpace / 1GB
+}
+catch { $freeGb = 999 }
+if ($freeGb -lt 3) {
+    Stop-KnInstall "KN-104" ("Auf {0} sind nur noch {1:N1} GB frei, noetig sind mindestens 3 GB." -f $drive, $freeGb)
 }
 
 $current = $null
@@ -82,7 +163,7 @@ else {
         $release = if ($Tag) { Invoke-RestMethod -Uri "$Api/releases/tags/$Tag" -Headers $Headers } else { Invoke-RestMethod -Uri "$Api/releases/latest" -Headers $Headers }
     }
     catch {
-        throw "Kein Release gefunden. Gibt es auf GitHub schon eine freigegebene Version, und ist das Repository oeffentlich? ($($_.Exception.Message))"
+        Stop-KnInstall "KN-200" "Keine Antwort von GitHub oder keine freigegebene Version. Internet pruefen und nochmals starten. ($($_.Exception.Message))"
     }
 }
 $tagName = $release.tag_name
@@ -102,27 +183,19 @@ if ($release.body) {
     Write-Host ""
 }
 
-# Das .NET SDK baut die App. Fehlt es, nur Bescheid geben (nichts selbst installieren).
-$sdkOk = $false
-if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    $sdkOk = [bool](& dotnet --list-sdks 2>$null | Where-Object { $_ -match "^10\." })
-}
-if (-not $sdkOk) {
-    Write-Host "Hinweis: Das .NET 10 SDK fehlt. Ohne SDK kann Start-KI-Nexus.bat die App nicht bauen." -ForegroundColor Yellow
-    Write-Host "  Installieren z.B. mit:  winget install Microsoft.DotNet.SDK.10"
-}
 
 # ---------------------------------------------------------------- 2. Warten, bis KI-Nexus zu ist
 
 if ($WaitForPid -gt 0) {
     Write-Host "2/4  Warte, bis KI-Nexus geschlossen ist ..."
     for ($i = 0; $i -lt 120 -and (Get-Process -Id $WaitForPid -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
-    if (Get-Process -Id $WaitForPid -ErrorAction SilentlyContinue) { throw "KI-Nexus laeuft noch. Schliesse es und starte das Update nochmals." }
+    if (Get-Process -Id $WaitForPid -ErrorAction SilentlyContinue) { Stop-KnInstall "KN-204" "KI-Nexus hat sich nach 60 Sekunden nicht geschlossen. Schliesse es und starte das Update nochmals." }
 }
 else {
     Write-Host "2/4  Pruefe, ob KI-Nexus laeuft ..."
 }
 while (Get-Process -Name "KI-Nexus" -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Path, [StringComparison]::OrdinalIgnoreCase) }) {
+    if ($KnNoPopup) { Stop-KnInstall "KN-204" "KI-Nexus laeuft noch aus $Path. Zuerst schliessen." }
     Read-Host "  KI-Nexus laeuft noch aus diesem Ordner. Schliesse es und druecke Enter"
 }
 
@@ -133,10 +206,14 @@ $temp = Join-Path $env:TEMP "kinexus-install-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $temp | Out-Null
 try {
     $zip = Join-Path $temp "kinexus.zip"
-    if ($FromZip) { Copy-Item $FromZip $zip } else { Invoke-WebRequest -Uri "$Api/zipball/$tagName" -Headers $Headers -OutFile $zip -UseBasicParsing }
-    Expand-Archive -Path $zip -DestinationPath (Join-Path $temp "x")
+    try {
+        if ($FromZip) { Copy-Item $FromZip $zip } else { Invoke-WebRequest -Uri "$Api/zipball/$tagName" -Headers $Headers -OutFile $zip -UseBasicParsing }
+    }
+    catch { Stop-KnInstall "KN-201" "Internet pruefen und nochmals starten. ($($_.Exception.Message))" }
+    try { Expand-Archive -Path $zip -DestinationPath (Join-Path $temp "x") }
+    catch { Stop-KnInstall "KN-202" "Die ZIP-Datei laesst sich nicht entpacken. ($($_.Exception.Message))" }
     $source = Get-ChildItem (Join-Path $temp "x") -Directory | Select-Object -First 1
-    if (-not $source -or -not (Test-Path (Join-Path $source.FullName "KI-Nexus.sln"))) { throw "Die heruntergeladene Datei sieht nicht wie KI-Nexus aus." }
+    if (-not $source -or -not (Test-Path (Join-Path $source.FullName "KI-Nexus.sln"))) { Stop-KnInstall "KN-202" "In der ZIP-Datei fehlt KI-Nexus.sln." }
     $src = $source.FullName
     if ($FromZip) {
         $newVersion = ([regex]::Match((Get-Content (Join-Path $src "Directory.Build.props") -Raw), "<Version>([^<]+)</Version>")).Groups[1].Value
@@ -148,7 +225,7 @@ try {
 
     function Invoke-Robocopy([string[]]$arguments) {
         & robocopy @arguments /NFL /NDL /NJH /NJS /NP | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw "Kopieren fehlgeschlagen (robocopy Code $LASTEXITCODE): $($arguments[0])" }
+        if ($LASTEXITCODE -ge 8) { Stop-KnInstall "KN-203" "robocopy Code $LASTEXITCODE bei $($arguments[0]). Fehlt das Schreibrecht im Ordner, oder ist eine Datei offen?" }
     }
 
     # Reine Programm-Ordner: genau wie im Release (alte Dateien fallen weg, bin\ und obj\ baut die App neu).
@@ -182,12 +259,24 @@ finally {
 Write-Host ""
 Write-Host "KI-Nexus $newVersion ist bereit in $Path" -ForegroundColor Green
 
-if (-not $NoStart) {
-    if (-not $sdkOk) {
-        Write-Host "Installiere zuerst das .NET 10 SDK, dann Doppelklick auf Start-KI-Nexus.bat."
+# Den Rest (llama.cpp, uv) holt scripts\einrichten.ps1 selbst. Aeltere Versionen haben es noch nicht,
+# dort laedt Start-KI-Nexus.bat llama.cpp beim ersten Start.
+$einrichten = Join-Path $Path "scripts\einrichten.ps1"
+if (Test-Path $einrichten) {
+    Write-Host ""
+    Write-Host "Richte llama.cpp und uv ein (beim ersten Mal ca. 600 MB) ..." -ForegroundColor Cyan
+    $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $einrichten)
+    if ($KnNoPopup) { $arguments += "-NoPopup" }
+    & powershell.exe @arguments
+    if ($LASTEXITCODE -ne 0) {
+        # einrichten.ps1 hat die Meldung mit dem Fehlercode schon gezeigt.
+        Write-Host "Einrichten fehlgeschlagen (KN-$LASTEXITCODE). Nach dem Beheben: Doppelklick auf Start-KI-Nexus.bat." -ForegroundColor Red
+        if ($PSCommandPath) { exit $LASTEXITCODE }
         return
     }
+}
 
+if (-not $NoStart) {
     Write-Host "Start-KI-Nexus.bat baut die App (ca. eine halbe Minute) und startet sie ..."
     Start-Process -FilePath (Join-Path $Path "Start-KI-Nexus.bat") -WorkingDirectory $Path
 }

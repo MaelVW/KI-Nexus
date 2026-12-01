@@ -26,6 +26,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
+# Fehler zeigen eine Windows-Meldung mit Code (Liste: docs\13-Fehlercodes.md).
+trap { Stop-KnFromError $_ "KN-500" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.Net.Http
 
@@ -104,9 +107,8 @@ function Get-HfTree([string]$Repo, [string]$Path = "") {
 # ---------------------------------------------------------------- 1. Python-Umgebung
 
 Write-Host "1/3  Python-Umgebung (uv) ..."
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    throw "uv fehlt. Installieren: https://docs.astral.sh/uv/ (danach dieses Skript nochmals starten)."
-}
+# Fehlt uv, wird es geladen (KN-400 bei einem Fehler).
+Install-KnUv
 Push-Location $PythonDir
 try {
     uv sync --python 3.12

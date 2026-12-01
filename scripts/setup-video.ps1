@@ -30,6 +30,9 @@ param(
     [switch]$Images
 )
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
+# Fehler zeigen eine Windows-Meldung mit Code (Liste: docs\13-Fehlercodes.md).
+trap { Stop-KnFromError $_ "KN-520" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Feste Versionen (in V0 getestet, siehe docs\10-Video.md).
@@ -80,9 +83,8 @@ else {
 # ---------------------------------------------------------------- 2. Python-Umgebung
 
 Write-Host "2/5  Python-Umgebung (uv) ..."
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    throw "uv fehlt. Installieren: https://docs.astral.sh/uv/ (danach dieses Skript nochmals starten)."
-}
+# Fehlt uv, wird es geladen (KN-400 bei einem Fehler).
+Install-KnUv
 $env:UV_PROJECT_ENVIRONMENT = Join-Path $ComfyDir ".venv"
 $env:UV_LINK_MODE = "hardlink"
 Push-Location $VideoDir

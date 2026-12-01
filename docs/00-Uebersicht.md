@@ -32,12 +32,13 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 | Komfort 1 | Privatordner im Studio, eigene Vorlagen für den System-Prompt, eigene Grundmodelle fürs Training (bis 5B) | ✅ fertig (v1.14.0) |
 | Fun-Tab (privat) | Gesprächsmodus und Avatar (E3) als privates Modul in `privat\`, nicht im Repository. Doku dort: `privat\docs\Avatar.md` | 🔧 gebaut, Abnahme offen |
 | Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (unveröffentlicht) |
+| Installation einfacher | Nur noch das .NET 10 SDK nötig, llama.cpp und uv lädt `scripts\einrichten.ps1` selbst. Fehler als Windows-Meldung mit Fehlercode KN-xxx, siehe `docs/13-Fehlercodes.md`. Kurzanleitung für KI-Assistenten: `docs/14-LLM-Installation.md` | ✅ fertig (unveröffentlicht) |
 
 ## Ordner
 
 | Ordner / Datei | Inhalt | In Git? |
 |---|---|---|
-| `Start-KI-Nexus.bat` | Start per Doppelklick. Baut die App bei Bedarf, bietet den Download von llama.cpp an. | ja |
+| `Start-KI-Nexus.bat` | Start per Doppelklick. Prüft .NET 10, lädt fehlende Teile selbst (`scripts\einrichten.ps1`), baut die App bei Bedarf und startet sie. | ja |
 | `KI-Nexus.sln` | Die Solution. Öffnen mit Visual Studio oder Rider. | ja |
 | `docs/` | Diese Doku, eine Datei pro System | ja |
 | `kis/` | Deine KIs, eine JSON-Datei pro KI | ja |

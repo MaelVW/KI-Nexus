@@ -17,6 +17,9 @@
 .PARAMETER Force
     Neu herunterladen, auch wenn diese Version schon installiert ist.
 
+.PARAMETER NoPopup
+    Bei einem Fehler keine Windows-Meldung, nur Text. Fehlercodes KN-300 bis KN-302: docs\13-Fehlercodes.md.
+
 .EXAMPLE
     .\scripts\setup-engines.ps1
     .\scripts\setup-engines.ps1 -Version latest
@@ -25,10 +28,15 @@ param(
     [string]$Version = "b11960",
     [ValidateSet("13.4", "12.4")]
     [string]$Cuda = "13.4",
-    [switch]$Force
+    [switch]$Force,
+    [switch]$NoPopup
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
+if ($NoPopup) { $script:KnNoPopup = $true }
+# Jeder Fehler ohne eigenen Code gilt als fehlgeschlagener Download (KN-300).
+trap { Stop-KnFromError $_ "KN-300" }
 # Windows PowerShell 5.1 nutzt sonst manchmal altes TLS, das GitHub ablehnt.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -92,7 +100,7 @@ function Assert-Checksum([string]$File, $Asset) {
     $actual = (Get-FileHash -Path $File -Algorithm SHA256).Hash.ToUpperInvariant()
     if ($expected -ne $actual) {
         Remove-Item $File -Force
-        throw "Prüfsumme falsch für $($Asset.name). Erwartet $expected, erhalten $actual. Datei gelöscht."
+        throw "[KN-301] Prüfsumme falsch für $($Asset.name). Erwartet $expected, erhalten $actual. Datei gelöscht."
     }
     Write-Host "    Prüfsumme stimmt (SHA-256)."
 }
@@ -136,7 +144,7 @@ foreach ($zip in $zipFiles) {
 }
 
 if (-not (Test-Path (Join-Path $staging "llama-server.exe"))) {
-    throw "llama-server.exe fehlt nach dem Entpacken. Der Aufbau des Releases hat sich wohl geändert."
+    throw "[KN-302] llama-server.exe fehlt nach dem Entpacken. Der Aufbau des Releases hat sich wohl geändert."
 }
 
 @{
@@ -153,3 +161,7 @@ Remove-Item $DownloadDir -Recurse -Force
 Write-Host ""
 Write-Host "Fertig: $TargetDir"
 & (Join-Path $TargetDir "llama-server.exe") --version
+if ($LASTEXITCODE -ne 0) {
+    throw "[KN-302] llama-server.exe --version endet mit Code $LASTEXITCODE. Oft fehlt die Microsoft Visual C++ Runtime (winget install Microsoft.VCRedist.2015+.x64)."
+}
+exit 0
