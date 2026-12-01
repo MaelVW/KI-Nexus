@@ -16,6 +16,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <conv:PathToThumbnailConverter x:Key="Thumbnail" />
         <conv:FractionToWidthConverter x:Key="FractionToWidth" />
+        <conv:InverseBoolConverter x:Key="InverseBool" />
 
         <!-- Nur-Lese-Text ohne Rahmen (eigene Nachrichten): markieren und kopieren geht. -->
         <Style x:Key="PlainText" TargetType="TextBox">
@@ -378,22 +379,72 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <!-- +-Knopf für Bilder. Ohne Bild-Unterstützung grau, der Hinweis erklärt warum. -->
-                                <Button Style="{StaticResource Button.Icon}" Width="34" Height="32" FontSize="15" Content="{x:Static app:Glyphs.Add}"
-                                        Command="{Binding AttachImagesCommand}" IsEnabled="{Binding CanAttachImages}"
-                                        ToolTip="{Binding AttachHint}" AutomationProperties.Name="Bild anhängen" />
+                                <!-- +-Knopf: Menü mit „Bild anhängen“ und den Tools zum Ein- und Ausschalten (wie bei Claude Code). -->
+                                <ToggleButton x:Name="PlusButton" Style="{StaticResource ToggleButton.HeaderIcon}" Width="34" Height="32"
+                                              IsHitTestVisible="{Binding IsOpen, ElementName=PlusPopup, Converter={StaticResource InverseBool}}"
+                                              ToolTip="Bild anhängen, Tools" AutomationProperties.Name="Plus-Menü">
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="15" Text="{x:Static app:Glyphs.Add}" />
+                                </ToggleButton>
+                                <Popup x:Name="PlusPopup" PlacementTarget="{Binding ElementName=PlusButton}" Placement="Top" VerticalOffset="-6"
+                                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                                       IsOpen="{Binding IsChecked, ElementName=PlusButton, Mode=TwoWay}">
+                                    <Border Width="340" Padding="8" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
+                                            BorderThickness="1" CornerRadius="{StaticResource Radius.Normal}">
+                                        <StackPanel>
+                                            <Button Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Left" Padding="8,6" Click="OnPlusItemClick"
+                                                    Command="{Binding AttachImagesCommand}" IsEnabled="{Binding CanAttachImages}" ToolTip="{Binding AttachHint}"
+                                                    ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Bild anhängen">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Image}" Margin="0,0,10,0" />
+                                                    <TextBlock Text="Bild anhängen" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="4,6" />
+                                            <TextBlock Text="Tools" Style="{StaticResource Text.Muted}" FontSize="11" FontWeight="SemiBold" Margin="8,2,0,4" />
+                                            <TextBlock Text="{Binding ToolsProblem}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" FontSize="11.5"
+                                                       Margin="8,0,8,6" Visibility="{Binding HasToolsProblem, Converter={StaticResource BoolToVisibility}}" />
+                                            <ItemsControl ItemsSource="{Binding Tools}" AutomationProperties.AutomationId="ToolToggles">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ToolToggleViewModel}">
+                                                        <Grid Margin="8,4,8,6" ToolTip="{Binding ToolTipText}" Background="Transparent">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding DisplayName}" />
+                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextWrapping="Wrap" />
+                                                                <TextBlock Text="{Binding Problem}" Foreground="{StaticResource Brush.Warning}" FontSize="11.5" TextWrapping="Wrap">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsOn}" IsEnabled="{Binding IsAvailable}"
+                                                                      VerticalAlignment="Top" Margin="10,0,0,0" AutomationProperties.Name="{Binding DisplayName}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
                                 <CheckBox Style="{StaticResource ToggleSwitch}" Content="Thinking" IsChecked="{Binding ThinkEnabled}" Margin="10,0,0,0"
                                           AutomationProperties.Name="Thinking" ToolTip="Die KI denkt vor der Antwort nach. Gilt für diesen Chat." />
                                 <CheckBox Style="{StaticResource ToggleSwitch}" Content="Gedanken zeigen" IsChecked="{Binding ShowThinking}" Margin="16,0,0,0"
                                           AutomationProperties.Name="Gedanken zeigen" />
-                                <!-- Tools und Seitenleiste (Umgebung, Kontext, Komprimieren). -->
-                                <ToggleButton Style="{StaticResource ToggleButton.HeaderIcon}" Padding="8,4" Margin="14,0,0,0" IsChecked="{Binding IsSidePanelOpen}"
-                                              AutomationProperties.Name="Tools und Kontext" ToolTip="Seitenleiste: Tools, Umgebung, Kontext und Komprimieren">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Text="{x:Static app:Glyphs.Tool}" Margin="0,0,6,0" />
-                                        <TextBlock Text="{Binding ActiveToolsText}" FontSize="{StaticResource FontSize.Small}" />
-                                    </StackPanel>
-                                </ToggleButton>
+                                <!-- Eingeschaltete Tools (nur Anzeige, ändern übers +). -->
+                                <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Tools ein- und ausschalten: über das +"
+                                            Visibility="{Binding HasActiveTools, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="11" Text="{x:Static app:Glyphs.Tool}" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding ActiveToolsText}" FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.Accent}" />
+                                </StackPanel>
                             </StackPanel>
 
                             <!-- Kontext-Anzeige: wie viel vom Gedächtnis belegt ist. -->

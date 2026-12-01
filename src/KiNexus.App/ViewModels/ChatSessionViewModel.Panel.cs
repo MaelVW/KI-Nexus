@@ -33,10 +33,10 @@ public sealed partial class ChatSessionViewModel
 
     public bool HasToolsProblem => ToolsProblem.Length > 0;
 
-    /// <summary>Kurz für die Eingabezeile, z.B. „Tools: Websuche, Bild“.</summary>
-    public string ActiveToolsText => Tools.Where(t => t.IsOn).Select(t => t.DisplayName).ToList() is { Count: > 0 } on
-        ? "Tools: " + string.Join(", ", on)
-        : "Tools";
+    /// <summary>Kurz für die Eingabezeile, z.B. „Websuche, Bild“.</summary>
+    public string ActiveToolsText => string.Join(", ", Tools.Where(t => t.IsOn).Select(t => t.DisplayName));
+
+    public bool HasActiveTools => Tools.Any(t => t.IsOn);
 
     // ------------------------------------------------------------------ Tools
 
@@ -59,13 +59,16 @@ public sealed partial class ChatSessionViewModel
         }
 
         OnPropertyChanged(nameof(ActiveToolsText));
+        OnPropertyChanged(nameof(HasActiveTools));
     }
 
     private List<string> SelectedToolNames() => [.. Tools.Where(t => t.IsOn).Select(t => t.Name)];
 
     private void OnToolToggled(ToolToggleViewModel toggle)
     {
+        OnPropertyChanged(nameof(EnvironmentItems));
         OnPropertyChanged(nameof(ActiveToolsText));
+        OnPropertyChanged(nameof(HasActiveTools));
         if (Chat is { } chat)
         {
             Chat = chat with { Tools = SelectedToolNames() };
@@ -152,6 +155,7 @@ public sealed partial class ChatSessionViewModel
                 new EnvironmentItem("Thinking", ThinkEnabled ? "an" : "aus"),
                 new EnvironmentItem("Systemprompt", string.IsNullOrWhiteSpace(ki.SystemPrompt) ? "leer" : $"{ki.SystemPrompt.Trim().Length} Zeichen",
                     Short(ki.SystemPrompt, 600)),
+                new EnvironmentItem("Tools", HasActiveTools ? ActiveToolsText : "keine (über + einschalten)"),
                 new EnvironmentItem("Websuche", "DuckDuckGo (nur Suchbegriffe gehen raus)"),
                 new EnvironmentItem("Dateien-Ordner", $"{folders.Count} Ordner", string.Join("\n", folders)),
             ];

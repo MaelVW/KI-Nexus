@@ -98,7 +98,7 @@ Getestet: Mael-KI (gemma4) beschreibt ein Testbild richtig (rotes Haus, braunes 
 
 ## Tools (W1)
 
-Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind (Seitenleiste oder `/tool <name>`). Geht nur mit KIs über llama.cpp.
+Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind: im Simpel-Stil über das **+** links unter dem Eingabefeld (dort auch „Bild anhängen“), im Terminal mit `/tool <name>`. Geht nur mit KIs über llama.cpp.
 
 | Tool | Was es tut | Hinweise |
 |---|---|---|
@@ -110,10 +110,9 @@ So läuft es: Im Chat sieht die KI pro Tool nur Name, einen Satz und das Feld `a
 
 ## Seitenleiste: Umgebung, Kontext, Komprimieren (C1, C2)
 
-Der Knopf **Tools** unter dem Eingabefeld öffnet rechts die Seitenleiste:
+Der Knopf **Umgebung & Kontext** oben rechts blendet die Seitenleiste ein und aus:
 
 - **Umgebung:** KI, Modell, Engine, Kontext, Antwortlänge, Temperatur, Thinking, Systemprompt, Websuche, Ordner für Dateien.
-- **Tools:** ein- und ausschalten, mit Grund, wenn eines nicht geht.
 - **Kontext:** Balken und Liste, woraus der Kontext beim nächsten Senden besteht (Systemprompt, Zusammenfassung, Tools, Verlauf, Bilder, Platz für die Antwort, frei). Geschätzt mit dem gelernten Verhältnis Zeichen pro Token, dazu die zuletzt gemessene Zahl.
 - **Komprimieren:** Die aktuelle KI fasst ältere Nachrichten zusammen. Die letzten 4 Nachrichten bleiben wörtlich. Die Zusammenfassung steht danach im Systemprompt, die alten Nachrichten bleiben im Chat sichtbar, gehen aber nicht mehr ans Modell. „Verwerfen“ löscht die Zusammenfassung.
 

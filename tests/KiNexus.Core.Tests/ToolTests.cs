@@ -491,6 +491,29 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public async Task Migration_FromVersion2_AddsSummary_AndKeepsChats()
+    {
+        // Maels chats.db war schon auf Version 2 (Tools), bevor es die Zusammenfassung gab.
+        await _repository.InitializeAsync(Ct);
+        var chat = await _repository.CreateChatAsync("test", false, Ct);
+        await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_temp.Combine("chats.db")}"))
+        {
+            await connection.OpenAsync(Ct);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE chats DROP COLUMN summary_until; ALTER TABLE chats DROP COLUMN summary; PRAGMA user_version = 2;";
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        SqliteCleanup();
+        var reopened = new ChatRepository(_temp.Combine("chats.db"), NullLogger<ChatRepository>.Instance);
+        await reopened.InitializeAsync(Ct);
+
+        var chats = await reopened.ListChatsAsync(null, Ct);
+        Assert.Equal(chat.Id, Assert.Single(chats).Id);
+        Assert.False(chats[0].IsCompacted);
+    }
+
+    [Fact]
     public async Task Compact_WithTooFewMessages_Throws()
     {
         var service = Service();

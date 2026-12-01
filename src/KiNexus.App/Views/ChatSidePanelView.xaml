@@ -9,7 +9,7 @@
              d:DataContext="{d:DesignInstance Type=vm:ChatSessionViewModel}"
              Width="316">
 
-    <!-- Seitenleiste des Chats (wie in Claude Code): Umgebung, Tools, Kontext, Komprimieren. Bauplan W1, C1, C2. -->
+    <!-- Seitenleiste des Chats (wie in Claude Code): Umgebung, Kontext, Komprimieren. Bauplan C1, C2. Tools gibt es übers +. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
@@ -70,35 +70,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-
-                <!-- ================= Tools ================= -->
-                <TextBlock Text="Tools" Style="{StaticResource Section}" />
-                <TextBlock Text="{Binding ToolsProblem}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}"
-                           Margin="0,0,0,6" Visibility="{Binding HasToolsProblem, Converter={StaticResource BoolToVisibility}}" />
-                <ItemsControl ItemsSource="{Binding Tools}" AutomationProperties.AutomationId="ToolToggles">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:ToolToggleViewModel}">
-                            <StackPanel Margin="0,0,0,10" ToolTip="{Binding ToolTipText}">
-                                <CheckBox Style="{StaticResource ToggleSwitch}" Content="{Binding DisplayName}" IsChecked="{Binding IsOn}"
-                                          IsEnabled="{Binding IsAvailable}" AutomationProperties.Name="{Binding DisplayName}" />
-                                <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                <TextBlock Text="{Binding Problem}" Foreground="{StaticResource Brush.Warning}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsAvailable}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" FontSize="11.5"
-                           Text="Jedes Tool arbeitet in einem eigenen Unter-Chat. In den Kontext kommt nur das Ergebnis. Freigegebene Ordner: Einstellungen → Tools." />
 
                 <!-- ================= Kontext ================= -->
                 <Grid>

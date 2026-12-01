@@ -198,7 +198,7 @@ Welche Tools zuerst, entscheidet Mael nach W2.
 | T2 Dateien | gebaut: `liste`, `lesen`, `schreiben`, `anhaengen`; Arbeitsordner + freigegebene Ordner, Rückfrage vor jedem Schreiben, `.bak` |
 | T3 Bild | gebaut: Unter-Chat schreibt Prompt + Negativ, wählt Modell/Format/Seed/Vorlage, Chat-KI wird entladen, ComfyUI rechnet, Bild landet bei den Anhängen des Chats (Rohdatei gelöscht, nicht in der Galerie) |
 | C1 Kontext | gebaut als **Seitenleiste** (Wunsch von Mael, wie Claude Code): Umgebung, Tools, Kontext-Balken mit Teilen, Komprimieren. Zahlen geschätzt (gelerntes Zeichen/Token-Verhältnis), dazu die zuletzt von llama-server gemessene Zahl. `/tokenize` noch nicht. Terminal: `/kontext` |
-| C2 Komprimieren | gebaut: Knopf und `/komprimieren`, die aktuelle KI fasst zusammen, die letzten 4 Nachrichten bleiben wörtlich, Zusammenfassung steht im Systemprompt (`chats.summary`, `chats.summary_until`), „Verwerfen“ geht. Automatisch ab 80 % noch nicht, ausgegraute alte Nachrichten noch nicht |
+| C2 Komprimieren | gebaut: Knopf und `/komprimieren`, die aktuelle KI fasst zusammen, die letzten 4 Nachrichten bleiben wörtlich, Zusammenfassung steht im Systemprompt (`chats.summary`, `chats.summary_until`, Datenbank-Version 3), „Verwerfen“ geht. Automatisch ab 80 % noch nicht, ausgegraute alte Nachrichten noch nicht |
 | Abnahme W1/C1/C2 | offen: Testliste für Mael |
 
 ## Entscheide von Mael (1. Dezember 2026)

@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
              xmlns:views="clr-namespace:KiNexus.App.Views"
+             xmlns:app="clr-namespace:KiNexus.App"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ChatTabViewModel}">
 
@@ -25,11 +26,22 @@
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
+            <!-- Oben rechts: Umgebung und Kontext ein- und ausblenden (wie die Seitenleiste bei Claude Code). -->
+            <ToggleButton Grid.Row="0" HorizontalAlignment="Right" Margin="0,8,14,0" Padding="8,4" Style="{StaticResource ToggleButton.HeaderIcon}"
+                          IsChecked="{Binding Session.IsSidePanelOpen}" AutomationProperties.Name="Umgebung und Kontext"
+                          ToolTip="Umgebung, Kontext und Komprimieren ein- oder ausblenden">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Text="{x:Static app:Glyphs.Sidebar}" Margin="0,0,6,0" />
+                    <TextBlock Text="Umgebung &amp; Kontext" FontSize="{StaticResource FontSize.Small}" />
+                </StackPanel>
+            </ToggleButton>
+
             <!-- Hinweis, z.B. "Modell fehlt" oder "Ollama läuft nicht". -->
-            <Border Margin="20,12,20,0" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}"
+            <Border Grid.Row="1" Margin="20,12,20,0" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}"
                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Warning}" BorderThickness="1"
                     DataContext="{Binding Session.Readiness}"
                     Visibility="{Binding HasHint, Converter={StaticResource BoolToVisibility}}">
@@ -50,9 +62,9 @@
                 </Grid>
             </Border>
 
-            <views:SimpleChatView Grid.Row="1" DataContext="{Binding Session}"
+            <views:SimpleChatView Grid.Row="2" DataContext="{Binding Session}"
                                   Visibility="{Binding DataContext.IsSimple, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
-            <views:TerminalChatView Grid.Row="1" DataContext="{Binding Terminal}"
+            <views:TerminalChatView Grid.Row="2" DataContext="{Binding Terminal}"
                                     Visibility="{Binding DataContext.IsTerminal, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
 

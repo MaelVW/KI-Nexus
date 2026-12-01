@@ -8,15 +8,15 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ### Neu
 
-- **Tools im Chat (W1):** Die KI kann Tools aufrufen. Jedes Tool arbeitet in einem eigenen Unter-Chat mit eigener Anleitung und mehreren Schritten, in den Chat kommt nur das Ergebnis (spart Kontext). Ein- und ausschalten pro Chat in der neuen Seitenleiste oder mit `/tool <name>`. Nur mit KIs über llama.cpp.
+- **Tools im Chat (W1):** Die KI kann Tools aufrufen. Jedes Tool arbeitet in einem eigenen Unter-Chat mit eigener Anleitung und mehreren Schritten, in den Chat kommt nur das Ergebnis (spart Kontext). Ein- und ausschalten pro Chat über das **+** unter dem Eingabefeld (wie bei Claude Code) oder mit `/tool <name>`. Nur mit KIs über llama.cpp.
 - **Tool-Karte:** Unter jeder Antwort mit Tool eine zugeklappte Karte („Websuche · 3 Schritte · 1'820 Token im Unter-Chat · 12 s“), aufgeklappt mit Auftrag, Schritten und Ergebnis. Bleibt nach einem Neustart erhalten.
 - **Websuche:** sucht über DuckDuckGo (ohne Konto, nur die Suchbegriffe gehen raus), auch mehrere Fragen auf einmal, liest die besten Seiten und antwortet mit Quellen. Adressen im eigenen Netz (localhost, 192.168.…) sind gesperrt. SearXNG kommt später.
 - **Dateien:** liest, listet und schreibt Textdateien (txt, md, html, cs, py …) im Arbeitsordner `data\arbeitsordner` und in Ordnern, die man unter Einstellungen → Tools freigibt. Schreiben fragt jedes Mal nach und sichert die alte Fassung als `.bak`.
 - **Bild:** Beschreib ein Bild im Chat, die KI schreibt den Prompt (mit Negativ-Prompt), wählt Modell, Format und Seed, entlädt sich, das Studio rechnet im Hintergrund, und das Bild erscheint im Chat (nicht in der Galerie). Änderungswünsche wie „heller“ oder „ohne Hut“ passen das letzte Bild an, ein angehängtes Bild kann abgewandelt werden. Braucht NVIDIA und ein eingerichtetes Bildmodell.
-- **Seitenleiste im Chat** (Knopf „Tools“ unter dem Eingabefeld): festgelegte Umgebung (KI, Modell, Kontext, Thinking, Systemprompt, Ordner), Tools, Kontext-Balken (Systemprompt, Zusammenfassung, Tools, Verlauf, Bilder, Platz für die Antwort, frei).
+- **Seitenleiste im Chat** (Knopf „Umgebung & Kontext“ oben rechts, ein- und ausblendbar): festgelegte Umgebung (KI, Modell, Kontext, Thinking, Systemprompt, Tools, Ordner), Kontext-Balken (Systemprompt, Zusammenfassung, Tools, Verlauf, Bilder, Platz für die Antwort, frei).
 - **Komprimieren:** Die aktuelle KI fasst ältere Nachrichten zusammen, die letzten zwei Fragen mit Antwort bleiben wörtlich. Im Chat bleibt alles sichtbar, ans Modell geht nur noch die Zusammenfassung. Knopf in der Seitenleiste oder `/komprimieren`, „Verwerfen“ macht es rückgängig.
 - **Terminal:** neue Befehle `/tools`, `/tool <name>`, `/kontext`, `/komprimieren`. Tool-Läufe und Bilder stehen auch im Terminal-Stil.
-- `chats.db` Version 2 (Tools pro Chat, Tool-Läufe, Zusammenfassung). Alte Chats werden beim Start automatisch übernommen.
+- `chats.db` Version 2 (Tools pro Chat, Tool-Läufe) und Version 3 (Zusammenfassung). Alte Chats werden beim Start automatisch übernommen.
 
 ## [1.15.0] – 2026-12-01 – Einfachere Installation, jeder Laptop, mehr Modelle
 

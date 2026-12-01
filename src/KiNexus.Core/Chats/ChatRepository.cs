@@ -85,12 +85,15 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         );
         CREATE INDEX ix_prompt_versions_ki ON system_prompt_versions(ki_id, id);
         """,
-        // Version 2 (W1/C2, Dezember 2026): geladene Tools pro Chat, Tool-Läufe pro Antwort, Zusammenfassung (Komprimieren).
+        // Version 2 (W1, Dezember 2026): geladene Tools pro Chat, Tool-Läufe pro Antwort.
         """
         ALTER TABLE chats ADD COLUMN tools TEXT NOT NULL DEFAULT '';
+        ALTER TABLE messages ADD COLUMN tool_runs TEXT NOT NULL DEFAULT '[]';
+        """,
+        // Version 3 (C2, Dezember 2026): Zusammenfassung beim Komprimieren. Eigene Version, weil Version 2 schon im Umlauf war.
+        """
         ALTER TABLE chats ADD COLUMN summary TEXT NOT NULL DEFAULT '';
         ALTER TABLE chats ADD COLUMN summary_until INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE messages ADD COLUMN tool_runs TEXT NOT NULL DEFAULT '[]';
         """,
     ];
 

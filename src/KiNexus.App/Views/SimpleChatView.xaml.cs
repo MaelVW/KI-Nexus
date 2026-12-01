@@ -79,6 +79,9 @@ public partial class SimpleChatView : UserControl
         }
     }
 
+    /// <summary>Nach einem Eintrag im +-Menü (z.B. Bild anhängen) geht das Menü zu.</summary>
+    private void OnPlusItemClick(object sender, RoutedEventArgs e) => PlusPopup.IsOpen = false;
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && Session?.CanAttachImages == true ? DragDropEffects.Copy : DragDropEffects.None;
