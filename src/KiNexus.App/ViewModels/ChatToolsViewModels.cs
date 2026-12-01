@@ -1,0 +1,123 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using KiNexus.Core.Chats;
+using KiNexus.Core.Tools;
+
+namespace KiNexus.App.ViewModels;
+
+/// <summary>Ein Tool zum Ein- und Ausschalten pro Chat (Seitenleiste, Bauplan W1).</summary>
+public sealed partial class ToolToggleViewModel(ITool tool, Action<ToolToggleViewModel> changed) : ObservableObject
+{
+    public ITool Tool { get; } = tool;
+    public string Name => Tool.Name;
+    public string DisplayName => Tool.DisplayName;
+    public string Description => Tool.ShortDescription;
+
+    [ObservableProperty] private bool _isOn;
+
+    /// <summary>Warum es mit dieser KI nicht geht. Leer = geht.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAvailable))]
+    [NotifyPropertyChangedFor(nameof(ToolTipText))]
+    private string _problem = "";
+
+    public bool IsAvailable => Problem.Length == 0;
+
+    public string ToolTipText => IsAvailable ? Description : $"{Description}\n\nGeht gerade nicht: {Problem}";
+
+    /// <summary>Beim Laden eines Chats ohne Rückmeldung setzen.</summary>
+    private bool _silent;
+
+    public void SetSilently(bool on)
+    {
+        _silent = true;
+        IsOn = on;
+        _silent = false;
+    }
+
+    partial void OnIsOnChanged(bool value)
+    {
+        if (!_silent)
+        {
+            changed(this);
+        }
+    }
+}
+
+/// <summary>Eine Tool-Karte in einer Antwort. Standard: zugeklappt (Entscheid W1).</summary>
+public sealed partial class ToolRunViewModel : ObservableObject
+{
+    public ToolRunViewModel(string displayName, string task)
+    {
+        DisplayName = displayName;
+        Task = task;
+        _isRunning = true;
+    }
+
+    public ToolRunViewModel(ToolRun run)
+        : this(run.DisplayName, run.Task)
+    {
+        Finish(run);
+    }
+
+    public string DisplayName { get; }
+    public string Task { get; }
+    public ObservableCollection<ToolStep> Steps { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Header))]
+    private bool _isRunning;
+
+    [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private string _result = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Header))]
+    private bool _failed;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Header))]
+    private string _summary = "";
+
+    /// <summary>Kopfzeile: live der letzte Schritt, danach die Zusammenfassung.</summary>
+    public string Header => IsRunning
+        ? $"{DisplayName} arbeitet … {(Steps.Count > 0 ? Steps[^1].Title : "")}"
+        : Summary;
+
+    public void Add(ToolStep step)
+    {
+        Steps.Add(step);
+        OnPropertyChanged(nameof(Header));
+    }
+
+    public void Finish(ToolRun run)
+    {
+        Steps.Clear();
+        foreach (var step in run.Steps)
+        {
+            Steps.Add(step);
+        }
+
+        Result = run.Result;
+        Failed = run.Failed;
+        Summary = run.Summary;
+        IsRunning = false;
+    }
+}
+
+/// <summary>Ein Stück im Kontext-Balken der Seitenleiste.</summary>
+public sealed record ContextPartViewModel(string Key, string Label, int Tokens, string Detail, double Share)
+{
+    public const double BarWidth = 268;
+
+    public double Width => Math.Max(Tokens > 0 ? 2 : 0, Share * BarWidth);
+
+    public string TokensText => Tokens.ToString("N0", CultureInfo.InvariantCulture).Replace(",", "'", StringComparison.Ordinal) + " Token";
+
+    public string PercentText => string.Create(CultureInfo.InvariantCulture, $"{Share * 100:0.#} %");
+
+    public static IReadOnlyList<ContextPartViewModel> From(ContextBreakdown breakdown) =>
+        [.. breakdown.Parts.Select(p => new ContextPartViewModel(p.Key, p.Label, p.Tokens, p.Detail,
+            breakdown.ContextLength <= 0 ? 0 : p.Tokens / (double)breakdown.ContextLength))];
+}

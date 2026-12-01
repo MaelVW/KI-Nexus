@@ -41,21 +41,37 @@ public enum ChatRole
     System,
     User,
     Assistant,
+
+    /// <summary>Ergebnis eines Tool-Aufrufs (W1). Wird nur innerhalb einer Antwort geschickt, nie gespeichert.</summary>
+    Tool,
 }
 
 /// <summary>Eine Nachricht an das Modell. Bilder als volle Dateipfade (nur wenn die KI Bilder versteht).</summary>
 public sealed record ChatMessage(ChatRole Role, string Content, IReadOnlyList<string>? ImagePaths = null)
 {
     public bool HasImages => ImagePaths is { Count: > 0 };
+
+    /// <summary>Bei der KI (Assistant): die Tools, die sie aufrufen will.</summary>
+    public IReadOnlyList<ToolCall>? ToolCalls { get; init; }
+
+    /// <summary>Bei Role = Tool: zu welchem Aufruf das Ergebnis gehört.</summary>
+    public string? ToolCallId { get; init; }
 }
+
+/// <summary>Ein Tool-Aufruf der KI: Name und Argumente als JSON-Text (so wie das Modell sie schreibt).</summary>
+public sealed record ToolCall(string Id, string Name, string ArgumentsJson);
+
+/// <summary>Ein Tool, wie das Modell es sieht (OpenAI-Format "function"): Name, ein Satz, Parameter als JSON-Schema.</summary>
+public sealed record ToolDefinition(string Name, string Description, System.Text.Json.Nodes.JsonObject Parameters);
 
 /// <summary>
 /// Eine Anfrage an die Engine. Messages enthält schon den Systemprompt (siehe ContextBudget).
 /// MaxTokens überschreibt die maximale Antwortlänge der KI, z.B. für kurze Hintergrund-Aufgaben.
 /// ResponseSchema (JSON-Schema): Die Engine muss die Antwort genau in dieser Form schreiben (llama.cpp "json_schema", Ollama "format").
 /// </summary>
+/// Tools: Werkzeuge, die das Modell aufrufen darf (W1). Ruft es eines auf, kommt am Ende ein <see cref="ChatChunk"/> mit ToolCalls.
 public sealed record ChatRequest(KiProfile Ki, IReadOnlyList<ChatMessage> Messages, bool Think, int? MaxTokens = null,
-    System.Text.Json.Nodes.JsonObject? ResponseSchema = null)
+    System.Text.Json.Nodes.JsonObject? ResponseSchema = null, IReadOnlyList<ToolDefinition>? Tools = null)
 {
     public int EffectiveMaxTokens => MaxTokens ?? Ki.Parameters.MaxTokens;
 }
@@ -65,6 +81,11 @@ public sealed record ChatRequest(KiProfile Ki, IReadOnlyList<ChatMessage> Messag
 /// </summary>
 public sealed record ChatChunk(string Text, string Thinking, bool IsDone, ChatStats? Stats)
 {
+    /// <summary>Gesetzt, wenn das Modell Tools aufrufen will (kommt einmal, kurz vor dem Ende).</summary>
+    public IReadOnlyList<ToolCall>? ToolCalls { get; init; }
+
+    public static ChatChunk FromToolCalls(IReadOnlyList<ToolCall> calls) => new("", "", false, null) { ToolCalls = calls };
+
     public static ChatChunk FromText(string text) => new(text, "", false, null);
 
     public static ChatChunk FromThinking(string thinking) => new("", thinking, false, null);

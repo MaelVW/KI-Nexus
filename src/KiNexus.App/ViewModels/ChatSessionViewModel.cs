@@ -44,6 +44,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         Readiness = readiness;
         _showThinking = settings.Current.Chat.ShowThinking;
         Readiness.Changed += (_, _) => SendCommand.NotifyCanExecuteChanged();
+        InitializeTools();
     }
 
     public KiReadinessViewModel Readiness { get; }
@@ -121,6 +122,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         ResetTransientState();
         ThinkEnabled = Ki?.Parameters.ThinkByDefault ?? false;
         UpdateContextGauge();
+        _ = RefreshContextAsync();
         ChatOpened?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(nameof(HasMessages));
     }
@@ -150,8 +152,10 @@ public sealed partial class ChatSessionViewModel : ObservableObject
 
         ResetTransientState();
         ThinkEnabled = chat.ThinkEnabled;
+        SyncToolsFromChat(chat);
         UpdateLastFlags();
         UpdateContextGauge();
+        _ = RefreshContextAsync();
         await RememberLastChatAsync(chat.Id);
         ChatOpened?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(nameof(HasMessages));
@@ -313,6 +317,9 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         }
 
         UpdateContextGauge();
+        RefreshToolAvailability();
+        _ = RefreshContextAsync();
+        OnPropertyChanged(nameof(EnvironmentItems));
         SendCommand.NotifyCanExecuteChanged();
     }
 
@@ -323,6 +330,8 @@ public sealed partial class ChatSessionViewModel : ObservableObject
             Chat = chat with { ThinkEnabled = value };
             _ = _chats.UpdateChatAsync(Chat, CancellationToken.None);
         }
+
+        OnPropertyChanged(nameof(EnvironmentItems));
     }
 
     partial void OnShowThinkingChanged(bool value)
@@ -372,6 +381,18 @@ public sealed partial class ChatSessionViewModel : ObservableObject
                     case AnswerChunk { Chunk: var chunk } when answer is not null:
                         AppendChunk(answer, chunk);
                         break;
+                    case ToolStarted started when answer is not null:
+                        _currentTool = answer.StartTool(started.DisplayName, started.Task);
+                        StatusText = $"{started.DisplayName} arbeitet …";
+                        break;
+                    case ToolProgressed progressed:
+                        _currentTool?.Add(progressed.Step);
+                        break;
+                    case ToolFinished finished:
+                        _currentTool?.Finish(finished.Run);
+                        _currentTool = null;
+                        StatusText = "";
+                        break;
                     case AnswerSaved saved:
                         FinishAnswer(answer, saved);
                         answer = null;
@@ -407,9 +428,11 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         finally
         {
             _turn = null;
+            _currentTool = null;
             IsBusy = false;
             UpdateLastFlags();
             OnPropertyChanged(nameof(LastStatsText));
+            _ = RefreshContextAsync();
         }
     }
 
@@ -443,6 +466,11 @@ public sealed partial class ChatSessionViewModel : ObservableObject
             {
                 Chat = await _chats.UpdateChatAsync(Chat with { VoiceMode = mode.ToString() }, CancellationToken.None);
                 _pendingVoiceMode = null;
+            }
+
+            if (SelectedToolNames().Count > 0)
+            {
+                Chat = await _chats.UpdateChatAsync(Chat with { Tools = SelectedToolNames() }, CancellationToken.None);
             }
 
             ChatSaved?.Invoke(this, Chat);
@@ -587,7 +615,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         else
         {
             var system = string.IsNullOrWhiteSpace(Ki?.SystemPrompt) ? 0 : ContextBudget.Estimate(new ChatMessage(ChatRole.System, Ki.SystemPrompt));
-            ContextUsed = system + Messages.Sum(m => ContextBudget.Estimate(new ChatMessage(m.Role, m.Content, m.Images)));
+            ContextUsed = system + Messages.Sum(m => ContextBudget.Estimate(new ChatMessage(m.Role, m.Content, m.IsUser ? m.Images : null)));
         }
     }
 

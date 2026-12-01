@@ -313,6 +313,47 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Tools (W1) -->
+                <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <TextBlock Text="Tools im Chat" Style="{StaticResource Text.SectionTitle}" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Text="Ein- und ausschalten pro Chat in der Seitenleiste (Knopf „Tools“ unter dem Eingabefeld) oder im Terminal mit /tool." />
+
+                        <TextBlock Text="Websuche" Style="{StaticResource Text.Label}" />
+                        <ComboBox Width="320" HorizontalAlignment="Left" Margin="0,4,0,0" SelectedIndex="0" AutomationProperties.Name="Suchanbieter">
+                            <ComboBoxItem Content="DuckDuckGo (ohne Konto, nur Suchbegriffe gehen raus)" />
+                            <ComboBoxItem Content="SearXNG, eigene Instanz (kommt später)" IsEnabled="False" />
+                        </ComboBox>
+
+                        <TextBlock Text="Dateien: freigegebene Ordner" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Immer erlaubt ist der Arbeitsordner. Weitere Ordner hier freigeben. Schreiben fragt jedes Mal nach und sichert die alte Fassung als .bak." />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding WorkspaceFolder}" FontFamily="{StaticResource Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+                            <Button Content="Öffnen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0" Command="{Binding OpenWorkspaceCommand}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding AllowedFolders}" AutomationProperties.AutomationId="AllowedFolders">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2">
+                                        <TextBlock Text="{Binding}" FontFamily="{StaticResource Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+                                        <Button Content="Entfernen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0"
+                                                Command="{Binding DataContext.RemoveAllowedFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" AutomationProperties.Name="Ordner entfernen" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Ordner freigeben …" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="12,4" Command="{Binding AddAllowedFolderCommand}"
+                                AutomationProperties.Name="Ordner freigeben" />
+
+                        <TextBlock Text="Schritte pro Tool-Lauf" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <ComboBox Width="240" HorizontalAlignment="Left" Margin="0,4,0,0" ItemsSource="{Binding ToolStepChoices}" DisplayMemberPath="Name"
+                                  SelectedValuePath="Value" SelectedValue="{Binding ToolMaxSteps}" AutomationProperties.Name="Schritte pro Tool-Lauf" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Open WebUI -->
                 <Border Style="{StaticResource SettingsCard}">
                     <Grid>

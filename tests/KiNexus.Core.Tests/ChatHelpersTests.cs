@@ -134,7 +134,8 @@ public class TerminalCommandsTests
     [Fact]
     public void Help_ListsEveryCommandFromTheBlueprint()
     {
-        Assert.Equal(13, TerminalCommands.Help.Count);
+        // 13 aus dem Bauplan, dazu /tools, /tool, /kontext und /komprimieren (W1, C1, C2).
+        Assert.Equal(17, TerminalCommands.Help.Count);
     }
 }
 

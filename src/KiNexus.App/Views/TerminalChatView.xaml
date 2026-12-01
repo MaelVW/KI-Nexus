@@ -73,7 +73,28 @@
                              Margin="18,2,0,6" Visibility="{Binding IsThinkingExpanded, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
+                <!-- Tool-Läufe (W1): eine Zeile pro Lauf. -->
+                <ItemsControl ItemsSource="{Binding Message.ToolRuns}" Margin="0,0,0,2">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock FontFamily="{StaticResource Font.Mono}" FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
+                                       Text="{Binding Header, StringFormat='⚙ {0}'}" ToolTip="{Binding Result}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <md:MarkdownView Markdown="{Binding DisplayText}" IsStreaming="{Binding ShowCursor}" Flavor="Terminal" />
+
+                <!-- Bilder aus Tools: anklicken öffnet sie. -->
+                <ItemsControl ItemsSource="{Binding Message.Images}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource Button.Ghost}" Padding="0" HorizontalAlignment="Left" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                    Content="{Binding}" ContentStringFormat="[Bild] {0}" ToolTip="Bild öffnen"
+                                    Command="{Binding DataContext.Session.OpenImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Blinkender Block-Cursor, solange getippt wird. -->
                 <TextBlock Text="▌" Foreground="{DynamicResource Brush.Accent}" Visibility="{Binding ShowCursor, Converter={StaticResource BoolToVisibility}}">

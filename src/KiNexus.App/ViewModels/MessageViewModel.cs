@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using KiNexus.Core.Chats;
@@ -12,7 +13,7 @@ public sealed partial class MessageViewModel : ObservableObject
     {
         Role = record.Role;
         KiName = kiName;
-        Images = record.AttachmentPaths;
+        _images = record.AttachmentPaths;
         ApplySaved(record);
     }
 
@@ -21,7 +22,7 @@ public sealed partial class MessageViewModel : ObservableObject
     {
         Role = ChatRole.Assistant;
         KiName = kiName;
-        Images = [];
+        _images = [];
         _isStreaming = true;
     }
 
@@ -34,8 +35,25 @@ public sealed partial class MessageViewModel : ObservableObject
     public bool IsUser => Role == ChatRole.User;
     public bool IsAssistant => Role == ChatRole.Assistant;
     public string? KiName { get; }
-    public IReadOnlyList<string> Images { get; }
+    /// <summary>Angehängte Bilder (Frage) oder Bilder aus Tools (Antwort, z.B. Tool Bild).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImages))]
+    private IReadOnlyList<string> _images;
+
     public bool HasImages => Images.Count > 0;
+
+    /// <summary>Tool-Karten dieser Antwort (W1).</summary>
+    public ObservableCollection<ToolRunViewModel> ToolRuns { get; } = [];
+
+    public bool HasToolRuns => ToolRuns.Count > 0;
+
+    public ToolRunViewModel StartTool(string displayName, string task)
+    {
+        var run = new ToolRunViewModel(displayName, task);
+        ToolRuns.Add(run);
+        OnPropertyChanged(nameof(HasToolRuns));
+        return run;
+    }
 
     [ObservableProperty] private string _content = "";
 
@@ -85,6 +103,18 @@ public sealed partial class MessageViewModel : ObservableObject
     {
         Id = record.Id;
         ContextTokens = record.ContextTokens;
+        if (record.Role == ChatRole.Assistant)
+        {
+            Images = record.AttachmentPaths;
+            ToolRuns.Clear();
+            foreach (var run in record.ToolRuns)
+            {
+                ToolRuns.Add(new ToolRunViewModel(run));
+            }
+
+            OnPropertyChanged(nameof(HasToolRuns));
+        }
+
         Content = record.Content;
         Thinking = record.Thinking;
         ThinkingMs = record.ThinkingMs;

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
@@ -118,6 +118,7 @@ public sealed class LlamaCppBackend : IInferenceBackend, IDisposable
         using var reader = new StreamReader(stream);
 
         LlamaTimings? timings = null;
+        var toolCalls = new ToolCallAccumulator();
         while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
         {
             if (LlamaCppProtocol.ParseStreamLine(line) is not { } streamEvent)
@@ -126,6 +127,7 @@ public sealed class LlamaCppBackend : IInferenceBackend, IDisposable
             }
 
             timings = streamEvent.Timings ?? timings;
+            toolCalls.Add(streamEvent.ToolCallDeltas);
             if (streamEvent.Thinking.Length > 0)
             {
                 yield return ChatChunk.FromThinking(streamEvent.Thinking);
@@ -135,6 +137,11 @@ public sealed class LlamaCppBackend : IInferenceBackend, IDisposable
             {
                 yield return ChatChunk.FromText(streamEvent.Text);
             }
+        }
+
+        if (toolCalls.HasCalls)
+        {
+            yield return ChatChunk.FromToolCalls(toolCalls.Build());
         }
 
         yield return ChatChunk.Done(LlamaCppProtocol.ToStats(timings, stopwatch.Elapsed));

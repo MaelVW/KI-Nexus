@@ -1,4 +1,4 @@
-namespace KiNexus.Core.Settings;
+﻿namespace KiNexus.Core.Settings;
 
 /// <summary>
 /// Alle App-Einstellungen. Wird als data/settings.json gespeichert.
@@ -27,6 +27,23 @@ public sealed class AppSettings
     public OpenWebUiSettings OpenWebUi { get; set; } = new();
     public VideoSettings Video { get; set; } = new();
     public WindowSettings Window { get; set; } = new();
+    public ToolSettings Tools { get; set; } = new();
+}
+
+/// <summary>Tools im Chat (Bauplan W1).</summary>
+public sealed class ToolSettings
+{
+    /// <summary>Suchanbieter der Websuche: "duckduckgo" (Standard). "searxng" kommt später (eigene Instanz unter <see cref="SearxngUrl"/>).</summary>
+    public string SearchProvider { get; set; } = "duckduckgo";
+
+    /// <summary>Adresse einer eigenen SearXNG-Instanz, z.B. http://127.0.0.1:8888 (für später).</summary>
+    public string SearxngUrl { get; set; } = "";
+
+    /// <summary>Weitere Ordner, in denen das Tool „Dateien“ lesen und schreiben darf (zusätzlich zu data\arbeitsordner).</summary>
+    public List<string> AllowedFolders { get; set; } = [];
+
+    /// <summary>So viele Werkzeug-Schritte höchstens pro Tool-Lauf.</summary>
+    public int MaxSteps { get; set; } = 8;
 }
 
 /// <summary>Video-Tab (Bauplan Video).</summary>

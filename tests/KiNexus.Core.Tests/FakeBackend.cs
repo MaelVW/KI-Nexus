@@ -42,12 +42,16 @@ internal sealed class FakeBackend(EngineKind kind) : IInferenceBackend
         return Task.CompletedTask;
     }
 
+    /// <summary>Pro Anfrage ein eigenes Skript (z.B. erst Tool-Aufruf, dann Text). Leer = immer <see cref="Script"/>.</summary>
+    public Queue<List<ChatChunk>> Scripts { get; } = new();
+
     public async IAsyncEnumerable<ChatChunk> ChatStreamAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
         Requests.Add(request);
-        for (var i = 0; i < Script.Count; i++)
+        var script = Scripts.Count > 0 ? Scripts.Dequeue() : Script;
+        for (var i = 0; i < script.Count; i++)
         {
-            yield return Script[i];
+            yield return script[i];
             if (i == 0)
             {
                 await Task.Delay(ChunkDelay, ct);

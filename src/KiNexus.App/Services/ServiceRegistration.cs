@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Net.Http;
 using KiNexus.App.ViewModels;
 using KiNexus.App.Views;
 using KiNexus.Core.Hardware;
@@ -11,12 +12,14 @@ using KiNexus.Core.Paths;
 using KiNexus.Core.Processes;
 using KiNexus.Core.Resources;
 using KiNexus.Core.Settings;
+using KiNexus.Core.Tools;
 using KiNexus.Core.Video;
 using KiNexus.Engines;
 using KiNexus.Engines.HuggingFace;
 using KiNexus.Engines.LlamaCpp;
 using KiNexus.Engines.Ollama;
 using KiNexus.Engines.OpenWebUi;
+using KiNexus.Engines.Tools;
 using KiNexus.Engines.Training;
 using KiNexus.Engines.Video;
 using KiNexus.Engines.Voice;
@@ -165,6 +168,7 @@ public static class ServiceRegistration
     {
         services.AddSingleton<IChatRepository>(provider => new ChatRepository(paths.ChatDatabaseFile, provider.GetRequiredService<ILogger<ChatRepository>>()));
         services.AddSingleton(_ => new AttachmentStore(paths.AttachmentsDirectory));
+        AddTools(services, paths);
         services.AddSingleton<ChatService>();
         services.AddSingleton<SystemPromptService>();
         services.AddSingleton(provider => new PromptTemplateStore(Path.Combine(paths.DataDirectory, "prompt-vorlagen.json"),
@@ -173,6 +177,64 @@ public static class ServiceRegistration
         services.AddSingleton<ChatSessionViewModel>();
         services.AddSingleton<ChatListViewModel>();
         services.AddSingleton<OpenWebUiViewModel>();
+    }
+
+    /// <summary>
+    /// Tools für den Chat (Bauplan W1): Websuche, Dateien, Bild. Das Internet gibt es nur in der Websuche,
+    /// mit eigenem HttpClient (Weiterleitungen prüft der WebPageReader selbst).
+    /// </summary>
+    private static void AddTools(ServiceCollection services, AppPaths paths)
+    {
+        const string userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
+        services.AddSingleton(_ =>
+        {
+            var http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
+            {
+                Timeout = TimeSpan.FromSeconds(20),
+            };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+            http.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-CH,de;q=0.9,en;q=0.7");
+            return new DuckDuckGoSearch(http);
+        });
+        services.AddSingleton(_ =>
+        {
+            var http = new HttpClient(new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+            })
+            {
+                Timeout = TimeSpan.FromSeconds(20),
+            };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+            http.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-CH,de;q=0.9,en;q=0.7");
+            return new WebPageReader(http);
+        });
+        services.AddSingleton<ITool>(provider =>
+        {
+            var settings = provider.GetRequiredService<ISettingsService>();
+            var duckDuckGo = provider.GetRequiredService<DuckDuckGoSearch>();
+            // SearXNG kommt später (Entscheid W1). Bis dahin immer DuckDuckGo.
+            return new WebSearchTool(() => duckDuckGo, provider.GetRequiredService<WebPageReader>(), () => settings.Current.Tools.MaxSteps);
+        });
+        services.AddSingleton<ITool>(provider =>
+        {
+            var settings = provider.GetRequiredService<ISettingsService>();
+            return new FileTool(Path.Combine(paths.DataDirectory, "arbeitsordner"), () => settings.Current.Tools.AllowedFolders,
+                () => settings.Current.Tools.MaxSteps);
+        });
+        services.AddSingleton<ITool>(provider =>
+        {
+            var settings = provider.GetRequiredService<ISettingsService>();
+            var library = provider.GetRequiredService<ModelLibrary>();
+            var hardware = provider.GetRequiredService<IHardwareDetector>();
+            return new ImageTool(provider.GetRequiredService<IVideoBackend>(), provider.GetRequiredService<EngineManager>(),
+                provider.GetRequiredService<AttachmentStore>(),
+                () => ImageModelCatalog.Find(Path.Combine(paths.Resolve(settings.Current.Paths.Models), "image"), library.Scan()),
+                () => hardware.Current.NvidiaOnlyReason,
+                provider.GetRequiredService<ILogger<ImageTool>>());
+        });
+        services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));
     }
 
     private static AppSettings Settings(IServiceProvider provider) => provider.GetRequiredService<ISettingsService>().Current;

@@ -115,6 +115,64 @@ Ziel: Tools kosten im Hauptchat fast keinen Kontext.
 5. Technik: llama-server mit `--jinja` und OpenAI-`tools`. Modelle ohne Tool-Unterstützung (Chat-Vorlage ohne `tools`) bekommen eine klare Meldung (K2).
 6. **Sicherheit**: Tools, die etwas verändern (Dateien schreiben, Programme starten), fragen vorher nach. Lesen ist frei.
 
+### W1 im Detail (Plan vom 1. Dezember 2026, Reihenfolge von Mael: zuerst Gerüst, dann drei Tools)
+
+**Ablauf einer Antwort mit Tools**
+
+1. Hauptchat schickt an llama-server die Nachrichten **und** `tools` mit nur den **geladenen** Tools, jeweils Name, ein Satz und ein einziger Parameter `auftrag` (Text). Ca. 40–60 Token pro Tool statt 300–800.
+2. Die KI antwortet entweder normal oder mit einem `tool_call` (z.B. `websuche`, `auftrag: "aktuelle Version von Godot und was neu ist"`).
+3. KI-Nexus startet den **Unter-Chat** des Tools: eigener Systemprompt mit der vollen Anleitung, eigene Werkzeuge (z.B. `suchen`, `seite_lesen`), bis zu N Schritte. Die Zwischenschritte stehen nur im Unter-Chat.
+4. Ergebnis (kurz, mit Quellen bzw. Dateipfad bzw. Bild) geht als `tool`-Nachricht zurück in den Hauptchat, die KI formuliert die Antwort.
+5. Im Chat: aufklappbare **Tool-Karte** (Name, Auftrag, Schritte, Token im Unter-Chat, Dauer, Ergebnis). Gespeichert in `chats.db` (neue Tabelle `tool_runs`), damit sie nach einem Neustart noch da ist.
+
+**Bausteine (Code)**
+
+| Teil | Wo | Was |
+|---|---|---|
+| `ITool` | `Core/Tools` | Name, Kurzbeschreibung, Anleitung für den Unter-Chat, eigene Unter-Werkzeuge, `RunAsync` |
+| `ToolRegistry` | `Core/Tools` | alle Tools, welche pro Chat geladen sind |
+| `ToolRunner` | `Core/Tools` | führt den Unter-Chat (Schleife: Modell → Unter-Werkzeug → Modell), Grenzen: Schritte, Zeit, Token |
+| Protokoll | `Engines/LlamaCpp` | `tools` senden, `tool_calls` im Stream lesen, `tool`-Nachrichten |
+| Oberfläche | Chat (Simpel und Terminal) | Leiste „Tools“ (ankreuzen, auch `/tool laden websuche`), Tool-Karte, Rückfrage-Dialog |
+| Speicher | `chats.db` | geladene Tools pro Chat, Tool-Läufe |
+
+- Nur KIs mit Tool-fähiger Chat-Vorlage (Qwen 3/3.5, Gemma 4 …): sonst ist die Leiste grau mit Grund (K2). Ollama-KIs: zuerst nicht (später, Ollama kann `tools` auch).
+- Thinking-Modelle: Gedanken bleiben wie bisher sichtbar, Tool-Aufrufe kommen nach den Gedanken.
+- Grenzen pro Lauf (einstellbar): 8 Schritte, 3 Minuten, Unter-Chat höchstens halber Kontext der KI.
+
+### T1 – Websuche
+
+- Unter-Werkzeuge: `suchen(anfrage)` → Titel, Link, Ausschnitt (max. 8), `seite_lesen(link)` → reiner Text der Seite (HTML ohne Skripte und Menüs, höchstens ca. 3000 Token).
+- Mehrere Suchen pro Auftrag möglich („suche nach A und B“), Ergebnis mit Quellen-Links.
+- Suchanbieter: **Entscheid von Mael** (siehe unten). Das Internet nur in diesem Tool, nur wenn es geladen ist; llama-server bleibt `--offline`.
+
+### T2 – Dateien lesen und schreiben
+
+- Unter-Werkzeuge: `liste(ordner)`, `lesen(datei)`, `schreiben(datei, inhalt)`, `anhängen(datei, inhalt)`.
+- Zuerst Textdateien: `.txt .md .json .csv .html .css .js .cs .py .xml .yaml .ps1` (Liste erweiterbar), höchstens 1 MB pro Datei.
+- Schreiben fragt **jedes Mal** nach (Dialog mit Pfad und Vorschau). Überschreiben einer bestehenden Datei: vorher Sicherung `datei.bak`.
+- Erlaubte Ordner: **Entscheid von Mael** (siehe unten).
+
+### T3 – Bild erzeugen
+
+- Ablauf: Wunsch im Chat → die KI schreibt im Unter-Chat den englischen Prompt (mit der Anleitung des passenden Modells), wählt Modell (FLUX.2 klein für Referenzen/Text, Z-Image für Fotos und Schrift), Format und Anzahl → KI-Nexus **entlädt die Chat-KI**, das Studio erzeugt im Hintergrund, **lädt die Modelle wieder aus** → Bild erscheint **im Chat** (gespeichert bei den Anhängen des Chats, nicht in der Galerie) → die Chat-KI wird beim nächsten Satz wieder geladen.
+- Feedback: „heller“, „ohne Hut“ usw. → gleicher Seed, angepasster Prompt; mit „Als Vorlage“ Bild zu Bild aus dem letzten Bild.
+- Negativ-Prompt: Die eingebauten Modelle (FLUX.2 klein, Z-Image Turbo) sind destilliert und rechnen mit CFG 1. Sie **ignorieren** einen Negativ-Prompt. Die KI schreibt darum Ausschlüsse positiv in den Prompt („klarer Himmel“ statt „keine Wolken“). Kommt später ein Modell mit CFG dazu, wird der Negativ-Prompt genutzt.
+- Modelle, die selbst Bilder ausgeben: llama.cpp kann das heute nicht. Darum immer über das Studio. Braucht NVIDIA (K1-Meldung).
+
+### Entscheide von Mael zu W1 (1. Dezember 2026)
+
+1. Websuche zuerst über **DuckDuckGo** (ohne Konto). Später **SearXNG** als zweiter Anbieter, wählbar in den Einstellungen (darum eine Schnittstelle `ISearchProvider`).
+2. Dateien: **Arbeitsordner** `data\arbeitsordner` **plus freigegebene Ordner** (Einstellungen). Schreiben fragt immer nach.
+3. Tool-Karte im Chat standardmässig **zugeklappt**.
+4. Gerüst und drei Tools **am Stück** bauen, Abnahme am Schluss durch Mael (Testliste).
+5. Dazu eine **Seitenleiste wie bei Claude Code**: festgelegte Umgebung, woraus der Kontext besteht, Komprimieren (C1 und C2 zusammen mit W1).
+
+### Später (To-do von Mael)
+
+- **Musik-Tab**: Musik erzeugen mit einem lokalen Modell (eigener Bauplan, erst nach den Tools).
+- Weitere Dateiarten für T2 (z.B. PDF, Word), Projektor aus anderem Repository (K4).
+
 ## W2 – Skills
 
 - Ein Skill ist eine Anleitung (Markdown) mit Name und einem Satz Beschreibung, z.B. „Bewerbung schreiben“, „Code erklären“.
@@ -135,6 +193,13 @@ Welche Tools zuerst, entscheidet Mael nach W2.
 | K3 Mehr Modelle | gebaut: Suchfilter, safetensors → GGUF (Q4_K_M/Q5_K_M/Q8_0) |
 | K4 Pakete | gebaut: Text-Encoder/VAE automatisch; Projektor aus anderem Repository noch nicht |
 | Abnahme | erledigt durch Mael, Umwandeln-Fehler behoben; freigegeben als v1.15.0 |
+| W1 Gerüst | gebaut: `tools`/`tool_calls` im llama.cpp-Protokoll, Unter-Chat (`SubAgent`, höchstens 8 Schritte, halber Kontext), höchstens 4 Tool-Runden pro Antwort, Tool-Läufe in `chats.db` (Spalte `messages.tool_runs`, nicht eigene Tabelle), Tools pro Chat (`chats.tools`) |
+| T1 Websuche | gebaut: DuckDuckGo (HTML-Seite), `suchen` + `seite_lesen`, eigenes Netz gesperrt (auch über Weiterleitungen), höchstens 2 MB pro Seite |
+| T2 Dateien | gebaut: `liste`, `lesen`, `schreiben`, `anhaengen`; Arbeitsordner + freigegebene Ordner, Rückfrage vor jedem Schreiben, `.bak` |
+| T3 Bild | gebaut: Unter-Chat schreibt Prompt + Negativ, wählt Modell/Format/Seed/Vorlage, Chat-KI wird entladen, ComfyUI rechnet, Bild landet bei den Anhängen des Chats (Rohdatei gelöscht, nicht in der Galerie) |
+| C1 Kontext | gebaut als **Seitenleiste** (Wunsch von Mael, wie Claude Code): Umgebung, Tools, Kontext-Balken mit Teilen, Komprimieren. Zahlen geschätzt (gelerntes Zeichen/Token-Verhältnis), dazu die zuletzt von llama-server gemessene Zahl. `/tokenize` noch nicht. Terminal: `/kontext` |
+| C2 Komprimieren | gebaut: Knopf und `/komprimieren`, die aktuelle KI fasst zusammen, die letzten 4 Nachrichten bleiben wörtlich, Zusammenfassung steht im Systemprompt (`chats.summary`, `chats.summary_until`), „Verwerfen“ geht. Automatisch ab 80 % noch nicht, ausgegraute alte Nachrichten noch nicht |
+| Abnahme W1/C1/C2 | offen: Testliste für Mael |
 
 ## Entscheide von Mael (1. Dezember 2026)
 

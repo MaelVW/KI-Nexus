@@ -230,6 +230,35 @@ public sealed partial class TerminalViewModel : ObservableObject
                 await _shell.UnloadAsync();
                 System("Modell entladen.");
                 break;
+            case TerminalCommandKind.Tools:
+                System(_session.Tools.Count == 0
+                    ? "Keine Tools vorhanden."
+                    : string.Join("\n", _session.Tools.Select(t =>
+                        $"{(t.IsOn ? "[an] " : "[aus]")} {t.Name,-10} {(t.IsAvailable ? t.Description : "geht nicht: " + t.Problem)}"))
+                      + (_session.HasToolsProblem ? $"\n{_session.ToolsProblem}" : ""));
+                break;
+            case TerminalCommandKind.ToggleTool:
+                System(_session.ToggleTool(command.Argument));
+                break;
+            case TerminalCommandKind.Context:
+                await _session.RefreshContextAsync();
+                System(_session.ContextSummaryText + "\n"
+                       + string.Join("\n", _session.ContextParts.Select(p => $"  {p.Label,-22} {p.TokensText,14} {p.PercentText,7}  {p.Detail}"))
+                       + "\n" + _session.ContextDetailText);
+                break;
+            case TerminalCommandKind.Compact:
+                if (_session.CompactCommand.CanExecute(null))
+                {
+                    System("Komprimiere …");
+                    await _session.CompactCommand.ExecuteAsync(null);
+                    System(_session.HasError ? _session.ErrorText : "Komprimiert. " + _session.ContextSummaryText);
+                }
+                else
+                {
+                    System("Noch nichts zum Komprimieren (zu wenige Nachrichten) oder gerade beschäftigt.");
+                }
+
+                break;
             case TerminalCommandKind.Invalid:
                 Add(new TerminalTextEntry(command.Error, isError: true));
                 break;

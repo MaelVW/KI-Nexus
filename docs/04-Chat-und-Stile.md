@@ -96,6 +96,29 @@ Getestet: Mael-KI (gemma4) beschreibt ein Testbild richtig (rotes Haus, braunes 
 - Thinking ist im Gespräch immer aus. Codeblöcke werden nicht vorgelesen.
 - Alles Weitere (Einrichten, Einstellungen, Messwerte, Grenzen): [05-Sprache.md](05-Sprache.md).
 
+## Tools (W1)
+
+Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind (Seitenleiste oder `/tool <name>`). Geht nur mit KIs über llama.cpp.
+
+| Tool | Was es tut | Hinweise |
+|---|---|---|
+| Websuche | sucht über DuckDuckGo, liest Seiten, antwortet mit Quellen | nur die Suchbegriffe gehen ins Internet; eigenes Netz gesperrt |
+| Dateien | liest, listet, schreibt Textdateien | nur `data\arbeitsordner` und freigegebene Ordner (Einstellungen → Tools); fragt vor jedem Schreiben, sichert als `.bak` |
+| Bild | schreibt den Prompt, erzeugt das Bild über das Studio, zeigt es im Chat | entlädt die Chat-KI; braucht NVIDIA und ein Bildmodell; Feedback ändert das letzte Bild |
+
+So läuft es: Im Chat sieht die KI pro Tool nur Name, einen Satz und das Feld `auftrag`. Ruft sie ein Tool auf, arbeitet es in einem **Unter-Chat** mit eigener Anleitung und eigenen Werkzeugen (höchstens 8 Schritte, einstellbar). Zurück kommt nur das Ergebnis. Pro Antwort gehen höchstens 4 Tool-Runden. Die **Tool-Karte** unter der Antwort ist zugeklappt und zeigt aufgeklappt Auftrag, Schritte und Ergebnis.
+
+## Seitenleiste: Umgebung, Kontext, Komprimieren (C1, C2)
+
+Der Knopf **Tools** unter dem Eingabefeld öffnet rechts die Seitenleiste:
+
+- **Umgebung:** KI, Modell, Engine, Kontext, Antwortlänge, Temperatur, Thinking, Systemprompt, Websuche, Ordner für Dateien.
+- **Tools:** ein- und ausschalten, mit Grund, wenn eines nicht geht.
+- **Kontext:** Balken und Liste, woraus der Kontext beim nächsten Senden besteht (Systemprompt, Zusammenfassung, Tools, Verlauf, Bilder, Platz für die Antwort, frei). Geschätzt mit dem gelernten Verhältnis Zeichen pro Token, dazu die zuletzt gemessene Zahl.
+- **Komprimieren:** Die aktuelle KI fasst ältere Nachrichten zusammen. Die letzten 4 Nachrichten bleiben wörtlich. Die Zusammenfassung steht danach im Systemprompt, die alten Nachrichten bleiben im Chat sichtbar, gehen aber nicht mehr ans Modell. „Verwerfen“ löscht die Zusammenfassung.
+
+Im Terminal-Stil: `/tools`, `/tool <name>`, `/kontext`, `/komprimieren`.
+
 ## Chat-Datenbank (`data/chats.db`)
 
 SQLite, eine Datei. Die Version steht in der Datenbank (`PRAGMA user_version`, zurzeit 1). Neue App-Versionen bringen die Datenbank mit Migrationen auf den neuesten Stand, ohne Daten zu löschen.

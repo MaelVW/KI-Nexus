@@ -1,4 +1,4 @@
-using KiNexus.Core.Inference;
+﻿using KiNexus.Core.Inference;
 
 namespace KiNexus.Core.Chats;
 
@@ -13,6 +13,17 @@ public sealed record ChatRecord(
     string? VoiceMode)
 {
     public const string DefaultTitle = "Neuer Chat";
+
+    /// <summary>Die geladenen Tools dieses Chats (W1), z.B. ["websuche", "dateien"].</summary>
+    public IReadOnlyList<string> Tools { get; init; } = [];
+
+    /// <summary>Zusammenfassung der älteren Nachrichten (C2 Komprimieren). Leer = nie komprimiert.</summary>
+    public string Summary { get; init; } = "";
+
+    /// <summary>Nachrichten bis zu dieser Id stecken in <see cref="Summary"/> und gehen nicht mehr ans Modell (bleiben aber sichtbar).</summary>
+    public long SummaryUntil { get; init; }
+
+    public bool IsCompacted => SummaryUntil > 0 && Summary.Length > 0;
 
     public bool HasDefaultTitle => Title == DefaultTitle;
 }
@@ -48,5 +59,9 @@ public sealed record MessageRecord
 
     public DateTimeOffset CreatedAt { get; init; }
 
-    public ChatMessage ToChatMessage() => new(Role, Content, AttachmentPaths);
+    /// <summary>Tool-Läufe dieser Antwort (W1): für die Tool-Karte und für spätere Läufe (z.B. letztes Bild).</summary>
+    public IReadOnlyList<KiNexus.Core.Tools.ToolRun> ToolRuns { get; init; } = [];
+
+    /// <summary>Bilder gehen nur mit eigenen Nachrichten ans Modell. Bilder der KI (Tool „Bild“) bleiben nur im Chat.</summary>
+    public ChatMessage ToChatMessage() => new(Role, Content, Role == ChatRole.User ? AttachmentPaths : null);
 }

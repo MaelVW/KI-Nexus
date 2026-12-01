@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using KiNexus.Core.Inference;
 
@@ -15,7 +15,42 @@ public sealed record LlamaTimings(int PromptTokens, double PromptMs, double Prom
 }
 
 /// <summary>Ein Ereignis aus dem Stream: neuer Text, neue Gedanken und/oder die Zeitmessung.</summary>
-public sealed record LlamaStreamEvent(string Text, string Thinking, LlamaTimings? Timings);
+public sealed record LlamaStreamEvent(string Text, string Thinking, LlamaTimings? Timings)
+{
+    /// <summary>Teile von Tool-Aufrufen (W1). Sie kommen in Stücken und werden über den Index zusammengesetzt.</summary>
+    public IReadOnlyList<ToolCallDelta> ToolCallDeltas { get; init; } = [];
+}
+
+/// <summary>Ein Stück eines gestreamten Tool-Aufrufs: Id und Name kommen meist im ersten Stück, die Argumente verteilt.</summary>
+public sealed record ToolCallDelta(int Index, string? Id, string? Name, string Arguments);
+
+/// <summary>Setzt die Stücke der Tool-Aufrufe aus dem Stream zusammen.</summary>
+public sealed class ToolCallAccumulator
+{
+    private readonly SortedDictionary<int, (string Id, string Name, System.Text.StringBuilder Args)> _calls = [];
+
+    public bool HasCalls => _calls.Count > 0;
+
+    public void Add(IEnumerable<ToolCallDelta> deltas)
+    {
+        foreach (var delta in deltas)
+        {
+            if (!_calls.TryGetValue(delta.Index, out var call))
+            {
+                call = ("", "", new System.Text.StringBuilder());
+            }
+
+            call.Id = string.IsNullOrEmpty(delta.Id) ? call.Id : delta.Id;
+            call.Name = string.IsNullOrEmpty(delta.Name) ? call.Name : delta.Name;
+            call.Args.Append(delta.Arguments);
+            _calls[delta.Index] = call;
+        }
+    }
+
+    public IReadOnlyList<ToolCall> Build() =>
+        [.. _calls.Select(c => new ToolCall(c.Value.Id.Length > 0 ? c.Value.Id : $"call_{c.Key}", c.Value.Name,
+            c.Value.Args.Length > 0 ? c.Value.Args.ToString() : "{}"))];
+}
 
 /// <summary>
 /// Übersetzt zwischen der App und der OpenAI-kompatiblen API von llama-server (/v1/chat/completions).
@@ -40,6 +75,22 @@ public static class LlamaCppProtocol
         if (!request.Think)
         {
             body["reasoning_effort"] = "none";
+        }
+
+        // Tools (W1): OpenAI-Format. llama.cpp setzt sie über die Chat-Vorlage (Jinja) ins Prompt.
+        if (request.Tools is { Count: > 0 } tools)
+        {
+            body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = t.Name,
+                    ["description"] = t.Description,
+                    ["parameters"] = t.Parameters.DeepClone(),
+                },
+            }).ToArray());
+            body["parse_tool_calls"] = true;
         }
 
         // Feste Form der Antwort: llama.cpp baut daraus eine Grammatik, das Modell kann nichts anderes schreiben.
@@ -95,8 +146,26 @@ public static class LlamaCppProtocol
             thinking = GetString(delta, "reasoning_content");
         }
 
+        var toolDeltas = new List<ToolCallDelta>();
+        if (root.TryGetProperty("choices", out var toolChoices) && toolChoices.GetArrayLength() > 0
+            && toolChoices[0].TryGetProperty("delta", out var toolDelta)
+            && toolDelta.TryGetProperty("tool_calls", out var calls) && calls.ValueKind == JsonValueKind.Array)
+        {
+            var position = 0;
+            foreach (var call in calls.EnumerateArray())
+            {
+                var index = call.TryGetProperty("index", out var i) && i.ValueKind == JsonValueKind.Number ? i.GetInt32() : position;
+                var function = call.TryGetProperty("function", out var f) && f.ValueKind == JsonValueKind.Object ? f : default;
+                toolDeltas.Add(new ToolCallDelta(index,
+                    call.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null,
+                    function.ValueKind == JsonValueKind.Object && function.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null,
+                    function.ValueKind == JsonValueKind.Object ? GetString(function, "arguments") : ""));
+                position++;
+            }
+        }
+
         var timings = root.TryGetProperty("timings", out var t) ? ParseTimings(t) : null;
-        return new LlamaStreamEvent(text, thinking, timings);
+        return new LlamaStreamEvent(text, thinking, timings) { ToolCallDeltas = toolDeltas };
     }
 
     public static ChatStats ToStats(LlamaTimings? timings, TimeSpan wallTime) =>
@@ -116,6 +185,27 @@ public static class LlamaCppProtocol
     private static JsonObject ToJson(ChatMessage message)
     {
         var json = new JsonObject { ["role"] = message.Role.ToString().ToLowerInvariant() };
+
+        // W1: Aufrufe der KI und die Ergebnisse dazu.
+        if (message.ToolCalls is { Count: > 0 } toolCalls)
+        {
+            json["content"] = message.Content;
+            json["tool_calls"] = new JsonArray(toolCalls.Select(c => (JsonNode)new JsonObject
+            {
+                ["id"] = c.Id,
+                ["type"] = "function",
+                ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.ArgumentsJson },
+            }).ToArray());
+            return json;
+        }
+
+        if (message.Role == ChatRole.Tool)
+        {
+            json["tool_call_id"] = message.ToolCallId ?? "";
+            json["content"] = message.Content;
+            return json;
+        }
+
         if (!message.HasImages)
         {
             json["content"] = message.Content;

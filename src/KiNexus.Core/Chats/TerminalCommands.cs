@@ -17,6 +17,18 @@ public enum TerminalCommandKind
     Stats,
     Unload,
 
+    /// <summary>/tools: alle Tools mit Zustand (W1).</summary>
+    Tools,
+
+    /// <summary>/tool &lt;name&gt;: ein Tool ein- oder ausschalten.</summary>
+    ToggleTool,
+
+    /// <summary>/kontext: woraus der Kontext besteht (C1).</summary>
+    Context,
+
+    /// <summary>/komprimieren: ältere Nachrichten zusammenfassen (C2).</summary>
+    Compact,
+
     /// <summary>Beginnt mit "/", ist aber kein bekannter Befehl oder hat falsche Angaben.</summary>
     Invalid,
 }
@@ -45,6 +57,10 @@ public static class TerminalCommands
         ("/stop", "Antwort abbrechen (auch Strg + C)"),
         ("/stats", "Token, Tempo und Kontext anzeigen"),
         ("/unload", "Modell entladen"),
+        ("/tools", "Tools anzeigen (an/aus)"),
+        ("/tool <name>", "Tool ein- oder ausschalten"),
+        ("/kontext", "Zeigen, woraus der Kontext besteht"),
+        ("/komprimieren", "Ältere Nachrichten zusammenfassen"),
     ];
 
     /// <summary>Alle Wörter, die die Tab-Taste vervollständigen kann.</summary>
@@ -52,6 +68,7 @@ public static class TerminalCommands
     [
         "/help", "/think on", "/think off", "/think show", "/think hide", "/ki ",
         "/style simpel", "/style gespraech", "/new", "/clear", "/stop", "/stats", "/unload",
+        "/tools", "/tool ", "/kontext", "/komprimieren",
     ];
 
     public static TerminalCommand Parse(string? input)
@@ -79,6 +96,12 @@ public static class TerminalCommands
             "/stop" => new(TerminalCommandKind.Stop),
             "/stats" => new(TerminalCommandKind.Stats),
             "/unload" => new(TerminalCommandKind.Unload),
+            "/tools" => new(TerminalCommandKind.Tools),
+            "/tool" => argument.Length > 0
+                ? new(TerminalCommandKind.ToggleTool, argument)
+                : Invalid("Welches Tool? Beispiel: /tool websuche. Mit /tools siehst du alle."),
+            "/kontext" or "/context" => new(TerminalCommandKind.Context),
+            "/komprimieren" or "/compact" => new(TerminalCommandKind.Compact),
             _ => Invalid($"Unbekannter Befehl: {parts[0]}. Mit /help siehst du alle Befehle."),
         };
     }

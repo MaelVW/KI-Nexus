@@ -17,6 +17,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <views:ChatSidebarView DataContext="{Binding ChatList}" />
@@ -54,5 +55,9 @@
             <views:TerminalChatView Grid.Row="1" DataContext="{Binding Terminal}"
                                     Visibility="{Binding DataContext.IsTerminal, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
+
+        <!-- Seitenleiste: Umgebung, Tools, Kontext, Komprimieren (W1, C1, C2). Im Terminal-Stil: /kontext, /tools. -->
+        <views:ChatSidePanelView Grid.Column="2" DataContext="{Binding Session}"
+                                 Visibility="{Binding IsSidePanelOpen, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </UserControl>

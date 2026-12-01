@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using KiNexus.Core.Inference;
 using KiNexus.Core.Training;
@@ -85,6 +85,13 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         );
         CREATE INDEX ix_prompt_versions_ki ON system_prompt_versions(ki_id, id);
         """,
+        // Version 2 (W1/C2, Dezember 2026): geladene Tools pro Chat, Tool-Läufe pro Antwort, Zusammenfassung (Komprimieren).
+        """
+        ALTER TABLE chats ADD COLUMN tools TEXT NOT NULL DEFAULT '';
+        ALTER TABLE chats ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+        ALTER TABLE chats ADD COLUMN summary_until INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE messages ADD COLUMN tool_runs TEXT NOT NULL DEFAULT '[]';
+        """,
     ];
 
     private readonly string _connectionString = new SqliteConnectionStringBuilder
@@ -140,7 +147,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode FROM chats WHERE id = $id;";
+        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until FROM chats WHERE id = $id;";
         command.Parameters.AddWithValue("$id", chatId);
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadChat(reader) : null;
@@ -151,7 +158,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode FROM chats";
+        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until FROM chats";
         if (!string.IsNullOrWhiteSpace(search))
         {
             command.CommandText += """
@@ -177,9 +184,13 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE chats SET title = $title, ki_id = $ki, updated_at = $updated, think_enabled = $think, voice_mode = $voice
+            UPDATE chats SET title = $title, ki_id = $ki, updated_at = $updated, think_enabled = $think, voice_mode = $voice, tools = $tools,
+                summary = $summary, summary_until = $summaryUntil
             WHERE id = $id;
             """;
+        command.Parameters.AddWithValue("$tools", string.Join(',', chat.Tools));
+        command.Parameters.AddWithValue("$summary", chat.Summary);
+        command.Parameters.AddWithValue("$summaryUntil", chat.SummaryUntil);
         command.Parameters.AddWithValue("$id", chat.Id);
         command.Parameters.AddWithValue("$title", chat.Title);
         command.Parameters.AddWithValue("$ki", (object?)chat.KiId ?? DBNull.Value);
@@ -205,7 +216,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT id, chat_id, role, content, thinking, thinking_ms, ki_id, engine, attachment_paths,
-                   prompt_tokens, completion_tokens, tokens_per_second, duration_ms, context_tokens, rating, created_at
+                   prompt_tokens, completion_tokens, tokens_per_second, duration_ms, context_tokens, rating, created_at, tool_runs
             FROM messages WHERE chat_id = $chat ORDER BY id;
             """;
         command.Parameters.AddWithValue("$chat", chatId);
@@ -229,9 +240,9 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         insert.Transaction = transaction;
         insert.CommandText = """
             INSERT INTO messages (chat_id, role, content, thinking, thinking_ms, ki_id, engine, attachment_paths,
-                                  prompt_tokens, completion_tokens, tokens_per_second, duration_ms, context_tokens, rating, created_at)
+                                  prompt_tokens, completion_tokens, tokens_per_second, duration_ms, context_tokens, rating, created_at, tool_runs)
             VALUES ($chat, $role, $content, $thinking, $thinkingMs, $ki, $engine, $attachments,
-                    $prompt, $completion, $tps, $duration, $context, $rating, $created);
+                    $prompt, $completion, $tps, $duration, $context, $rating, $created, $toolRuns);
             SELECT last_insert_rowid();
             """;
         insert.Parameters.AddWithValue("$chat", message.ChatId);
@@ -249,6 +260,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         insert.Parameters.AddWithValue("$context", Db(message.ContextTokens));
         insert.Parameters.AddWithValue("$rating", Db(message.Rating));
         insert.Parameters.AddWithValue("$created", Format(createdAt));
+        insert.Parameters.AddWithValue("$toolRuns", JsonSerializer.Serialize(message.ToolRuns, JsonDefaults.Options));
         var id = (long)(await insert.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
 
         // Der Chat rückt in der Liste nach oben.
@@ -378,7 +390,12 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
 
     private static ChatRecord ReadChat(SqliteDataReader r) => new(
         r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2),
-        Parse(r.GetString(3)), Parse(r.GetString(4)), r.GetInt64(5) != 0, r.IsDBNull(6) ? null : r.GetString(6));
+        Parse(r.GetString(3)), Parse(r.GetString(4)), r.GetInt64(5) != 0, r.IsDBNull(6) ? null : r.GetString(6))
+    {
+        Tools = r.GetString(7).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        Summary = r.GetString(8),
+        SummaryUntil = r.GetInt64(9),
+    };
 
     private static MessageRecord ReadMessage(SqliteDataReader r) => new()
     {
@@ -398,7 +415,21 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         ContextTokens = r.IsDBNull(13) ? null : r.GetInt32(13),
         Rating = r.IsDBNull(14) ? null : r.GetInt32(14),
         CreatedAt = Parse(r.GetString(15)),
+        ToolRuns = ReadToolRuns(r.GetString(16)),
     };
+
+    /// <summary>Kaputtes JSON (von Hand geändert) soll den Chat nicht unlesbar machen: dann eben ohne Tool-Karten.</summary>
+    private static IReadOnlyList<KiNexus.Core.Tools.ToolRun> ReadToolRuns(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<KiNexus.Core.Tools.ToolRun>>(json, JsonDefaults.Options) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static object Db<T>(T? value) where T : struct => value is T v ? v : DBNull.Value;
 

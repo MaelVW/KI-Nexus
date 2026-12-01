@@ -1,0 +1,182 @@
+<UserControl x:Class="KiNexus.App.Views.ChatSidePanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:app="clr-namespace:KiNexus.App"
+             xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ChatSessionViewModel}"
+             Width="316">
+
+    <!-- Seitenleiste des Chats (wie in Claude Code): Umgebung, Tools, Kontext, Komprimieren. Bauplan W1, C1, C2. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Farbe pro Teil des Kontexts. -->
+        <Style x:Key="PartColor" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.Border}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Key}" Value="system">
+                    <Setter Property="Background" Value="#8B7CF6" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="summary">
+                    <Setter Property="Background" Value="#E0A84F" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="tools">
+                    <Setter Property="Background" Value="#4FB3D9" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="history">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="images">
+                    <Setter Property="Background" Value="#D96F9E" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="reserve">
+                    <Setter Property="Background" Value="#5C6370" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Key}" Value="free">
+                    <Setter Property="Background" Value="{StaticResource Brush.SurfaceLight}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource Text.SectionTitle}">
+            <Setter Property="Margin" Value="0,18,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1,0,0,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="16,12,16,20">
+                <Grid>
+                    <TextBlock Text="Umgebung" Style="{StaticResource Text.SectionTitle}" VerticalAlignment="Center" />
+                    <Button HorizontalAlignment="Right" Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Close}" FontSize="10"
+                            ToolTip="Seitenleiste schliessen" AutomationProperties.Name="Seitenleiste schliessen" Command="{Binding ToggleSidePanelCommand}" />
+                </Grid>
+
+                <!-- ================= Umgebung ================= -->
+                <ItemsControl ItemsSource="{Binding EnvironmentItems}" Margin="0,8,0,0" AutomationProperties.AutomationId="EnvironmentItems">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:EnvironmentItem}">
+                            <Grid Margin="0,2" ToolTip="{Binding ToolTip}" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="108" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Muted}" FontSize="{StaticResource FontSize.Small}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="{StaticResource FontSize.Small}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- ================= Tools ================= -->
+                <TextBlock Text="Tools" Style="{StaticResource Section}" />
+                <TextBlock Text="{Binding ToolsProblem}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}"
+                           Margin="0,0,0,6" Visibility="{Binding HasToolsProblem, Converter={StaticResource BoolToVisibility}}" />
+                <ItemsControl ItemsSource="{Binding Tools}" AutomationProperties.AutomationId="ToolToggles">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ToolToggleViewModel}">
+                            <StackPanel Margin="0,0,0,10" ToolTip="{Binding ToolTipText}">
+                                <CheckBox Style="{StaticResource ToggleSwitch}" Content="{Binding DisplayName}" IsChecked="{Binding IsOn}"
+                                          IsEnabled="{Binding IsAvailable}" AutomationProperties.Name="{Binding DisplayName}" />
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding Problem}" Foreground="{StaticResource Brush.Warning}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" FontSize="11.5"
+                           Text="Jedes Tool arbeitet in einem eigenen Unter-Chat. In den Kontext kommt nur das Ergebnis. Freigegebene Ordner: Einstellungen → Tools." />
+
+                <!-- ================= Kontext ================= -->
+                <Grid>
+                    <TextBlock Text="Kontext" Style="{StaticResource Section}" />
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,6" Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Refresh}"
+                            FontSize="11" ToolTip="Neu berechnen" AutomationProperties.Name="Kontext neu berechnen" Click="OnRefreshContext" />
+                </Grid>
+                <TextBlock Text="{Binding ContextSummaryText}" FontSize="{StaticResource FontSize.Small}" AutomationProperties.AutomationId="ContextSummary" />
+
+                <!-- Balken: jedes Teil so breit wie sein Anteil am Kontext. -->
+                <Border Margin="0,8,0,8" CornerRadius="3" ClipToBounds="True" Width="268" HorizontalAlignment="Left" Height="10"
+                        Background="{StaticResource Brush.SurfaceLight}">
+                    <ItemsControl ItemsSource="{Binding ContextParts}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ContextPartViewModel}">
+                                <Border Width="{Binding Width}" Height="10" Style="{StaticResource PartColor}" ToolTip="{Binding Label}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding ContextParts}" AutomationProperties.AutomationId="ContextParts">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ContextPartViewModel}">
+                            <Grid Margin="0,2" ToolTip="{Binding Detail}" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="48" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="9" Height="9" CornerRadius="2" Style="{StaticResource PartColor}" HorizontalAlignment="Left" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Label}" FontSize="{StaticResource FontSize.Small}" />
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Detail}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding TokensText}" FontFamily="{StaticResource Font.Mono}" FontSize="11" Margin="8,1,0,0" />
+                                <TextBlock Grid.Column="3" Text="{Binding PercentText}" Style="{StaticResource Text.Muted}" FontFamily="{StaticResource Font.Mono}" FontSize="11"
+                                           HorizontalAlignment="Right" Margin="0,1,0,0" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ContextDetailText}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                <!-- ================= Komprimieren ================= -->
+                <TextBlock Text="Komprimieren" Style="{StaticResource Section}" />
+                <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" FontSize="11.5" Margin="0,0,0,8"
+                           Text="Die KI fasst die älteren Nachrichten zusammen. Die letzten zwei Fragen mit Antwort bleiben wörtlich. Im Chat bleibt alles sichtbar, ans Modell geht nur noch die Zusammenfassung." />
+                <TextBlock Text="Der Kontext wird knapp. Komprimieren lohnt sich." Foreground="{StaticResource Brush.Warning}" FontSize="{StaticResource FontSize.Small}"
+                           TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding ShouldCompact, Converter={StaticResource BoolToVisibility}}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Jetzt komprimieren" Style="{StaticResource Button.Primary}" Padding="12,5" Command="{Binding CompactCommand}"
+                            AutomationProperties.Name="Komprimieren" ToolTip="Auch im Terminal: /komprimieren" />
+                    <Button Content="Verwerfen" Style="{StaticResource Button.Ghost}" Padding="10,5" Margin="8,0,0,0" Command="{Binding ClearSummaryCommand}"
+                            AutomationProperties.Name="Zusammenfassung verwerfen" ToolTip="Zusammenfassung löschen, wieder den ganzen Verlauf senden" />
+                </StackPanel>
+                <Expander Header="Zusammenfassung ansehen" Margin="0,10,0,0" Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}"
+                          Foreground="{StaticResource Brush.Text}">
+                    <TextBox Text="{Binding SummaryText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"
+                             MaxHeight="320" VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="SummaryText" />
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

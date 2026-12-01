@@ -197,6 +197,43 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _stopOpenWebUiOnExit;
     [ObservableProperty] private string _openWebUiVersion = "";
 
+    // ----------------------------------------------------------- Tools (W1)
+
+    /// <summary>Ordner, in denen das Tool „Dateien“ zusätzlich zum Arbeitsordner lesen und schreiben darf.</summary>
+    public ObservableCollection<string> AllowedFolders { get; } = [];
+
+    [ObservableProperty] private string _toolMaxSteps = "8";
+
+    public IReadOnlyList<SettingChoice> ToolStepChoices { get; } =
+    [
+        new("4", "4 (schnell)"),
+        new("8", "8 (Standard)"),
+        new("12", "12 (gründlicher)"),
+        new("20", "20 (sehr gründlich, braucht Zeit)"),
+    ];
+
+    public string WorkspaceFolder => System.IO.Path.Combine(_paths.DataDirectory, "arbeitsordner");
+
+    [RelayCommand]
+    private void AddAllowedFolder()
+    {
+        var picked = _dialogs.PickFolder("Ordner für das Tool Dateien freigeben", null);
+        if (picked is not null && !AllowedFolders.Contains(picked, StringComparer.OrdinalIgnoreCase))
+        {
+            AllowedFolders.Add(picked);
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveAllowedFolder(string folder) => AllowedFolders.Remove(folder);
+
+    [RelayCommand]
+    private void OpenWorkspace()
+    {
+        System.IO.Directory.CreateDirectory(WorkspaceFolder);
+        _shell.OpenFolder(WorkspaceFolder);
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -368,6 +405,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         GenerateChatTitles = settings.BackgroundTasks.GenerateChatTitles;
         StopOpenWebUiOnExit = settings.OpenWebUi.StopOnExit;
         OpenWebUiVersion = settings.OpenWebUi.PinnedVersion ?? "";
+        AllowedFolders.Clear();
+        foreach (var folder in settings.Tools.AllowedFolders)
+        {
+            AllowedFolders.Add(folder);
+        }
+
+        ToolMaxSteps = ToolStepChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.MaxSteps))?.Value ?? "8";
 
         var voice = settings.Voice;
         if (voice.Microphone is { Length: > 0 } mic && MicrophoneChoices.All(c => c.Value != mic))
@@ -403,6 +447,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.BackgroundTasks.GenerateChatTitles = GenerateChatTitles;
         settings.OpenWebUi.StopOnExit = StopOpenWebUiOnExit;
         settings.OpenWebUi.PinnedVersion = string.IsNullOrWhiteSpace(OpenWebUiVersion) ? null : OpenWebUiVersion.Trim();
+        settings.Tools.AllowedFolders = [.. AllowedFolders];
+        settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
+        settings.Tools.SearchProvider = "duckduckgo";
 
         settings.Voice.Microphone = Microphone.Length == 0 ? null : Microphone;
         settings.Voice.Voice = VoiceName.Length == 0 ? null : VoiceName;
