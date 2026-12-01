@@ -32,3 +32,13 @@ public sealed class LlamaLoadErrorsTests
         Assert.Null(LlamaLoadErrors.Explain("main: server is listening on http://127.0.0.1:8090"));
     }
 }
+
+public sealed class ConversionErrorTests
+{
+    [Fact]
+    public void LegacyTensorNames_AreExplained()
+    {
+        Assert.Contains("altes oder ungewöhnliches Format", KiNexus.Engines.HuggingFace.GgufConverter.ExplainFailure("ValueError: Can not map tensor 'h.0.attn.bias'"), StringComparison.Ordinal);
+        Assert.Equal("", KiNexus.Engines.HuggingFace.GgufConverter.ExplainFailure("irgendwas"));
+    }
+}

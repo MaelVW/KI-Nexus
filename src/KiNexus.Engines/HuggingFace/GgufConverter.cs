@@ -112,7 +112,7 @@ public sealed partial class GgufConverter(ProcessSupervisor supervisor, string p
         var steps = directQ8 ? 1 : 2;
 
         status($"Wandle in GGUF um (1/{steps}) …");
-        await RunAsync(pythonExe, ["-I", "-X", "utf8", "-u", Path.Combine(convertDirectory, "convert_hf_to_gguf.py"), directory,
+        await RunAsync(pythonExe, ["-X", "utf8", "-u", Path.Combine(convertDirectory, "convert_hf_to_gguf.py"), directory,
             "--outfile", intermediate, "--outtype", directQ8 ? "q8_0" : "bf16"], ct).ConfigureAwait(false);
 
         if (!directQ8)
@@ -129,7 +129,7 @@ public sealed partial class GgufConverter(ProcessSupervisor supervisor, string p
             var projectorFile = Path.Combine(directory, $"mmproj-{baseName}-f16.gguf");
             try
             {
-                await RunAsync(pythonExe, ["-I", "-X", "utf8", "-u", Path.Combine(convertDirectory, "convert_hf_to_gguf.py"), directory, "--mmproj",
+                await RunAsync(pythonExe, ["-X", "utf8", "-u", Path.Combine(convertDirectory, "convert_hf_to_gguf.py"), directory, "--mmproj",
                     "--outfile", projectorFile, "--outtype", "f16"], ct).ConfigureAwait(false);
                 projector = File.Exists(projectorFile) ? Path.GetFileName(projectorFile) : null;
             }
@@ -163,6 +163,11 @@ public sealed partial class GgufConverter(ProcessSupervisor supervisor, string p
             info.StandardErrorEncoding = Encoding.UTF8;
             info.Environment["PYTHONUTF8"] = "1";
             info.Environment["PYTHONIOENCODING"] = "utf-8";
+
+            // Wie beim Training (train.py): Das Skript braucht seinen eigenen Ordner (Paket "conversion") und gguf-py im Suchpfad.
+            // Darum ohne "-I" (das würde beides ausblenden).
+            info.Environment["PYTHONPATH"] = Path.Combine(convertDirectory, "gguf-py");
+            info.WorkingDirectory = convertDirectory;
         });
         var tail = new Queue<string>();
         async Task PumpAsync(StreamReader reader)
@@ -209,9 +214,20 @@ public sealed partial class GgufConverter(ProcessSupervisor supervisor, string p
                 last = tail.LastOrDefault(l => l.Contains("Error", StringComparison.OrdinalIgnoreCase)) ?? tail.LastOrDefault() ?? "";
             }
 
-            throw new InvalidOperationException($"Umwandeln fehlgeschlagen ({Path.GetFileName(exe)}, Code {process.ExitCode}): {last.Trim()} Details: {logFile}");
+            var hint = ExplainFailure(last);
+            throw new InvalidOperationException($"Umwandeln fehlgeschlagen ({Path.GetFileName(exe)}, Code {process.ExitCode}): {hint}{last.Trim()} Details: {logFile}");
         }
     }
+
+    /// <summary>Häufige Gründe in klaren Worten (K2). Leer = unbekannt, dann zählt die Original-Zeile.</summary>
+    internal static string ExplainFailure(string line) =>
+        line.Contains("Can not map tensor", StringComparison.OrdinalIgnoreCase)
+            ? "Das Repository hat ein altes oder ungewöhnliches Format (die Gewichte heissen anders, als llama.cpp erwartet). Lösung: eine GGUF-Version oder ein neueres Repository desselben Modells suchen. "
+            : line.Contains("not supported", StringComparison.OrdinalIgnoreCase) || line.Contains("NotImplementedError", StringComparison.Ordinal)
+                ? "Diese Architektur kann llama.cpp nicht umwandeln. Lösung: eine GGUF-Version suchen. "
+                : line.Contains("MemoryError", StringComparison.Ordinal) || line.Contains("out of memory", StringComparison.OrdinalIgnoreCase)
+                    ? "Zu wenig Arbeitsspeicher zum Umwandeln. Lösung: andere Programme schliessen oder direkt Q8_0 wählen (ohne Zwischenschritt). "
+                    : "";
 
     [GeneratedRegex(@"\.register\(([^)]*)\)")]
     private static partial Regex Register();
