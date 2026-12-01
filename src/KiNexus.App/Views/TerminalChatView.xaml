@@ -90,7 +90,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Style="{StaticResource Button.Ghost}" Padding="0" HorizontalAlignment="Left" FontFamily="{StaticResource Font.Mono}" FontSize="12"
-                                    Content="{Binding}" ContentStringFormat="[Bild] {0}" ToolTip="Bild öffnen"
+                                    Content="{Binding}" ContentStringFormat="[Öffnen] {0}" ToolTip="Bild oder Video öffnen"
                                     Command="{Binding DataContext.Session.OpenImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

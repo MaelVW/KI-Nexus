@@ -1,10 +1,7 @@
 using System.Globalization;
 using System.Text;
-using KiNexus.Core.Chats;
-using KiNexus.Core.Inference;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Video;
-using Microsoft.Extensions.Logging;
 
 namespace KiNexus.Core.Tools;
 
@@ -14,12 +11,9 @@ namespace KiNexus.Core.Tools;
 /// nicht in die Galerie (Wunsch von Mael). Feedback wie „heller“ ändert das letzte Bild (gleicher Seed oder als Vorlage).
 /// </summary>
 public sealed class ImageTool(
-    IVideoBackend backend,
-    EngineManager engines,
-    AttachmentStore attachments,
+    StudioRunner studio,
     Func<IReadOnlyList<ImageModelChoice>> findModels,
-    Func<string?> hardwareProblem,
-    ILogger<ImageTool> logger) : ITool
+    Func<string?> hardwareProblem) : ITool
 {
     public static class Keys
     {
@@ -57,9 +51,9 @@ public sealed class ImageTool(
             return ToolResult.Error("Es ist kein Bildmodell eingerichtet. Im Studio (Tab Bild) zuerst FLUX.2 klein einrichten.");
         }
 
-        if (backend.State == VideoBackendState.Busy)
+        if (studio.BusyProblem() is { } busy)
         {
-            return ToolResult.Error("Das Studio rechnet gerade (Bild oder Video). Versuch es, wenn der Auftrag fertig ist.");
+            return ToolResult.Error(busy);
         }
 
         var last = LastImage(invocation.PreviousRuns);
@@ -165,7 +159,7 @@ public sealed class ImageTool(
             return new SubToolOutput(problem);
         }
 
-        if (backend.SetupProblem(choice.Set!) is { } setup)
+        if (studio.Backend.SetupProblem(choice.Set!) is { } setup)
         {
             return new SubToolOutput($"{choice.Name} geht nicht: {setup}", Finish: true);
         }
@@ -191,72 +185,15 @@ public sealed class ImageTool(
     /// <summary>Entlädt die Chat-KI, lässt das Studio rechnen und legt die Bilder zu den Anhängen des Chats.</summary>
     private async Task<IReadOnlyList<string>> RenderAsync(ImageRequest request, ImageModelSet set, long chatId, IToolHost host, CancellationToken ct)
     {
-        host.Report(new ToolStep("hinweis", $"Chat-Modell wird entladen, {set.Name} rechnet"));
-        await engines.UnloadAsync(ct).ConfigureAwait(false);
         IReadOnlyList<string> raw = [];
-        using (engines.Block("Gerade entsteht ein Bild für den Chat. Chatten geht wieder, wenn es fertig ist."))
+        await studio.SessionAsync($"{set.Name} rechnet", host, async token =>
         {
-            try
-            {
-                await foreach (var progress in backend.GenerateImageAsync(request, set, ct).ConfigureAwait(false))
-                {
-                    switch (progress)
-                    {
-                        case VideoStage stage:
-                            host.Report(new ToolStep("hinweis", stage.Text));
-                            break;
-                        case VideoStep step when step.Step == step.TotalSteps:
-                            host.Report(new ToolStep("hinweis", string.Create(CultureInfo.InvariantCulture, $"{step.TotalSteps} Schritte in {step.ElapsedSeconds:0} s")));
-                            break;
-                        case ImageDone done:
-                            raw = done.ImagePaths;
-                            break;
-                        case VideoFailed failed:
-                            throw new InvalidOperationException(failed.Message);
-                        case VideoCancelled:
-                            throw new OperationCanceledException(ct);
-                    }
-                }
-            }
-            finally
-            {
-                await FreeMemoryAsync().ConfigureAwait(false);
-            }
-        }
-
-        if (raw.Count == 0)
-        {
-            throw new InvalidOperationException("Das Studio hat kein Bild geliefert.");
-        }
+            var done = (ImageDone)await StudioRunner.FollowAsync(studio.Backend.GenerateImageAsync(request, set, token), host, "", token).ConfigureAwait(false);
+            raw = done.ImagePaths;
+        }, ct).ConfigureAwait(false);
 
         // In den Chat, nicht in die Galerie: kopieren und die Rohdatei löschen.
-        var stored = new List<string>();
-        foreach (var file in raw)
-        {
-            stored.Add(attachments.Store(chatId, file));
-            try
-            {
-                File.Delete(file);
-            }
-            catch (IOException ex)
-            {
-                logger.LogDebug(ex, "Rohbild {File} konnte nicht gelöscht werden.", file);
-            }
-        }
-
-        return stored;
-    }
-
-    private async Task FreeMemoryAsync()
-    {
-        try
-        {
-            await backend.FreeMemoryAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        {
-            logger.LogDebug(ex, "Speicher freigeben nach dem Chat-Bild hat nicht geklappt.");
-        }
+        return raw.Count == 0 ? throw new InvalidOperationException("Das Studio hat kein Bild geliefert.") : studio.StoreImages(chatId, raw);
     }
 
     /// <summary>Der letzte Lauf mit einem Bild, das es noch gibt.</summary>

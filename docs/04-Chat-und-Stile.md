@@ -105,6 +105,10 @@ Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind: im Simpel-Stil 
 | Websuche | sucht über DuckDuckGo, liest Seiten, antwortet mit Quellen | nur die Suchbegriffe gehen ins Internet; eigenes Netz gesperrt |
 | Dateien | liest, listet, schreibt Textdateien | nur `data\arbeitsordner` und freigegebene Ordner (Einstellungen → Tools); fragt vor jedem Schreiben, sichert als `.bak` |
 | Bild | schreibt den Prompt, erzeugt das Bild über das Studio, zeigt es im Chat | entlädt die Chat-KI; braucht NVIDIA und ein Bildmodell; Feedback ändert das letzte Bild |
+| Video | schreibt den Prompt für LTX-2.3, erzeugt ein Video (2–10 s, mit Ton), zeigt es im Chat (▶, Klick spielt ab) | Startbild: angehängtes Bild, letztes Bild im Chat oder letztes Bild des letzten Videos („mach weiter“); ca. 1 Minute pro Sekunde |
+| Szenen | plant 2–6 Szenen, jede startet mit dem letzten Bild der vorherigen, setzt sie zu einem Video zusammen | wie im Studio (Modus Szenen), aber das Video kommt in den Chat |
+| Rechner | rechnet Formeln, Prozent, Zinsen und Datum genau | ganz lokal, kein Code, nur Zahlen und Funktionen |
+| Gedächtnis | merkt sich Dinge über alle Chats (`data\gedaechtnis.md`) und findet sie wieder | Datei lässt sich von Hand ändern; Vergessen fragt nach |
 
 So läuft es: Im Chat sieht die KI pro Tool nur Name, einen Satz und das Feld `auftrag`. Ruft sie ein Tool auf, arbeitet es in einem **Unter-Chat** mit eigener Anleitung und eigenen Werkzeugen (höchstens 8 Schritte, einstellbar). Zurück kommt nur das Ergebnis. Pro Antwort gehen höchstens 4 Tool-Runden. Die **Tool-Karte** unter der Antwort ist zugeklappt und zeigt aufgeklappt Auftrag, Schritte und Ergebnis.
 

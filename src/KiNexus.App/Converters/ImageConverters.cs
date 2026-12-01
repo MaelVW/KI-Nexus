@@ -17,7 +17,18 @@ public sealed class PathToThumbnailConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not string path || !File.Exists(path))
+        if (value is not string path)
+        {
+            return null;
+        }
+
+        // Video aus einem Tool: die Vorschau daneben (gleicher Name, .png).
+        if (KiNexus.Core.Chats.AttachmentStore.IsVideo(path))
+        {
+            path = KiNexus.Core.Chats.AttachmentStore.ThumbnailFor(path);
+        }
+
+        if (!File.Exists(path))
         {
             return null;
         }
@@ -40,6 +51,17 @@ public sealed class PathToThumbnailConverter : IValueConverter
             return null;
         }
     }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>True, wenn der Pfad ein Video ist (für das ▶ auf der Vorschau).</summary>
+public sealed class IsVideoConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string path && KiNexus.Core.Chats.AttachmentStore.IsVideo(path)
+            ? System.Windows.Visibility.Visible
+            : System.Windows.Visibility.Collapsed;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

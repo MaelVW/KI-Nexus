@@ -214,6 +214,7 @@ public sealed class ChatService(
         var cancelled = false;
 
         var messages = plan.Messages.ToList();
+        IReadOnlyList<MessageRecord>? previous = null;
         var runs = new List<ToolRun>();
         var images = new List<string>();
         var endsTurn = false;
@@ -273,7 +274,7 @@ public sealed class ChatService(
             }
 
             messages.Add(new ChatMessage(ChatRole.Assistant, roundText.ToString()) { ToolCalls = calls });
-            var previous = round == 0 ? await repository.GetMessagesAsync(chat.Id, ct).ConfigureAwait(false) : [];
+            previous ??= await repository.GetMessagesAsync(chat.Id, ct).ConfigureAwait(false);
             foreach (var call in calls)
             {
                 var tool = usableTools.FirstOrDefault(t => t.Name == call.Name);
@@ -293,6 +294,7 @@ public sealed class ChatService(
                     [.. previous.SelectMany(m => m.ToolRuns).Concat(runs).Where(r => r.Tool == tool.Name)])
                 {
                     UserImages = question.AttachmentPaths,
+                    ChatMedia = [.. previous.SelectMany(m => m.AttachmentPaths), .. images],
                 };
                 var running = RunToolAsync(tool, invocation, host, channel.Writer, ct);
                 await foreach (var step in channel.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))

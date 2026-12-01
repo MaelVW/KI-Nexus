@@ -223,17 +223,41 @@ public static class ServiceRegistration
             return new FileTool(Path.Combine(paths.DataDirectory, "arbeitsordner"), () => settings.Current.Tools.AllowedFolders,
                 () => settings.Current.Tools.MaxSteps);
         });
+        // Bild, Video, Szenen: das Studio im Hintergrund, Ergebnisse in den Chat (nicht in die Galerie).
+        services.AddSingleton(provider => new StudioRunner(provider.GetRequiredService<IVideoBackend>(), provider.GetRequiredService<EngineManager>(),
+            provider.GetRequiredService<AttachmentStore>(), provider.GetRequiredService<ILogger<StudioRunner>>()));
         services.AddSingleton<ITool>(provider =>
         {
             var settings = provider.GetRequiredService<ISettingsService>();
             var library = provider.GetRequiredService<ModelLibrary>();
             var hardware = provider.GetRequiredService<IHardwareDetector>();
-            return new ImageTool(provider.GetRequiredService<IVideoBackend>(), provider.GetRequiredService<EngineManager>(),
-                provider.GetRequiredService<AttachmentStore>(),
+            return new ImageTool(provider.GetRequiredService<StudioRunner>(),
                 () => ImageModelCatalog.Find(Path.Combine(paths.Resolve(settings.Current.Paths.Models), "image"), library.Scan()),
-                () => hardware.Current.NvidiaOnlyReason,
-                provider.GetRequiredService<ILogger<ImageTool>>());
+                () => hardware.Current.NvidiaOnlyReason);
         });
+        services.AddSingleton<ITool>(provider =>
+        {
+            var settings = provider.GetRequiredService<ISettingsService>();
+            var library = provider.GetRequiredService<ModelLibrary>();
+            var hardware = provider.GetRequiredService<IHardwareDetector>();
+            return new VideoTool(provider.GetRequiredService<StudioRunner>(),
+                () => VideoModelCatalog.Find(Path.Combine(paths.Resolve(settings.Current.Paths.Models), "video"), library.Scan()),
+                () => hardware.Current.NvidiaOnlyReason);
+        });
+        services.AddSingleton<ITool>(provider =>
+        {
+            var settings = provider.GetRequiredService<ISettingsService>();
+            var library = provider.GetRequiredService<ModelLibrary>();
+            var hardware = provider.GetRequiredService<IHardwareDetector>();
+            return new SceneTool(provider.GetRequiredService<StudioRunner>(),
+                () => VideoModelCatalog.Find(Path.Combine(paths.Resolve(settings.Current.Paths.Models), "video"), library.Scan()),
+                () => hardware.Current.NvidiaOnlyReason,
+                (clips, output, ct) => SceneComposer.ComposeAsync(ComfyInstallation.For(paths.Resolve(settings.Current.Paths.Engines)),
+                    Path.Combine(paths.Root, "python", "video", "szenen_zusammen.py"), clips, output, ct),
+                Path.Combine(paths.DataDirectory, "videos", "chat-szenen"));
+        });
+        services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
+        services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));
     }
 

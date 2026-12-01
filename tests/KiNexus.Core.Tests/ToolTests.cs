@@ -202,6 +202,7 @@ public sealed class ToolTests : IDisposable
         var second = echo.Calls[^1];
         Assert.Equal("eins", Assert.Single(second.PreviousRuns).Task);
         Assert.Single(second.UserImages);
+        Assert.Equal(second.UserImages, second.ChatMedia);
     }
 
     [Fact]

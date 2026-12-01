@@ -33,6 +33,9 @@ public sealed record ToolInvocation(long ChatId, KiProfile Ki, string Task, IRea
 {
     /// <summary>Bilder, die der Benutzer an die Frage gehängt hat (volle Pfade bei den Anhängen des Chats).</summary>
     public IReadOnlyList<string> UserImages { get; init; } = [];
+
+    /// <summary>Alle Bilder und Videos im Chat (angehängt oder aus Tools), älteste zuerst. Für „mach daraus ein Video“ oder „mach weiter“.</summary>
+    public IReadOnlyList<string> ChatMedia { get; init; } = [];
 }
 
 /// <summary>Was ein Tool von der App braucht: das Modell, Rückfragen und den Fortschritt für die Tool-Karte.</summary>

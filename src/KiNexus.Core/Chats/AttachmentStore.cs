@@ -46,6 +46,40 @@ public sealed class AttachmentStore(string attachmentsDirectory)
         return target;
     }
 
+    /// <summary>Videos aus Tools (Video, Szenen). Gehen nie ans Modell, nur in die Anzeige.</summary>
+    public static bool IsVideo(string path) => Path.GetExtension(path).Equals(".mp4", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Die Vorschau eines Videos im Chat: gleicher Name, Endung .png.</summary>
+    public static string ThumbnailFor(string videoPath) => Path.ChangeExtension(videoPath, ".png");
+
+    /// <summary>Das letzte Bild eines Videos im Chat (Startbild für „mach weiter“).</summary>
+    public static string LastFrameFor(string videoPath) => Path.ChangeExtension(videoPath, ".last.png");
+
+    /// <summary>Kopiert ein Video aus dem Studio in den Ordner des Chats, Vorschau und letztes Bild daneben. Gibt den Pfad zum Video zurück.</summary>
+    public string StoreVideo(long chatId, string videoPath, string? thumbnailPath, string? lastFramePath)
+    {
+        if (!File.Exists(videoPath))
+        {
+            throw new FileNotFoundException($"Das Video gibt es nicht: {videoPath}");
+        }
+
+        var chatFolder = FolderFor(chatId);
+        Directory.CreateDirectory(chatFolder);
+        var target = Path.Combine(chatFolder, $"{Guid.NewGuid():N}.mp4");
+        File.Copy(videoPath, target);
+        if (thumbnailPath is not null && File.Exists(thumbnailPath))
+        {
+            File.Copy(thumbnailPath, ThumbnailFor(target));
+        }
+
+        if (lastFramePath is not null && File.Exists(lastFramePath))
+        {
+            File.Copy(lastFramePath, LastFrameFor(target));
+        }
+
+        return target;
+    }
+
     /// <summary>Löscht alle Bilder eines Chats (beim Löschen des Chats).</summary>
     public void DeleteChat(long chatId)
     {

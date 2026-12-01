@@ -17,6 +17,7 @@
         <conv:PathToThumbnailConverter x:Key="Thumbnail" />
         <conv:FractionToWidthConverter x:Key="FractionToWidth" />
         <conv:InverseBoolConverter x:Key="InverseBool" />
+        <conv:IsVideoConverter x:Key="VideoVisibility" />
 
         <!-- Nur-Lese-Text ohne Rahmen (eigene Nachrichten): markieren und kopieren geht. -->
         <Style x:Key="PlainText" TargetType="TextBox">
@@ -50,15 +51,23 @@
             </Button>
         </DataTemplate>
 
-        <!-- Bild aus einem Tool (Antwort): grösser als die Vorschau. -->
+        <!-- Bild oder Video aus einem Tool (Antwort): grösser als die Vorschau. Videos mit ▶, Klick spielt sie ab. -->
         <DataTemplate x:Key="ImageLarge">
-            <Button Margin="0,0,10,10" Padding="0" Cursor="Hand" ToolTip="Bild öffnen"
+            <Button Margin="0,0,10,10" Padding="0" Cursor="Hand" ToolTip="Öffnen"
                     Command="{Binding DataContext.OpenImageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <Border CornerRadius="{StaticResource Radius.Normal}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" ClipToBounds="True">
-                            <Image Source="{Binding Converter={StaticResource Thumbnail}}" MaxHeight="380" MaxWidth="420" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                        </Border>
+                        <Grid>
+                            <Border CornerRadius="{StaticResource Radius.Normal}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" ClipToBounds="True"
+                                    MinWidth="160" MinHeight="90" Background="{StaticResource Brush.Surface}">
+                                <Image Source="{Binding Converter={StaticResource Thumbnail}}" MaxHeight="380" MaxWidth="420" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+                            <Grid Width="54" Height="54" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Visibility="{Binding Converter={StaticResource VideoVisibility}}" IsHitTestVisible="False">
+                                <Ellipse Fill="#99000000" />
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="22" Text="{x:Static app:Glyphs.Play}" Foreground="White" Margin="4,0,0,0" />
+                            </Grid>
+                        </Grid>
                     </ControlTemplate>
                 </Button.Template>
             </Button>
