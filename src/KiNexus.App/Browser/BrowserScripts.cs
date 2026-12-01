@@ -36,9 +36,12 @@ internal static class BrowserScripts
             const auto = (el.getAttribute('autocomplete') || '').toLowerCase();
             const sensitive = type === 'password' || auto.startsWith('cc-') || auto.includes('password')
               || ((tag === 'input' || tag === 'textarea') && sensitiveName.test((el.name || '') + ' ' + (el.id || '') + ' ' + label));
-            elements.push({ n: Number(el.dataset.kn), kind, label, value, sensitive });
+            const r = el.getBoundingClientRect();
+            const inView = r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+            elements.push({ n: Number(el.dataset.kn), kind, label, value, sensitive, inView });
           }
-          elements.sort((a, b) => a.n - b.n);
+          // Was gerade sichtbar ist, zuerst (die KI bekommt nur einen Teil der Liste).
+          elements.sort((a, b) => (b.inView - a.inView) || (a.n - b.n));
           const text = (document.body ? document.body.innerText : '').replace(/\n{3,}/g, '\n\n').trim();
           return JSON.stringify({ url: location.href, title: document.title, text, elements });
         })()

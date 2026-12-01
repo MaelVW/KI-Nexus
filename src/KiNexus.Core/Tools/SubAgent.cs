@@ -9,7 +9,8 @@ namespace KiNexus.Core.Tools;
 /// <param name="MaxSteps">So viele Werkzeug-Aufrufe höchstens.</param>
 /// <param name="MaxToolResultChars">Längere Ergebnisse (z.B. eine Webseite) werden gekürzt.</param>
 /// <param name="ContextShare">Ab diesem Anteil am Kontext der KI muss der Unter-Chat zusammenfassen.</param>
-public sealed record SubAgentLimits(int MaxSteps = 8, int MaxToolResultChars = 12_000, double ContextShare = 0.5, int MaxAnswerTokens = 1500);
+/// <param name="KeepFullResults">Nur die letzten so vielen Werkzeug-Ergebnisse bleiben ganz, ältere werden zu einer Zeile (Browser: alte Seiten vergessen). 0 = alle behalten.</param>
+public sealed record SubAgentLimits(int MaxSteps = 8, int MaxToolResultChars = 12_000, double ContextShare = 0.5, int MaxAnswerTokens = 1500, int KeepFullResults = 0);
 
 /// <summary>Ergebnis eines Unter-Chats.</summary>
 public sealed record SubAgentResult(string Text, IReadOnlyList<string> Images, int Tokens, bool Finished, IReadOnlyDictionary<string, string>? Data);
@@ -67,6 +68,11 @@ public static class SubAgent
                     ? output.Text[..limits.MaxToolResultChars] + "\n[… gekürzt]"
                     : output.Text;
                 messages.Add(new ChatMessage(ChatRole.Tool, result) { ToolCallId = call.Id });
+                if (limits.KeepFullResults > 0)
+                {
+                    ShortenOldResults(messages, limits.KeepFullResults);
+                }
+
                 if (output.SeeImages.Count > 0)
                 {
                     // Bilder gehen nur in Benutzer-Nachrichten ans Modell. Ältere Bildschirmfotos fallen weg (sparen Kontext).
@@ -77,6 +83,23 @@ public static class SubAgent
 
                     messages.Add(new ChatMessage(ChatRole.User, "Bildschirmfoto zum letzten Werkzeug:", output.SeeImages));
                 }
+            }
+        }
+    }
+
+    /// <summary>Ältere Werkzeug-Ergebnisse auf die erste Zeile kürzen (z.B. „Adresse: …“), damit der Unter-Chat lange arbeiten kann.</summary>
+    internal static void ShortenOldResults(List<ChatMessage> messages, int keep)
+    {
+        var results = messages.Select((m, i) => (Message: m, Index: i)).Where(x => x.Message.Role == ChatRole.Tool).ToList();
+        foreach (var (message, index) in results.Take(Math.Max(0, results.Count - keep)))
+        {
+            if (message.Content.Length > 200)
+            {
+                var first = message.Content.Split('\n', 2)[0];
+                messages[index] = new ChatMessage(ChatRole.Tool, (first.Length > 160 ? first[..160] : first) + " [älteres Ergebnis gekürzt]")
+                {
+                    ToolCallId = message.ToolCallId,
+                };
             }
         }
     }

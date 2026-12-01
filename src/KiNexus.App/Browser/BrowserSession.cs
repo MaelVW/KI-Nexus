@@ -36,6 +36,9 @@ public sealed class BrowserSession(string dataDirectory, ILogger<BrowserSession>
 
     // ------------------------------------------------------------------ IBrowserSession
 
+    /// <summary>Titel und Adresse der offenen Seite (wird bei jeder Navigation nachgeführt). Null = kein Fenster oder leere Seite.</summary>
+    public string? CurrentPage { get; private set; }
+
     public void Begin(string task)
     {
         _stopped = false;
@@ -248,6 +251,7 @@ public sealed class BrowserSession(string dataDirectory, ILogger<BrowserSession>
             _web?.Dispose();
             _web = null;
             _window = null;
+            CurrentPage = null;
             _stopped = true; // Fenster zu = KI stoppen.
         };
         _window.Show();
@@ -275,6 +279,7 @@ public sealed class BrowserSession(string dataDirectory, ILogger<BrowserSession>
                 _address.Text = core.Source;
             }
 
+            UpdateCurrentPage(core);
             _navigation?.TrySetResult(e.IsSuccess);
         };
         core.SourceChanged += (_, _) =>
@@ -284,6 +289,7 @@ public sealed class BrowserSession(string dataDirectory, ILogger<BrowserSession>
                 _address.Text = core.Source;
             }
         };
+        core.DocumentTitleChanged += (_, _) => UpdateCurrentPage(core);
         // Neue Fenster (target=_blank) im selben Fenster öffnen, damit die KI sie sieht.
         core.NewWindowRequested += (_, e) =>
         {
@@ -292,6 +298,11 @@ public sealed class BrowserSession(string dataDirectory, ILogger<BrowserSession>
         };
         logger.LogInformation("KI-Browser geöffnet (Profil {Folder}).", Path.Combine(dataDirectory, "profil"));
     }
+
+    private void UpdateCurrentPage(CoreWebView2 core) =>
+        CurrentPage = core.Source is { Length: > 0 } source && source != "about:blank"
+            ? $"{(core.DocumentTitle is { Length: > 0 } title ? title : "Seite")} ({source})"
+            : null;
 
     private void SetBanner(string text, bool mine)
     {

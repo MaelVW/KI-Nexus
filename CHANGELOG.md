@@ -6,6 +6,8 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ## [Unveröffentlicht]
 
+## [1.16.0] – 2026-12-01 – Tools im Chat, Mixer mit Stimmen und Musik, KI-Browser
+
 ### Neu
 
 - **Tools im Chat (W1):** Die KI kann Tools aufrufen. Jedes Tool arbeitet in einem eigenen Unter-Chat mit eigener Anleitung und mehreren Schritten, in den Chat kommt nur das Ergebnis (spart Kontext). Ein- und ausschalten pro Chat über das **+** unter dem Eingabefeld (wie bei Claude Code) oder mit `/tool <name>`. Nur mit KIs über llama.cpp.
@@ -29,6 +31,19 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 - **Komprimieren:** Die aktuelle KI fasst ältere Nachrichten zusammen, die letzten zwei Fragen mit Antwort bleiben wörtlich. Im Chat bleibt alles sichtbar, ans Modell geht nur noch die Zusammenfassung. Knopf in der Seitenleiste oder `/komprimieren`, „Verwerfen“ macht es rückgängig.
 - **Terminal:** neue Befehle `/tools`, `/tool <name>`, `/kontext`, `/komprimieren`. Tool-Läufe und Bilder stehen auch im Terminal-Stil.
 - `chats.db` Version 2 (Tools pro Chat, Tool-Läufe) und Version 3 (Zusammenfassung). Alte Chats werden beim Start automatisch übernommen.
+
+### Behoben
+
+- Alte Chats waren nach dem Update nicht sichtbar (Datenbank-Version 2 ohne die Spalten fürs Komprimieren). Die Zusammenfassung hat jetzt eine eigene Version 3, bestehende Chats bleiben erhalten.
+- KI-Browser: hörte nach ein, zwei Schritten auf (eine gelesene Seite füllte den Unter-Chat). Seiten sind jetzt kürzer (sichtbare Elemente zuerst), ältere Seiten werden im Unter-Chat zu einer Zeile, bis zu 40 Schritte.
+- KI-Browser: Nach dem Entladen oder Komprimieren weiss die KI, welche Seite im Fenster offen ist, und macht dort weiter (das Tool liest die Seite zu Beginn selbst). Die KI bot sonst an, man solle es selbst machen.
+- Tools bekamen ab der zweiten Runde einer Antwort die früheren Läufe nicht mehr mit.
+
+### Getestet
+
+- Unit-Tests: 733 grün (Tool-Schleife, Unter-Chat, Dateien, Websuche, Kontext, Komprimieren, Video, Szenen, Rechner, Gedächtnis, Stimmen, Musik, Browser-Regeln, Hugging Face).
+- Machbarkeit auf RTX 5070 (8 GB): Chatterbox v3 etwa Echtzeit, 3.8 GB VRAM; ACE-Step 1.5: 45 s Lied in 14 s.
+- In der App von Mael abgenommen: Tools im Chat, Seitenleiste, Komprimieren, Mixer. Noch nicht in der App geprüft: KI-Browser nach dieser Überarbeitung, Downloads von Stimmen und Musik-LoRAs.
 
 ## [1.15.0] – 2026-12-01 – Einfachere Installation, jeder Laptop, mehr Modelle
 

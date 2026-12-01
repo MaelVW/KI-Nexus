@@ -62,6 +62,8 @@ internal sealed class FakeBrowser : IBrowserSession
     }
 
     public void Begin(string task) => Actions.Add("begin");
+
+    public string? CurrentPage { get; set; }
 }
 
 public sealed class BrowserToolTests : IDisposable
@@ -186,6 +188,50 @@ public sealed class BrowserToolTests : IDisposable
         Assert.Contains("[1] link „Start“", text, StringComparison.Ordinal);
         Assert.Contains("[7] input:password „Passwort“ (nur der Benutzer)", text, StringComparison.Ordinal);
         Assert.Contains("Willkommen", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OpenWindow_IsReadFirst_AndShownToTheMainChat()
+    {
+        var browser = new FakeBrowser { CurrentPage = "Lichess (https://lichess.org/abc)" };
+        var tool = Tool(browser);
+        var host = new ScriptedHost();
+
+        Assert.Contains("Im Fenster ist gerade offen: Lichess (https://lichess.org/abc)", tool.ShortDescription, StringComparison.Ordinal);
+        await tool.RunAsync(new ToolInvocation(1, new KiProfile(), "Mach den nächsten Zug", []), host, Ct);
+
+        var task = host.Requests[0].Messages[1].Content;
+        Assert.StartsWith("Mach den nächsten Zug", task, StringComparison.Ordinal);
+        Assert.Contains("schon diese Seite offen", task, StringComparison.Ordinal);
+        Assert.Contains("[5] button „Weiter“", task, StringComparison.Ordinal);
+        Assert.DoesNotContain("Im Fenster ist gerade offen", Tool(new FakeBrowser()).ShortDescription, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SubAgent_ShortensOldResults_KeepsTheLast()
+    {
+        var messages = new List<ChatMessage> { new(ChatRole.System, "s"), new(ChatRole.User, "u") };
+        for (var i = 1; i <= 4; i++)
+        {
+            messages.Add(new ChatMessage(ChatRole.Tool, $"Adresse: seite{i}\n" + new string('x', 500)) { ToolCallId = $"c{i}" });
+        }
+
+        SubAgent.ShortenOldResults(messages, 2);
+
+        var tools = messages.Where(m => m.Role == ChatRole.Tool).ToList();
+        Assert.Equal("Adresse: seite1 [älteres Ergebnis gekürzt]", tools[0].Content);
+        Assert.Equal("c2", tools[1].ToolCallId);
+        Assert.EndsWith("gekürzt]", tools[1].Content, StringComparison.Ordinal);
+        Assert.True(tools[2].Content.Length > 500);
+        Assert.True(tools[3].Content.Length > 500);
+    }
+
+    [Fact]
+    public void Describe_MarksElementsOutOfView()
+    {
+        var page = new BrowserPage("u", "t", "x", [new BrowserElement(9, "link", "Impressum", InView: false)]);
+
+        Assert.Contains("[9] link „Impressum“ (unten/oben, scrollen)", BrowserTool.Describe(page), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ Musik: Modelle und LoRAs

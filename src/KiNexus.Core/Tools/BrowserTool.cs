@@ -10,7 +10,7 @@ namespace KiNexus.Core.Tools;
 /// <param name="Number">Nummer für klicken(nummer) und tippen(nummer, …).</param>
 /// <param name="Kind">z.B. "link", "button", "input:text", "select".</param>
 /// <param name="Sensitive">Passwort, Kreditkarte, IBAN …: Das tippt nur der Benutzer selbst.</param>
-public sealed record BrowserElement(int Number, string Kind, string Label, string Value = "", bool Sensitive = false);
+public sealed record BrowserElement(int Number, string Kind, string Label, string Value = "", bool Sensitive = false, bool InView = true);
 
 /// <summary>Was die KI von einer Seite liest: Adresse, Titel, Text und die bedienbaren Elemente.</summary>
 public sealed record BrowserPage(string Url, string Title, string Text, IReadOnlyList<BrowserElement> Elements);
@@ -49,6 +49,9 @@ public interface IBrowserSession
 
     /// <summary>Eine neue Aufgabe beginnt: Stopp zurücksetzen, Fenster zeigen, Auftrag oben anzeigen.</summary>
     void Begin(string task);
+
+    /// <summary>Was gerade im Fenster offen ist, z.B. "Lichess (https://lichess.org/abc)". Null = kein Fenster offen.</summary>
+    string? CurrentPage { get; }
 }
 
 /// <summary>
@@ -58,15 +61,22 @@ public interface IBrowserSession
 /// </summary>
 public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile, Task<bool>> supportsImages, Func<int> maxSteps, Func<DateTime> now) : ITool
 {
-    public const int MaxPageChars = 6000;
-    public const int MaxElements = 120;
+    /// <summary>Klein halten: Eine Seite soll den Unter-Chat nicht füllen (sonst hört die KI nach einem Schritt auf). Mehr gibt es mit scrollen.</summary>
+    public const int MaxPageChars = 2500;
+    public const int MaxElements = 70;
 
     public string Name => "browser";
 
     public string DisplayName => "Browser";
 
-    public string ShortDescription => "Öffnet ein sichtbares Browserfenster und erledigt dort Aufgaben: Seiten bedienen, Formulare ausfüllen, recherchieren, "
-        + "einfache Spiele spielen, reservieren. Bezahlen und Anmelden übergibt es dem Benutzer.";
+    /// <summary>
+    /// Der Satz für den Hauptchat. Ist schon ein Fenster offen, steht die Seite dabei: So weiss die KI auch nach dem Entladen
+    /// oder Komprimieren, dass sie dort weitermachen kann.
+    /// </summary>
+    public string ShortDescription => "Steuert ein echtes, sichtbares Browserfenster: Seiten öffnen, klicken, tippen, Tasten drücken, scrollen, "
+        + "Formulare ausfüllen, reservieren und auch Spiele spielen (z.B. Schach auf lichess). Nutze es, statt dem Benutzer zu sagen, er solle es selbst tun. "
+        + "Bezahlen und Anmelden übergibt es dem Benutzer."
+        + (browser.CurrentPage is { } page ? $" Im Fenster ist gerade offen: {page}. Für „mach weiter“ einfach den Auftrag geben, das Tool liest die Seite selbst." : "");
 
     public string? Unavailable(KiProfile ki) => null;
 
@@ -80,6 +90,9 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
         - uebergeben(grund): Fenster dem Benutzer geben und aufhören.
         {(canSee ? "- ansehen(): Bildschirmfoto der Seite (für Spiele, Bilder, Layout). klicken_bei(x, y): an diese Pixel im Bildschirmfoto klicken.\n" : "")}
         Vorgehen: Schritt für Schritt. Nach jedem Schritt das Ergebnis lesen, nicht raten. Cookie-Hinweise: nur notwendige Cookies wählen.
+        Mach weiter, bis der Auftrag erledigt ist. Hör nicht nach dem ersten Schritt auf und frag nicht, ob du weitermachen sollst.
+        Bei Spielen: Zug machen, warten, Seite neu lesen oder ansehen, auf den Zug der Gegenseite reagieren, so weiter.
+        Brauchst du eine Entscheidung des Benutzers (z.B. seinen nächsten Zug), schreib die Lage kurz als Antwort und hör auf. Das Fenster bleibt offen.
         Regeln (wichtig):
         - Passwörter, Kartennummern, CVC, IBAN und Ausweisnummern gibst du NIE ein. Bei Anmelden, Bezahlen oder Captcha: uebergeben.
         - Vor dem letzten Klick, der etwas bucht, kauft, bestellt, sendet oder veröffentlicht: mit fragen bestätigen lassen.
@@ -144,11 +157,28 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
                     .ConfigureAwait(false))));
         }
 
+        // Ist schon eine Seite offen (z.B. nach dem Entladen oder Komprimieren), liest das Tool sie gleich: Die KI macht dort weiter.
+        var task = invocation.Task;
+        if (browser.CurrentPage is not null)
+        {
+            try
+            {
+                task += "\n\nIm Browserfenster ist schon diese Seite offen (mach hier weiter, wenn es zum Auftrag passt):\n"
+                    + Describe(await browser.ReadAsync(ct).ConfigureAwait(false));
+            }
+            catch (InvalidOperationException)
+            {
+                // Fenster gestoppt oder zu: ohne Vorwissen anfangen.
+            }
+        }
+
         browser.Begin(Short(invocation.Task, 90));
         try
         {
-            var result = await SubAgent.RunAsync(invocation.Ki, Instructions(now(), canSee), invocation.Task, tools, host,
-                new SubAgentLimits(MaxSteps: Math.Max(25, maxSteps()), MaxToolResultChars: MaxPageChars + 4000, MaxAnswerTokens: 1500), ct).ConfigureAwait(false);
+            // Viele kleine Schritte: mehr Schritte, mehr Kontext, und nur die letzten zwei Seiten bleiben ganz im Unter-Chat.
+            var result = await SubAgent.RunAsync(invocation.Ki, Instructions(now(), canSee), task, tools, host,
+                new SubAgentLimits(MaxSteps: Math.Max(40, maxSteps()), MaxToolResultChars: MaxPageChars + 3000, ContextShare: 0.85, MaxAnswerTokens: 1500,
+                    KeepFullResults: 2), ct).ConfigureAwait(false);
             var text = result.Text.Length > 0 ? result.Text : "Der Browser hat kein Ergebnis geliefert.";
             return new ToolResult(handedOver ? text + "\n\nDas Browserfenster ist jetzt bei dir." : text);
         }
@@ -241,6 +271,11 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
                 text.Append(" (nur der Benutzer)");
             }
 
+            if (!element.InView)
+            {
+                text.Append(" (unten/oben, scrollen)");
+            }
+
             text.Append('\n');
         }
 
@@ -271,7 +306,8 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
                     item.TryGetProperty("kind", out var kind) ? kind.GetString() ?? "" : "",
                     item.TryGetProperty("label", out var label) ? label.GetString() ?? "" : "",
                     item.TryGetProperty("value", out var value) ? value.GetString() ?? "" : "",
-                    item.TryGetProperty("sensitive", out var sensitive) && sensitive.ValueKind == JsonValueKind.True));
+                    item.TryGetProperty("sensitive", out var sensitive) && sensitive.ValueKind == JsonValueKind.True,
+                    !item.TryGetProperty("inView", out var inView) || inView.ValueKind != JsonValueKind.False));
             }
         }
 
