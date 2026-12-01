@@ -520,6 +520,20 @@ public sealed partial class TuningViewModel : KiEditorTabViewModel
     /// Die Ampel und die Warnung für die gewählte Kontextlänge. Wie im Create-Hub ist es eine Schätzung:
     /// Datei + Puffer für den Kontext, verglichen mit VRAM und 60 % des RAM.
     /// </summary>
+    /// <summary>Konkreter Vorschlag: der grösste Kontext (halbiert in Schritten), mit dem die KI noch passt.</summary>
+    private string FittingContextHint(long extra)
+    {
+        for (var context = ContextLength / 2; context >= CompatibilityCheck.MinUsefulContext; context /= 2)
+        {
+            if (FitEstimator.Estimate(_facts.ModelBytes, extra, context, _machine!.VramTotal, _machine.RamTotal).Level != FitLevel.Red)
+            {
+                return $"Mit {context} Token passt es.";
+            }
+        }
+
+        return "Auch mit wenig Kontext ist das Modell zu gross: eine kleinere Variante (z.B. Q4_K_M) oder ein kleineres Modell wählen.";
+    }
+
     private void UpdateEstimate()
     {
         if (SelectedKi is null || _facts.ModelBytes == 0 || _machine is null)
@@ -540,7 +554,7 @@ public sealed partial class TuningViewModel : KiEditorTabViewModel
         MemoryWarningIsSevere = fit.Level == FitLevel.Red;
         MemoryWarning = fit.Level == FitLevel.Red
             ? $"Zu wenig Speicher: Mit {ContextLength} Token braucht die KI ca. {GbText(fit.NeedBytes)} GB, nutzbar sind ca. {GbText(budget)} GB. "
-                + "Das Laden kann scheitern oder Windows wird sehr langsam. Wähle eine kleinere Kontextlänge."
+                + "Das Laden kann scheitern oder Windows wird sehr langsam. " + FittingContextHint(extra)
             : fit.NeedBytes > budget * TightShare
                 ? $"Speicher wird knapp: ca. {GbText(fit.NeedBytes)} von {GbText(budget)} GB. Andere Programme (Browser, Spiele) haben dann wenig Platz."
                 : fit.Level > baseline.Level

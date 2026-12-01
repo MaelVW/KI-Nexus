@@ -1,4 +1,4 @@
-namespace KiNexus.Core.Models;
+﻿namespace KiNexus.Core.Models;
 
 /// <summary>
 /// Ist ein Modell ein Sprachmodell? GGUF-Dateien gibt es auch für Bild- und Video-Modelle (z.B. für ComfyUI).
@@ -43,6 +43,16 @@ public static class ModelKinds
 
     /// <summary>Das erste Schlagwort, das auf ein Bild-, Video- oder Ton-Modell hinweist, sonst null.</summary>
     public static string? NonTextTag(IEnumerable<string>? tags) => tags?.FirstOrDefault(NonTextTags.Contains);
+
+    /// <summary>Schlagwörter und Arten auf Hugging Face für Modelle, die Bilder verstehen (brauchen einen Projektor).</summary>
+    private static readonly HashSet<string> VisionTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image-text-to-text", "visual-question-answering", "vision", "multimodal", "image-to-text",
+    };
+
+    /// <summary>Versteht das Modell Bilder (laut Hugging Face)? Dann braucht es einen Projektor (mmproj).</summary>
+    public static bool WantsVision(string? pipelineTag, IEnumerable<string>? tags) =>
+        (pipelineTag is not null && VisionTags.Contains(pipelineTag)) || (tags?.Any(VisionTags.Contains) ?? false);
 
     /// <summary>Ein Satz für Meldungen, z.B. "Das ist kein Sprachmodell, sondern ein Videomodell (Architektur ltxv)."</summary>
     public static string Explain(string? architecture) =>

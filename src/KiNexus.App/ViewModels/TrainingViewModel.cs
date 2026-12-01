@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
 using KiNexus.Core;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Chats;
 using KiNexus.Core.Inference;
 using KiNexus.Core.IO;
@@ -67,11 +68,14 @@ public sealed partial class TrainingViewModel : TabViewModel
     private bool _finished;
     private bool _checked;
 
+    private readonly IHardwareDetector _hardware;
+
     public TrainingViewModel(AppPaths paths, ISettingsService settings, IChatRepository chats, IKiRegistry kis, ModelLibrary library,
         EngineManager engines, TrainingWorker worker, SecretStore tokens, CustomTrainingModels custom, KiNexus.Engines.HuggingFace.HuggingFaceClient huggingFace,
-        IDialogService dialogs, ILogger<TrainingViewModel> logger)
+        IDialogService dialogs, IHardwareDetector hardware, ILogger<TrainingViewModel> logger)
         : base("training", "Training", Glyphs.Training)
     {
+        _hardware = hardware;
         _paths = paths;
         _settings = settings;
         _chats = chats;
@@ -154,7 +158,9 @@ public sealed partial class TrainingViewModel : TabViewModel
     [RelayCommand]
     private async Task CheckSetupAsync()
     {
-        SetupProblem = Installation.Problem() ?? "";
+        SetupProblem = _hardware.Current.NvidiaOnlyReason is { } nvidiaOnly
+            ? "Training geht auf diesem Laptop nicht. " + nvidiaOnly
+            : Installation.Problem() ?? "";
         UpdateBaseModelInfo();
         if (HasSetupProblem)
         {

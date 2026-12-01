@@ -29,6 +29,29 @@ Der `EngineManager` sorgt dafür, dass **immer nur ein Modell geladen** ist. Wec
 - `Start-KI-Nexus.bat` bietet den Download an, wenn llama.cpp fehlt.
 - Nichts wird systemweit installiert. Den Ordner `engines\` kann man löschen und neu aufbauen.
 
+## Passender Build für jeden Laptop (K1)
+
+`scripts\setup-engines.ps1` (läuft über `scripts\einrichten.ps1` bei jedem Start) wählt den Build selbst:
+
+| Grafikkarte | Build | Grösse |
+|---|---|---|
+| NVIDIA, Treiber für CUDA 13 | CUDA 13.4 (mit cudart) | ca. 560 MB |
+| NVIDIA, Treiber für CUDA 12.4–12.x | CUDA 12.4 | ca. 640 MB |
+| AMD, Intel, sehr alter NVIDIA-Treiber | Vulkan | 35 MB |
+| keine | CPU | 23 MB |
+| Windows auf ARM | Vulkan bzw. CPU (arm64) | |
+
+Von Hand: `-Backend cuda|vulkan|cpu`, z.B. `.\scripts\setup-engines.ps1 -Backend vulkan -Force`.
+`engines\llama.cpp\version.json` merkt sich `backend`, `cuda`, `arch` und `architectures` (die Modell-Architekturen dieser Version, gelesen aus `src/llama-arch.cpp` des Tags; 164 bei b11960).
+Ältere Installationen bekommen die Liste mit `-OnlyArchitectures` nachgetragen (macht `einrichten.ps1` selbst).
+Passt der Build nicht mehr zum Laptop (Ordner kopiert), lädt `einrichten.ps1` beim nächsten Start den richtigen.
+
+Die App erkennt die Hardware selbst (`Core/Hardware/HardwareDetector.cs`): Grafikkarten über DXGI (alle Hersteller), Treiber und CUDA über NVML, VRAM-Belegung für AMD/Intel über die Windows-Leistungsindikatoren „GPU Adapter Memory“ (`GpuMemoryCounters`). Integrierte Grafik zeigt in der Kopfleiste „GPU“ mit dem geteilten Speicher.
+
+### Klare Meldungen beim Laden
+
+Stürzt llama-server beim Laden ab, übersetzt `LlamaLoadErrors` die häufigsten Ursachen: unbekannte Architektur, zu wenig Speicher (CUDA und Vulkan), keine GGUF-Datei, falsche Tensor-Form, Treiber zu alt, Projektor passt nicht, keine Vulkan-Grafikkarte. Die Original-Meldung steht dahinter.
+
 ## So startet die App llama-server
 
 Die Befehlszeile baut `LlamaServerArguments` aus dem KI-Profil:

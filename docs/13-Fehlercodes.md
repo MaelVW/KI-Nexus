@@ -117,12 +117,29 @@ Lösung: Nochmals starten. Kommt der Fehler immer wieder, verändert vielleicht 
 - Virenscanner hat `llama-server.exe` in Quarantäne geschoben: dort wiederherstellen.
 - Danach neu laden: `.\scripts\setup-engines.ps1 -Force`.
 
+## KN-303
+
+**Kein passender llama.cpp-Build.** Für diesen Laptop (Grafikkarte und Windows-Version, z.B. ARM) fehlt im llama.cpp-Release die passende Datei.
+
+- Anderen Build von Hand wählen: `.\scripts\setup-engines.ps1 -Backend vulkan -Force` (geht auf fast allen Grafikkarten) oder `-Backend cpu`.
+- Neuere llama.cpp-Version: `.\scripts\setup-engines.ps1 -Version latest -Force`.
+
 ## KN-310
 
-**Keine NVIDIA-Grafikkarte gefunden** (nur ein Hinweis, KI-Nexus startet trotzdem).
-`nvidia-smi` fehlt. Ohne NVIDIA-Karte rechnet llama.cpp auf dem Prozessor: Chats gehen, aber deutlich langsamer. Video und Bild brauchen eine NVIDIA-Karte.
+**Keine passende Grafikkarte gefunden** (nur ein Hinweis, KI-Nexus startet trotzdem).
+KI-Nexus hat den CPU-Build von llama.cpp eingerichtet: Chats gehen, aber deutlich langsamer. Video, Bild und Training brauchen eine NVIDIA-Karte.
 
-- Hast du eine NVIDIA-Karte: den aktuellen Treiber von https://www.nvidia.com/drivers installieren (CUDA 13, getestet mit 592.01).
+Welcher Build wofür (wählt `scripts\setup-engines.ps1` selbst):
+
+| Grafikkarte | Build |
+|---|---|
+| NVIDIA, Treiber für CUDA 13 | CUDA 13.4 |
+| NVIDIA, älterer Treiber (CUDA 12.4–12.x) | CUDA 12.4 |
+| NVIDIA mit sehr altem Treiber, AMD, Intel | Vulkan |
+| keine | CPU |
+
+- Hast du eine Grafikkarte, aber trotzdem diesen Hinweis: Grafiktreiber vom Hersteller installieren (NVIDIA, AMD oder Intel), dann `Start-KI-Nexus.bat` nochmals starten.
+- Was genau erkannt wurde: Einstellungen → **Dein Laptop**.
 - Laptop: Netzteil anschliessen, am Akku wird die Grafikkarte stark gedrosselt.
 
 ## KN-400

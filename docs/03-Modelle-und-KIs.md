@@ -42,6 +42,23 @@ Die Rechnung (`FitEstimator`) ist eine **Schätzung**, keine Messung:
 Abweichung vom Bauplan: Dort steht „verglichen mit dem freien RAM“. Der freie RAM schwankt aber stark. Ist gerade gemma4 geladen, sind nur noch ca. 3 GB frei, und alles wäre rot. Darum rechnet die App mit einem festen Anteil.
 Mit der Maus über der Ampel stehen die Zahlen.
 
+### Kompatibilitäts-Prüfer (K2)
+
+Die Ampel prüft seit Dezember 2026 nicht nur die Grösse (`Core/Models/CompatibilityCheck.cs`). Gründe stehen im Tooltip der Ampel, der wichtigste ersetzt die Beschriftung:
+
+| Kurz | Wann | Lösung in der Meldung |
+|---|---|---|
+| kein Chat-Modell | Bild-/Videomodell (flux, ltxv …) | im Studio nutzbar (mit NVIDIA) |
+| Architektur unbekannt | GGUF-Architektur fehlt in `version.json` → `architectures` | `setup-engines.ps1 -Version latest -Force` |
+| nicht umwandelbar | safetensors, die `convert_hf_to_gguf.py` nicht kennt | GGUF-Version suchen |
+| wird umgewandelt | nur safetensors | Training-Umgebung nötig |
+| gesperrt (Token) | gated ohne Token | Token speichern |
+| ohne Bilder | Vision-Modell ohne Projektor | mmproj laden |
+| zu gross | Speicher reicht nicht | kleinere Variante, die passt, oder Kontext, mit dem es passt |
+| falscher Build | z.B. CUDA-Build auf AMD | neu starten |
+
+Grösse wird gegen den eigenen VRAM der Hauptkarte gerechnet. Integrierte Grafik zählt 0 VRAM (rechnet im RAM).
+
 ### Neue KI (Assistent)
 
 1. **Grundmodell**: Modelle aus `models/` laufen mit llama.cpp, Modelle aus Ollama mit Ollama. Ollama-Modelle erscheinen nur, wenn Ollama läuft.
@@ -77,6 +94,13 @@ Aus dem Ollama-Ordner (`%USERPROFILE%\.ollama`) wird **nie verschoben**, nur kop
 
 Lädt das Modell kurz mit llama.cpp (2048 Token Kontext) und entlädt es sofort wieder. Ein geladenes Modell wird dafür entladen. Läuft gerade eine Antwort, wartet die App.
 Klappt es nicht, schlägt die App vor, dasselbe Modell als GGUF von Hugging Face zu laden (Knopf „Auf Hugging Face suchen“).
+
+### Hugging Face: mehr Modelle (K3) und Zusatzdateien (K4)
+
+- **Filter** links neben der Suche: GGUF (Standard), Chat in allen Formaten, Versteht Bilder, Bildmodelle, Videomodelle.
+- **safetensors umwandeln:** Hat ein Repository kein GGUF, aber `config.json` und `*.safetensors`, bietet KI-Nexus Q4_K_M, Q5_K_M und Q8_0 an (Grösse geschätzt aus den safetensors). Nach dem Download: `convert_hf_to_gguf.py` (Python-Umgebung vom Training) → bf16 → `llama-quantize` → Ziel. Q8_0 direkt. Hat `config.json` einen `vision_config`, wird der Projektor mit `--mmproj` mit umgewandelt (wenn es geht). Die Originale werden gelöscht. Log: `data\logs\convert.log`. Fehlt die Python-Umgebung, bietet der Knopf an, `setup-training.ps1` zu starten.
+- **Zusatzdateien:** Bild- und Videomodelle laden fehlende Text-Encoder und VAEs automatisch mit (`CompanionCatalog`: Qwen3 4B/8B, FLUX.2-VAE, Z-Image-VAE, Gemma 3 12B, LTX-Projektion und VAEs für distilled/dev). Vorhandene werden übersprungen, alles mit SHA-256.
+- Noch nicht: Projektor aus einem anderen Repository suchen, wenn er im GGUF-Repository fehlt (die Ampel sagt es aber).
 
 ### Hugging Face
 

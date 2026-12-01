@@ -100,6 +100,38 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Dein Laptop: erkannte Hardware und was davon in KI-Nexus geht (K0) -->
+                <Border Style="{StaticResource SettingsCard}" AutomationProperties.AutomationId="HardwareCard">
+                    <StackPanel>
+                        <TextBlock Text="Dein Laptop" Style="{StaticResource Text.SectionTitle}" />
+                        <TextBlock Text="{Binding HardwareDescription}" TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}"
+                                   AutomationProperties.AutomationId="HardwareDescription" />
+                        <TextBlock Text="{Binding EngineBuildText}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   AutomationProperties.AutomationId="EngineBuildText" />
+                        <TextBlock Text="Was geht auf diesem Laptop" FontWeight="SemiBold" Margin="0,12,0,4" />
+                        <ItemsControl ItemsSource="{Binding HardwareFeatures}" AutomationProperties.AutomationId="HardwareFeatures">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Symbol}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Feature}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Detail}" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Angaben kopieren" Command="{Binding CopyHardwareCommand}" AutomationProperties.AutomationId="HardwareCopy"
+                                    ToolTip="Kopiert alle Angaben, z.B. um sie bei einem Problem mitzuschicken." />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Darstellung -->
                 <Border Style="{StaticResource SettingsCard}">
                     <Grid>

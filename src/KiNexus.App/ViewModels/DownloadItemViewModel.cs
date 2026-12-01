@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.Core.Models;
 using KiNexus.Core.Video;
@@ -75,11 +75,12 @@ public sealed partial class DownloadItemViewModel : ObservableObject
         IsError = State == DownloadState.Failed;
         (StateText, ProgressText) = State switch
         {
-            DownloadState.Running when Job.BytesPerSecond > 0 => ("Lädt …",
+            DownloadState.Running when Job.BytesPerSecond > 0 => (Job.StatusText.Length > 0 ? Job.StatusText : "Lädt …",
                 $"{amount} · {DisplayFormat.Speed(Job.BytesPerSecond)} · {DisplayFormat.Remaining(Job.TotalBytes - Job.BytesDone, Job.BytesPerSecond)}"),
             DownloadState.Running => ("Verbinde …", amount),
             DownloadState.Paused => ("Pausiert", amount + " · \"Fortsetzen\" macht dort weiter"),
             DownloadState.Verifying => ("Prüfe die Prüfsumme (SHA-256) …", amount),
+            DownloadState.Converting => (Job.StatusText.Length > 0 ? Job.StatusText : "Wandle um …", "Das dauert einige Minuten. Details: data/logs/convert.log"),
             DownloadState.Completed => ("Fertig und geprüft", $"{DisplayFormat.Bytes(Job.TotalBytes)} · liegt in models/{Job.Result?.FolderName}"),
             DownloadState.Failed => ("Fehler", Job.Error ?? "Unbekannter Fehler."),
             _ => ("Abgebrochen", ""),

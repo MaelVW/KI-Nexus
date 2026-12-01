@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
@@ -29,9 +29,9 @@ public sealed class HuggingFaceClient : IDisposable
     /// <summary>Die Seite des Modells im Browser.</summary>
     public Uri WebPage(string repo) => new(_http.BaseAddress!, HuggingFaceProtocol.EscapeRepo(repo));
 
-    public async Task<IReadOnlyList<HfModel>> SearchAsync(string query, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<HfModel>> SearchAsync(string query, int limit, CancellationToken ct, HfSearchFilter filter = HfSearchFilter.Gguf)
     {
-        using var document = await GetJsonAsync(HuggingFaceProtocol.SearchPath(query, limit), ct).ConfigureAwait(false);
+        using var document = await GetJsonAsync(HuggingFaceProtocol.SearchPath(query, limit, filter), ct).ConfigureAwait(false);
         return HuggingFaceProtocol.ParseSearch(document.RootElement);
     }
 
@@ -42,6 +42,13 @@ public sealed class HuggingFaceClient : IDisposable
     }
 
     /// <summary>Was das Training über ein Modell wissen muss: Bauart, Grösse, Chat-Vorlage, gesperrt, Lizenz, Original.</summary>
+    /// <summary>Liest config.json (Architektur, Datentyp, Bild-Teil). Für das Umwandeln (K3).</summary>
+    public async Task<HfModelConfig> GetConfigAsync(string repo, CancellationToken ct)
+    {
+        using var document = await GetJsonAsync(HuggingFaceProtocol.ResolvePath(repo, "config.json"), ct).ConfigureAwait(false);
+        return HuggingFaceProtocol.ParseConfig(document.RootElement);
+    }
+
     public async Task<KiNexus.Core.Training.TrainingModelInfo> GetTrainingInfoAsync(string repo, CancellationToken ct)
     {
         using var document = await GetJsonAsync(HuggingFaceProtocol.ModelInfoPath(repo), ct).ConfigureAwait(false);

@@ -18,15 +18,28 @@ public enum FitLevel
 /// <summary>Ergebnis der Schätzung, mit einer Erklärung in einfachen Worten.</summary>
 public sealed record FitEstimate(FitLevel Level, long NeedBytes, long VramBudgetBytes, long RamBudgetBytes)
 {
-    public string Label => Level switch
+    /// <summary>Gründe und Lösungen vom Kompatibilitäts-Prüfer (leer = nur die Grösse wurde geprüft).</summary>
+    public IReadOnlyList<CompatibilityIssue> Issues { get; init; } = [];
+
+    /// <summary>Kurzer Grund, der die Grössen-Beschriftung ersetzt, z.B. "Architektur unbekannt".</summary>
+    public string? ShortReason { get; init; }
+
+    public string Label => ShortReason ?? Level switch
     {
         FitLevel.Green => "passt in VRAM",
         FitLevel.Yellow => "teils im RAM (langsamer)",
         _ => "zu gross",
     };
 
-    /// <summary>z.B. "Schätzung: braucht ca. 6.1 GB. Grafikkarte: 6.8 GB nutzbar, RAM: 18.8 GB nutzbar."</summary>
-    public string Explanation => string.Create(CultureInfo.InvariantCulture,
+    /// <summary>Gibt es einen Grund, warum das Modell gar nicht geht (nicht nur langsam)?</summary>
+    public bool IsBlocked => Issues.Any(i => i.Severity == IssueSeverity.Blocker);
+
+    /// <summary>z.B. "Schätzung: braucht ca. 6.1 GB. Grafikkarte: 6.8 GB nutzbar, RAM: 18.8 GB nutzbar." und darunter die Gründe.</summary>
+    public string Explanation => SizeExplanation
+        + string.Concat(Issues.Select(i => Environment.NewLine + i.Symbol + " " + i.Text));
+
+    /// <summary>Nur die Grössen-Schätzung, ohne Gründe.</summary>
+    public string SizeExplanation => string.Create(CultureInfo.InvariantCulture,
         $"Schätzung: braucht ca. {Gb(NeedBytes):F1} GB (Datei + Puffer für den Kontext). Grafikkarte: {Gb(VramBudgetBytes):F1} GB nutzbar, RAM: {Gb(RamBudgetBytes):F1} GB nutzbar.");
 
     private static double Gb(long bytes) => bytes / (1024d * 1024 * 1024);

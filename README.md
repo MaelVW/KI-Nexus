@@ -42,7 +42,7 @@ Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, richtet
 |---|---|---|
 | Windows | 11 (10 sollte auch gehen) | – |
 | .NET SDK | 10.0 oder neuer (**das Einzige, was du selbst installierst**) | `dotnet --list-sdks` |
-| NVIDIA-Treiber | mit CUDA 13 (getestet: 592.01), ohne geht es langsamer | `nvidia-smi` |
+| Grafikkarte | NVIDIA (CUDA), AMD oder Intel (Vulkan) für den Chat; Bild, Video, Training nur NVIDIA. Ohne Grafikkarte geht der Chat langsam auf dem Prozessor | Einstellungen → Dein Laptop |
 | Ollama | optional | Ollama-App |
 | uv (Python) | kommt von selbst (0.11.26), für Open WebUI, Training und Video | `uv --version` |
 

@@ -1,4 +1,4 @@
-<UserControl x:Class="KiNexus.App.Views.HuggingFaceView"
+﻿<UserControl x:Class="KiNexus.App.Views.HuggingFaceView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -39,20 +39,25 @@
         <!-- Suche -->
         <Grid Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnQueryKeyDown"
+            <!-- Was die Suche zeigt (K3): GGUF, Chat in jedem Format (wird umgewandelt), Bilder verstehen, Bild, Video -->
+            <ComboBox Width="230" Margin="0,0,8,0" ItemsSource="{Binding FilterChoices}" DisplayMemberPath="Name" SelectedValuePath="Value"
+                      SelectedValue="{Binding Filter}" AutomationProperties.Name="Was die Suche zeigt" AutomationProperties.AutomationId="HfFilter"
+                      ToolTip="GGUF ist sofort nutzbar. Bei 'alle Formate' wandelt KI-Nexus safetensors-Modelle nach dem Download in GGUF um." />
+            <TextBox Grid.Column="1" x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnQueryKeyDown"
                      AutomationProperties.Name="Suchbegriff für Hugging Face" AutomationProperties.AutomationId="HfQuery" />
-            <Button Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource Button.Primary}" Command="{Binding SearchCommand}"
+            <Button Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource Button.Primary}" Command="{Binding SearchCommand}"
                     AutomationProperties.AutomationId="HfSearch">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Search}" />
                     <TextBlock Text="Suchen" Margin="8,0,0,0" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding OpenOnHuggingFaceCommand}" AutomationProperties.AutomationId="HfOpenWeb"
+            <Button Grid.Column="3" Margin="8,0,0,0" Command="{Binding OpenOnHuggingFaceCommand}" AutomationProperties.AutomationId="HfOpenWeb"
                     ToolTip="Öffnet den Browser. Eine heruntergeladene GGUF-Datei kannst du danach in die App ziehen.">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Launch}" />

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
@@ -73,11 +73,19 @@ public sealed record HfResultRow(HfModel Model)
 }
 
 /// <summary>Eine Quantisierung zum Herunterladen, mit Ampel.</summary>
-public sealed record HfOptionRow(HfQuantOption Option, FitEstimate Fit)
+/// <param name="ConversionQuant">Gesetzt = safetensors laden und in diese Stufe umwandeln (K3).</param>
+/// <param name="EstimatedBytes">Beim Umwandeln: geschätzte Grösse des Ergebnisses.</param>
+public sealed record HfOptionRow(HfQuantOption Option, FitEstimate Fit, string? ConversionQuant = null, long EstimatedBytes = 0)
 {
     public string Label => Option.Label;
-    public string SizeText => DisplayFormat.Bytes(Option.TotalBytes);
-    public string PartsText => Option.IsSplit ? $"{Option.Files.Count} Teile" : "";
+
+    public bool IsConversion => ConversionQuant is not null;
+
+    public string SizeText => IsConversion
+        ? $"ca. {DisplayFormat.Bytes(EstimatedBytes)}"
+        : DisplayFormat.Bytes(Option.TotalBytes);
+    public string PartsText => IsConversion ? $"lädt {DisplayFormat.Bytes(Option.TotalBytes)}, wandelt um"
+        : Option.IsSplit ? $"{Option.Files.Count} Teile" : "";
     public bool IsRecommended => Option.IsRecommended;
 
     public override string ToString() => Label;
@@ -98,12 +106,17 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
     private readonly IShellService _shell;
     private readonly ILogger<HuggingFaceViewModel> _logger;
     private readonly IDialogService _dialogs;
+    private readonly IModelConverter _converter;
     private CancellationTokenSource? _filesRequest;
 
+    /// <summary>config.json des gewählten Repositorys (nur beim Umwandeln gelesen).</summary>
+    private HfModelConfig? _config;
+
     public HuggingFaceViewModel(CreateHubViewModel hub, HuggingFaceClient client, ModelDownloader downloader, SecretStore tokenStore,
-        IShellService shell, IDialogService dialogs, ILogger<HuggingFaceViewModel> logger)
+        IShellService shell, IDialogService dialogs, IModelConverter converter, ILogger<HuggingFaceViewModel> logger)
     {
         _hub = hub;
+        _converter = converter;
         _dialogs = dialogs;
         _client = client;
         _downloader = downloader;
@@ -127,7 +140,19 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
     private bool _isSearching;
 
-    [ObservableProperty] private string _searchInfo = "Suche nach einem Modell, z.B. \"qwen3\", \"gemma 3\" oder \"llama 3.2\". Es werden nur GGUF-Modelle gezeigt.";
+    [ObservableProperty] private string _searchInfo = "Suche nach einem Modell, z.B. \"qwen3\", \"gemma 3\" oder \"llama 3.2\". Oben links wählst du, was gezeigt wird.";
+
+    /// <summary>Was die Suche zeigt (K3): GGUF, Chat in jedem Format (wird umgewandelt), Bilder verstehen, Bild, Video.</summary>
+    public IReadOnlyList<SettingChoice> FilterChoices { get; } =
+    [
+        new(nameof(HfSearchFilter.Gguf), "GGUF (sofort nutzbar)"),
+        new(nameof(HfSearchFilter.ChatAnyFormat), "Chat, alle Formate (wird umgewandelt)"),
+        new(nameof(HfSearchFilter.Vision), "Versteht Bilder"),
+        new(nameof(HfSearchFilter.Image), "Bildmodelle (Studio)"),
+        new(nameof(HfSearchFilter.Video), "Videomodelle (Studio)"),
+    ];
+
+    [ObservableProperty] private string _filter = nameof(HfSearchFilter.Gguf);
 
     public ObservableCollection<HfResultRow> Results { get; } = [];
 
@@ -144,7 +169,8 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         SearchInfo = "Suche läuft …";
         try
         {
-            var models = await _client.SearchAsync(Query, ResultLimit, CancellationToken.None);
+            var filter = Enum.TryParse<HfSearchFilter>(Filter, out var parsed) ? parsed : HfSearchFilter.Gguf;
+            var models = await _client.SearchAsync(Query, ResultLimit, CancellationToken.None, filter);
             Results.Clear();
             foreach (var model in models)
             {
@@ -194,6 +220,7 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         Options.Clear();
         Projector = null;
         FilesInfo = "";
+        _config = null;
         if (row is null)
         {
             return;
@@ -211,14 +238,25 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
 
             Projector = files.Projectors.FirstOrDefault();
             var projectorBytes = Projector?.Size ?? 0;
+            // Ampel mit Gründen (K2): Architektur, Zugang, Projektor, Grösse – und bei „zu gross“ die kleinere Variante, die passt.
+            var alternatives = files.Options.Select(o => (o.Label, o.TotalBytes)).ToList();
+            var wantsVision = ModelKinds.WantsVision(row.Model.PipelineTag, row.Model.Tags);
             foreach (var option in files.Options)
             {
-                Options.Add(new HfOptionRow(option, _hub.Estimate(option.TotalBytes, projectorBytes, 8192)));
+                var candidate = new ModelCandidate(row.Model.GgufArchitecture, option.TotalBytes, projectorBytes,
+                    WantsVision: wantsVision, Gated: row.IsGated, HasToken: HasToken);
+                Options.Add(new HfOptionRow(option, _hub.Estimate(candidate, 8192, alternatives)));
+            }
+
+            if (files.Options.Count == 0 && files.CanConvert)
+            {
+                await AddConversionOptionsAsync(row, files, wantsVision, request.Token);
+                return;
             }
 
             var recommended = files.Options.FirstOrDefault(o => o.IsRecommended)?.Label;
             FilesInfo = files.Options.Count == 0
-                ? "In diesem Repository gibt es keine GGUF-Modelle (vielleicht nur Projektoren)."
+                ? "In diesem Repository gibt es weder GGUF-Modelle noch safetensors mit config.json zum Umwandeln."
                 : $"Lizenz: {row.LicenseText}. Q4_K_M ist meist ein guter Standard: klein und kaum schlechter als das Original."
                   + (recommended is not null && recommended != HuggingFaceProtocol.RecommendedQuant ? $" Das gibt es hier nicht, darum ist {recommended} empfohlen." : "")
                   + " Die Ampel ist eine Schätzung für 8192 Token Kontext.";
@@ -226,13 +264,13 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
             {
                 FilesInfo = $"Lizenz: {row.LicenseText}. Videomodell (LTX): Nach dem Download prüft KI-Nexus, ob es LTX-2.3 ist, und bietet es im Studio an. "
                     + "distilled (8 Schritte) ist schnell, dev (20 Schritte) genauer. Q4_K_M ist ein guter Standard, Q2_K/Q3_K sind kleiner und etwas ungenauer. "
-                    + "Die Ampel unten gilt nur für Sprachmodelle.";
+                    + CompanionInfo(row, files.Options.FirstOrDefault()?.Files[0].FileName ?? "") + " Die Ampel unten gilt nur für Sprachmodelle.";
             }
             else if (row.IsStudioImage)
             {
                 FilesInfo = $"Lizenz: {row.LicenseText}. Bildmodell: Nach dem Download prüft KI-Nexus, ob es FLUX.2 klein (4B oder 9B) oder Z-Image ist, "
-                    + "und bietet es im Studio an. Text-Encoder und VAE kommen aus models\\image (setup-video.ps1 -Images). "
-                    + "Q8_0 ist fast verlustfrei, Q4_K_M kleiner. Die Ampel unten gilt nur für Sprachmodelle.";
+                    + "und bietet es im Studio an. " + CompanionInfo(row, files.Options.FirstOrDefault()?.Files[0].FileName ?? "")
+                    + " Q8_0 ist fast verlustfrei, Q4_K_M kleiner. Die Ampel unten gilt nur für Sprachmodelle.";
             }
             else if (row.IsNotChat)
             {
@@ -261,6 +299,49 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// K3: Es gibt nur safetensors. config.json lesen, prüfen, ob llama.cpp die Architektur umwandeln kann,
+    /// und Q4_K_M, Q5_K_M und Q8_0 mit geschätzter Grösse und Ampel anbieten.
+    /// </summary>
+    private async Task AddConversionOptionsAsync(HfResultRow row, HfRepoFiles files, bool wantsVision, CancellationToken ct)
+    {
+        _config = await _client.GetConfigAsync(row.Model.Id, ct);
+        if (ct.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var architecture = _config.Architectures.FirstOrDefault();
+        var supported = architecture is null ? false : _converter.Supports(architecture);
+        var estimates = ConversionQuants.All
+            .Select(quant => (Label: quant, Bytes: ConversionQuants.EstimateBytes(files.SafetensorsBytes, quant, _config.BytesPerWeight)))
+            .ToList();
+        foreach (var (quant, bytes) in estimates)
+        {
+            var candidate = new ModelCandidate(null, bytes, 0, IsGguf: false, WantsVision: wantsVision || _config.HasVision, Gated: row.IsGated,
+                HasToken: HasToken, SourceArchitecture: architecture, ConvertSupported: supported);
+            var option = new HfQuantOption($"{quant} (umwandeln)", files.ConversionFiles!, quant == HuggingFaceProtocol.RecommendedQuant);
+            Options.Add(new HfOptionRow(option, _hub.Estimate(candidate, 8192, estimates), quant, bytes));
+        }
+
+        FilesInfo = $"Lizenz: {row.LicenseText}. Hier gibt es kein GGUF, nur das Original (safetensors, {DisplayFormat.Bytes(files.SafetensorsBytes)}, "
+            + $"Architektur {architecture ?? "unbekannt"}). KI-Nexus lädt es und wandelt es in GGUF um: Q4_K_M ist ein guter Standard. "
+            + (supported == false ? "Achtung: Diese Architektur kann llama.cpp nicht umwandeln. " : "")
+            + (_converter.Problem() is { } problem ? problem + " " : "")
+            + (_config.HasVision ? "Der Bild-Projektor wird mit umgewandelt, wenn es geht. " : "")
+            + "Die Ampel gilt für das Ergebnis mit 8192 Token Kontext.";
+    }
+
+    /// <summary>K4: Welche Zusatzdateien automatisch mitkommen, z.B. "Text-Encoder Qwen3 4B und VAE FLUX.2 kommen automatisch mit (7.8 GB)."</summary>
+    private string CompanionInfo(HfResultRow row, string fileName)
+    {
+        var all = CompanionCatalog.For(row.Model.Id, fileName, row.IsStudioImage, row.IsLtxVideo);
+        var missing = CompanionCatalog.Missing(all, _hub.ModelsDirectory);
+        return all.Count == 0 ? ""
+            : missing.Count == 0 ? "Text-Encoder und VAE sind schon da."
+            : $"{string.Join(", ", missing.Select(c => c.Description))} fehlen noch und kommen automatisch mit ({DisplayFormat.Bytes(missing.Sum(c => c.File.Size))}).";
+    }
+
     /// <summary>Öffnet das gewählte Modell (oder die GGUF-Liste) im Browser. Die Datei kann man danach per Drag &amp; Drop importieren.</summary>
     [RelayCommand]
     private void OpenOnHuggingFace()
@@ -284,7 +365,7 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         {
             if (!_dialogs.Confirm("Bildmodell herunterladen",
                     $"{result.Model.Id} ({row.Label}) ist ein Bildmodell fürs Studio, kein Chat-Modell. Der Download braucht {row.SizeText}. "
-                    + "Dazu braucht es Text-Encoder und VAE (einmal, setup-video.ps1 -Images). Herunterladen?", "Herunterladen"))
+                    + CompanionInfo(result, row.Option.Files[0].FileName) + " Herunterladen?", "Herunterladen"))
             {
                 return;
             }
@@ -295,7 +376,7 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         {
             if (!_dialogs.Confirm("Videomodell herunterladen",
                     $"{result.Model.Id} ({row.Label}) ist ein Videomodell für den Video-Tab, kein Chat-Modell. Der Download braucht {row.SizeText}. "
-                    + "Für Videos braucht es zusätzlich Text-Encoder und VAEs (ca. 11 GB, einmal, über den Video-Tab). Herunterladen?", "Herunterladen"))
+                    + CompanionInfo(result, row.Option.Files[0].FileName) + " Herunterladen?", "Herunterladen"))
             {
                 return;
             }
@@ -309,8 +390,43 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
             return;
         }
 
-        var projector = IncludeProjector ? Projector : null;
-        var job = _downloader.Start(new DownloadPlan(result.Model.Id, row.Label, row.Option.Files, projector, result.Model.License));
+        // K3: Umwandeln braucht die Python-Umgebung vom Training. Fehlt sie, zuerst einrichten (eigenes Fenster), dann nochmals klicken.
+        HfConversion? conversion = null;
+        if (row.ConversionQuant is { } quant)
+        {
+            if (row.Fit.IsBlocked)
+            {
+                FilesInfo = "Umwandeln geht nicht: " + row.Fit.Explanation;
+                return;
+            }
+
+            if (_converter.Problem() is { } problem)
+            {
+                if (_dialogs.Confirm("Umwandeln einrichten", problem + " Jetzt einrichten? Danach nochmals auf Herunterladen klicken.", "Einrichten"))
+                {
+                    _shell.RunScriptInWindow(System.IO.Path.Combine(_hub.ProjectRoot, "scripts", "setup-training.ps1"), "");
+                }
+
+                return;
+            }
+
+            if (!_dialogs.Confirm("Herunterladen und umwandeln",
+                    $"{result.Model.Id} wird geladen ({DisplayFormat.Bytes(row.Option.TotalBytes)}) und in {quant} umgewandelt (Ergebnis ca. {DisplayFormat.Bytes(row.EstimatedBytes)}). "
+                    + "Das Umwandeln dauert je nach Grösse einige Minuten und braucht kurz zusätzlichen Platz. Die Originale werden danach gelöscht.", "Herunterladen"))
+            {
+                return;
+            }
+
+            conversion = new HfConversion(quant, _config?.HasVision == true);
+        }
+
+        // K4: Text-Encoder und VAE für Bild- und Videomodelle kommen automatisch mit (nur die fehlenden).
+        var companions = row.IsConversion ? [] : CompanionCatalog.Missing(
+            CompanionCatalog.For(result.Model.Id, row.Option.Files[0].FileName, result.IsStudioImage, result.IsLtxVideo), _hub.ModelsDirectory);
+
+        var projector = IncludeProjector && !row.IsConversion ? Projector : null;
+        var job = _downloader.Start(new DownloadPlan(result.Model.Id, row.Label, row.Option.Files, projector, result.Model.License,
+            conversion, companions.Count > 0 ? companions : null));
         _logger.LogInformation("Download {Id} gestartet ({Repo}, {Label}).", job.Id, result.Model.Id, row.Label);
     }
 

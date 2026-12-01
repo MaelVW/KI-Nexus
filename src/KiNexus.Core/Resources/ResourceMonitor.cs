@@ -1,21 +1,36 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using KiNexus.Core.Hardware;
 using Microsoft.Extensions.Logging;
 
 namespace KiNexus.Core.Resources;
 
-/// <summary>Eine Messung von Grafikspeicher (VRAM) und Arbeitsspeicher (RAM), in Bytes.</summary>
-public sealed record ResourceSnapshot(ulong? VramUsed, ulong? VramTotal, ulong RamUsed, ulong RamTotal)
+/// <summary>
+/// Eine Messung von Grafikspeicher (VRAM) und Arbeitsspeicher (RAM), in Bytes.
+/// <paramref name="VramTotal"/> ist der eigene Grafikspeicher (zählt für die Ampel).
+/// Integrierte Grafik (Intel, AMD im Prozessor) hat keinen eigenen: Dann stehen die Werte in
+/// <paramref name="SharedGpuUsed"/> / <paramref name="SharedGpuTotal"/> (Teil des RAM) und die Anzeige heisst „GPU“.
+/// </summary>
+public sealed record ResourceSnapshot(ulong? VramUsed, ulong? VramTotal, ulong RamUsed, ulong RamTotal, ulong? SharedGpuUsed = null, ulong? SharedGpuTotal = null)
 {
     private const double BytesPerGb = 1024d * 1024 * 1024;
 
-    /// <summary>z.B. "6.5 / 8.0 GB". Ohne NVIDIA-Karte: "–".</summary>
-    public string VramText => VramUsed is ulong used && VramTotal is ulong total ? Format(used, total) : "–";
+    /// <summary>Integrierte Grafik: Die Anzeige zeigt den geteilten Speicher.</summary>
+    public bool IsSharedGpu => VramTotal is null && SharedGpuTotal is > 0;
+
+    /// <summary>"VRAM" oder bei integrierter Grafik "GPU".</summary>
+    public string VramLabel => IsSharedGpu ? "GPU" : "VRAM";
+
+    /// <summary>z.B. "6.5 / 8.0 GB". Ohne Grafikkarte: "–".</summary>
+    public string VramText => VramUsed is ulong used && VramTotal is ulong total ? Format(used, total)
+        : IsSharedGpu && SharedGpuUsed is ulong shared ? Format(shared, SharedGpuTotal!.Value)
+        : "–";
 
     public string RamText => Format(RamUsed, RamTotal);
 
     /// <summary>Ab 90 % Belegung warnt die Anzeige (gelb).</summary>
-    public bool IsVramHigh => VramUsed is ulong used && VramTotal is ulong total && total > 0 && used >= total * 0.9;
+    public bool IsVramHigh => (VramUsed is ulong used && VramTotal is ulong total && total > 0 && used >= total * 0.9)
+        || (IsSharedGpu && SharedGpuUsed is ulong shared && shared >= SharedGpuTotal!.Value * 0.9);
 
     public bool IsRamHigh => RamTotal > 0 && RamUsed >= RamTotal * 0.9;
 
@@ -29,12 +44,15 @@ public interface IResourceMonitor
 }
 
 /// <summary>
-/// Misst VRAM über NVML (kommt mit dem NVIDIA-Treiber) und RAM über Windows.
+/// Misst VRAM über NVML (NVIDIA, am genauesten), sonst über die Windows-Leistungsindikatoren (AMD, Intel),
+/// und RAM über Windows.
 /// Lektion 3 im Bauplan: Wir messen selbst und verlassen uns nicht auf Schätzungen der Engines.
 /// </summary>
 public sealed class ResourceMonitor : IResourceMonitor, IDisposable
 {
     private readonly ILogger<ResourceMonitor> _logger;
+    private readonly IHardwareDetector? _hardware;
+    private readonly GpuMemoryCounters _counters = new();
     private readonly Lock _lock = new();
     private IntPtr _device;
     private bool _nvmlReady;
@@ -45,17 +63,43 @@ public sealed class ResourceMonitor : IResourceMonitor, IDisposable
         _logger = logger;
     }
 
+    public ResourceMonitor(ILogger<ResourceMonitor> logger, IHardwareDetector hardware)
+        : this(logger)
+    {
+        _hardware = hardware;
+    }
+
     public ResourceSnapshot Read()
     {
         var (ramUsed, ramTotal) = ReadRam();
-        var (vramUsed, vramTotal) = ReadVram();
-        return new ResourceSnapshot(vramUsed, vramTotal, ramUsed, ramTotal);
+        var gpu = _hardware?.Current.PrimaryGpu;
+
+        // NVIDIA: NVML. Fehlt NVML (oder keine NVIDIA-Karte), die Windows-Zähler der Hauptkarte.
+        if (gpu is null || gpu.Vendor == GpuVendor.Nvidia)
+        {
+            var (vramUsed, vramTotal) = ReadVram();
+            if (vramTotal is not null || gpu is null)
+            {
+                return new ResourceSnapshot(vramUsed, vramTotal, ramUsed, ramTotal);
+            }
+        }
+
+        (ulong Dedicated, ulong Shared)? usage;
+        lock (_lock)
+        {
+            usage = _counters.Read(gpu.Luid);
+        }
+
+        return gpu.IsIntegrated
+            ? new ResourceSnapshot(null, null, ramUsed, ramTotal, usage?.Shared, gpu.SharedMemory)
+            : new ResourceSnapshot(usage?.Dedicated, usage is null ? null : gpu.DedicatedVram, ramUsed, ramTotal);
     }
 
     public void Dispose()
     {
         lock (_lock)
         {
+            _counters.Dispose();
             if (_nvmlReady)
             {
                 _ = Nvml.Shutdown();

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 
 namespace KiNexus.Engines.HuggingFace;
 
@@ -33,7 +33,40 @@ public sealed record HfQuantOption(string Label, IReadOnlyList<HfFile> Files, bo
 
 /// <summary>Alle GGUF-Dateien eines Repositorys, schon sortiert und gruppiert.</summary>
 /// <param name="Projectors">Bild-Projektoren (mmproj). Die beste Wahl steht zuerst.</param>
-public sealed record HfRepoFiles(string Repo, IReadOnlyList<HfQuantOption> Options, IReadOnlyList<HfFile> Projectors);
+/// <param name="ConversionFiles">Gibt es kein GGUF, aber safetensors: diese Dateien laden und umwandeln (K3). Sonst leer.</param>
+public sealed record HfRepoFiles(string Repo, IReadOnlyList<HfQuantOption> Options, IReadOnlyList<HfFile> Projectors,
+    IReadOnlyList<HfFile>? ConversionFiles = null)
+{
+    public bool CanConvert => ConversionFiles is { Count: > 0 };
+
+    /// <summary>Grösse der Gewichte (safetensors) zum Umwandeln.</summary>
+    public long SafetensorsBytes => ConversionFiles?.Where(f => f.Path.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)).Sum(f => f.Size) ?? 0;
+}
+
+/// <summary>Was die Suche zeigt (Bauplan K3).</summary>
+public enum HfSearchFilter
+{
+    /// <summary>Alle GGUF-Modelle (sofort nutzbar).</summary>
+    Gguf,
+
+    /// <summary>Chat-Modelle in jedem Format (safetensors werden umgewandelt).</summary>
+    ChatAnyFormat,
+
+    /// <summary>Modelle, die Bilder verstehen.</summary>
+    Vision,
+
+    /// <summary>Bildmodelle fürs Studio (GGUF).</summary>
+    Image,
+
+    /// <summary>Videomodelle fürs Studio (GGUF).</summary>
+    Video,
+}
+
+/// <summary>Das Wichtigste aus config.json eines Repositorys.</summary>
+/// <param name="Architectures">z.B. ["Qwen3ForCausalLM"]. Danach richtet sich das Umwandeln.</param>
+/// <param name="BytesPerWeight">2 bei bf16/fp16, 4 bei float32 (für die Grössen-Schätzung).</param>
+/// <param name="HasVision">Es gibt einen vision_config-Teil: Das Modell versteht Bilder.</param>
+public sealed record HfModelConfig(IReadOnlyList<string> Architectures, int BytesPerWeight, bool HasVision);
 
 /// <summary>Fehler beim Gespräch mit Hugging Face, mit einer Meldung für die Oberfläche.</summary>
 public sealed class HuggingFaceException(string message, Exception? inner = null) : Exception(message, inner);

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
 using KiNexus.Core;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Inference;
 using KiNexus.Core.Models;
 using KiNexus.Core.Paths;
@@ -166,11 +167,13 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     /// <summary>Der laufende Auftrag (für Restzeit und Texte).</summary>
     private StudioJob? _current;
+    private readonly IHardwareDetector _hardware;
 
     public VideoViewModel(IVideoBackend backend, VideoLibrary library, ImageLibrary images, ModelLibrary models, AppPaths paths, EngineManager engines,
-        TrainingWorker training, ISettingsService settings, IResourceMonitor resources, IDialogService dialogs, IShellService shell, ILogger<VideoViewModel> logger)
+        TrainingWorker training, ISettingsService settings, IResourceMonitor resources, IHardwareDetector hardware, IDialogService dialogs, IShellService shell, ILogger<VideoViewModel> logger)
         : base("video", "Studio", Glyphs.Video)
     {
+        _hardware = hardware;
         _backend = backend;
         _library = library;
         _images = images;
@@ -1038,7 +1041,9 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     [ObservableProperty] private string _backendStatus;
 
     [RelayCommand]
-    private void CheckSetup() => SetupProblem = IsImageMode
+    private void CheckSetup() => SetupProblem = _hardware.Current.NvidiaOnlyReason is { } nvidiaOnly
+        ? "Bild und Video gehen auf diesem Laptop nicht. " + nvidiaOnly
+        : IsImageMode
         ? SelectedImageChoice is { IsUsable: false } unusableImage
             ? unusableImage.Note + " Wähle oben ein anderes Bildmodell."
             : _backend.SetupProblem(SelectedImageModel) ?? ""

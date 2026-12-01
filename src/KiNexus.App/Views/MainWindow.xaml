@@ -1,4 +1,4 @@
-<Window x:Class="KiNexus.App.Views.MainWindow"
+﻿<Window x:Class="KiNexus.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -9,6 +9,7 @@
         xmlns:settings="clr-namespace:KiNexus.Core.Settings;assembly=KiNexus.Core"
         xmlns:owui="clr-namespace:KiNexus.Engines.OpenWebUi;assembly=KiNexus.Engines"
         xmlns:views="clr-namespace:KiNexus.App.Views"
+        xmlns:hw="clr-namespace:KiNexus.Core.Hardware;assembly=KiNexus.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="KI-Nexus"
@@ -158,12 +159,14 @@
                 </StackPanel>
             </Border>
 
-            <!-- Ressourcen-Anzeige: VRAM und RAM übereinander, alle 2 Sekunden gemessen. -->
+            <!-- Ressourcen-Anzeige: Grafikkarte links, VRAM und RAM übereinander, alle 2 Sekunden gemessen.
+                 Tooltip: alles über den Laptop (Grafikkarte, Treiber, Prozessor, llama.cpp-Build). -->
             <Border Grid.Column="4" Margin="0,0,8,0" Padding="10,3" VerticalAlignment="Center" CornerRadius="{StaticResource Radius.Small}"
                     Background="{StaticResource Brush.Surface}" WindowChrome.IsHitTestVisibleInChrome="True"
-                    ToolTip="Grafikspeicher (VRAM) und Arbeitsspeicher (RAM): belegt / gesamt. Gelb ab 90 %.">
+                    ToolTip="{Binding HardwareText}" AutomationProperties.AutomationId="HardwareBox">
                 <Grid>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -171,11 +174,37 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="VRAM" Style="{StaticResource ResourceLabel}" />
-                    <TextBlock Grid.Column="1" Text="{Binding VramText}" Tag="{Binding IsVramHigh}" Style="{StaticResource ResourceValue}"
+                    <!-- Grafikkarte, Farbe nach Hersteller: NVIDIA grün, AMD rot, Intel blau. -->
+                    <StackPanel Grid.RowSpan="2" Margin="0,0,12,0" VerticalAlignment="Center" MaxWidth="130">
+                        <TextBlock FontSize="10" AutomationProperties.AutomationId="GpuVendor">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource ResourceLabel}">
+                                    <Setter Property="Text" Value="GPU" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GpuVendor}" Value="{x:Static hw:GpuVendor.Nvidia}">
+                                            <Setter Property="Foreground" Value="#76B900" />
+                                            <Setter Property="Text" Value="NVIDIA" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding GpuVendor}" Value="{x:Static hw:GpuVendor.Amd}">
+                                            <Setter Property="Foreground" Value="#ED1C24" />
+                                            <Setter Property="Text" Value="AMD" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding GpuVendor}" Value="{x:Static hw:GpuVendor.Intel}">
+                                            <Setter Property="Foreground" Value="#3D9BE9" />
+                                            <Setter Property="Text" Value="Intel" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding GpuLabel}" Style="{StaticResource ResourceValue}" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="GpuLabel" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding VramLabel}" Style="{StaticResource ResourceLabel}" />
+                    <TextBlock Grid.Column="2" Text="{Binding VramText}" Tag="{Binding IsVramHigh}" Style="{StaticResource ResourceValue}"
                                AutomationProperties.AutomationId="VramText" />
-                    <TextBlock Grid.Row="1" Text="RAM" Style="{StaticResource ResourceLabel}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RamText}" Tag="{Binding IsRamHigh}" Style="{StaticResource ResourceValue}"
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="RAM" Style="{StaticResource ResourceLabel}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding RamText}" Tag="{Binding IsRamHigh}" Style="{StaticResource ResourceValue}"
                                AutomationProperties.AutomationId="RamText" />
                 </Grid>
             </Border>

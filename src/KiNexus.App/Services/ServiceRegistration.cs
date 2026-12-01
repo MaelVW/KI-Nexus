@@ -1,6 +1,7 @@
-using System.IO;
+﻿using System.IO;
 using KiNexus.App.ViewModels;
 using KiNexus.App.Views;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Chats;
 using KiNexus.Core.Inference;
 using KiNexus.Core.IO;
@@ -77,7 +78,9 @@ public static class ServiceRegistration
         services.AddSingleton<IKiRegistry>(provider => new KiRegistry(paths.KisDirectory, provider.GetRequiredService<ILogger<KiRegistry>>()));
         services.AddSingleton(provider => new ModelLibrary(
             paths.Resolve(Settings(provider).Paths.Models), provider.GetRequiredService<ILogger<ModelLibrary>>()));
-        services.AddSingleton<IResourceMonitor, ResourceMonitor>();
+        services.AddSingleton<IHardwareDetector, HardwareDetector>();
+        services.AddSingleton<IResourceMonitor>(provider => new ResourceMonitor(
+            provider.GetRequiredService<ILogger<ResourceMonitor>>(), provider.GetRequiredService<IHardwareDetector>()));
         services.AddSingleton<ProcessSupervisor>();
 
         services.AddSingleton(_ => new OllamaModelStore(OllamaModelStore.DefaultDirectory()));
@@ -98,7 +101,17 @@ public static class ServiceRegistration
             var tokens = provider.GetRequiredService<SecretStore>();
             return new HuggingFaceClient(tokens.Load);
         });
-        services.AddSingleton<ModelDownloader>();
+        // K3: safetensors in GGUF umwandeln (Python-Umgebung vom Training, llama-quantize aus engines/llama.cpp).
+        services.AddSingleton<IModelConverter>(provider =>
+        {
+            var engines = paths.Resolve(Settings(provider).Paths.Engines);
+            var training = KiNexus.Engines.Training.TrainingInstallation.For(paths, engines);
+            return new GgufConverter(provider.GetRequiredService<ProcessSupervisor>(), training.PythonExe, training.ConvertScriptsDir,
+                Path.Combine(engines, "llama.cpp", "llama-quantize.exe"), Path.Combine(paths.LogsDirectory, "convert.log"),
+                provider.GetRequiredService<ILogger<GgufConverter>>());
+        });
+        services.AddSingleton(provider => new ModelDownloader(provider.GetRequiredService<HuggingFaceClient>(), provider.GetRequiredService<ModelLibrary>(),
+            provider.GetRequiredService<ILogger<ModelDownloader>>(), provider.GetRequiredService<IModelConverter>()));
 
         // Sprache (M4): Python-Worker für Mikrofon, Whisper und Piper, Wiedergabe mit NAudio.
         services.AddSingleton<VoiceWorker>();

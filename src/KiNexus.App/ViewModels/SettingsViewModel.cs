@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
 using KiNexus.Core;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Settings;
@@ -39,8 +40,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly AppPaths _paths;
     private readonly ILogger<SettingsViewModel> _logger;
 
-    public SettingsViewModel(ISettingsService settings, IDialogService dialogs, IShellService shell, AppPaths paths, IKiRegistry kis, ILogger<SettingsViewModel> logger)
+    public SettingsViewModel(ISettingsService settings, IDialogService dialogs, IShellService shell, AppPaths paths, IKiRegistry kis, IHardwareDetector hardware,
+        ILogger<SettingsViewModel> logger)
     {
+        Hardware = hardware.Current;
+        HardwareFeatures = Hardware.Features();
+        EngineBuildText = LlamaBuild.Describe(LlamaBuild.Read(paths.Resolve(settings.Current.Paths.Engines)), Hardware);
         _settings = settings;
         _dialogs = dialogs;
         _shell = shell;
@@ -59,6 +64,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     public event EventHandler? Saved;
 
     public string VersionText => $"KI-Nexus {AppInfo.Version}";
+
+    /// <summary>Dein Laptop: Grafikkarte, Prozessor, RAM (einmal beim Start erkannt).</summary>
+    public HardwareInfo Hardware { get; }
+
+    public string HardwareDescription => Hardware.Describe();
+
+    /// <summary>Was in KI-Nexus auf diesem Laptop geht (Chat, Bild, Video, Training), mit Grund.</summary>
+    public IReadOnlyList<FeatureSupport> HardwareFeatures { get; }
+
+    /// <summary>z.B. "llama.cpp b11960, CUDA 13.4 – passt zu deinem Laptop."</summary>
+    public string EngineBuildText { get; }
+
+    [RelayCommand]
+    private void CopyHardware() => _shell.CopyText(HardwareDescription + Environment.NewLine + string.Join(Environment.NewLine,
+        HardwareFeatures.Select(f => $"{f.Symbol} {f.Feature}: {f.Detail}")) + Environment.NewLine + EngineBuildText);
     public string DataDirectory => _paths.DataDirectory;
 
     public IReadOnlyList<AccentPreset> AccentPresets { get; } =

@@ -264,9 +264,13 @@ public sealed class LlamaCppBackend : IInferenceBackend, IDisposable
         {
             using var stream = new FileStream(_options.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var reader = new StreamReader(stream);
-            var lines = reader.ReadToEnd().Split('\n');
+            var log = reader.ReadToEnd();
+            var lines = log.Split('\n');
             var error = lines.LastOrDefault(l => l.Contains(" E ", StringComparison.Ordinal) || l.Contains("error", StringComparison.OrdinalIgnoreCase));
-            return error is null ? $"Details: {_options.LogFile}" : $"Letzte Meldung: {error.Trim()}";
+            var last = error is null ? $"Details: {_options.LogFile}" : $"Letzte Meldung: {error.Trim()}";
+
+            // Bekannte Fehler in klaren Worten mit Lösung (Bauplan K2), die Original-Meldung bleibt dahinter.
+            return LlamaLoadErrors.Explain(log) is { } explanation ? $"{explanation}{Environment.NewLine}{last}" : last;
         }
         catch (IOException)
         {

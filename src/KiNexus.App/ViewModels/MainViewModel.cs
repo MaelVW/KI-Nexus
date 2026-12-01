@@ -1,9 +1,10 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
 using KiNexus.Core;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Inference;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Resources;
@@ -24,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
     private readonly IKiRegistry _kis;
     private readonly EngineManager _engines;
     private readonly IResourceMonitor _resources;
+    private readonly IHardwareDetector _hardware;
     private readonly ILogger<MainViewModel> _logger;
     private readonly SynchronizationContext _ui;
     private readonly CancellationTokenSource _shutdown = new();
@@ -34,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         IKiRegistry kis,
         EngineManager engines,
         IResourceMonitor resources,
+        IHardwareDetector hardware,
         ChatSessionViewModel session,
         ChatListViewModel chatList,
         CreateHubViewModel createHub,
@@ -51,6 +54,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         OpenWebUi = openWebUi;
         _engines = engines;
         _resources = resources;
+        _hardware = hardware;
         _logger = logger;
         _ui = SynchronizationContext.Current ?? new SynchronizationContext();
 
@@ -202,6 +206,16 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
     // ----------------------------------------------------------- Ressourcen
 
     [ObservableProperty] private string _vramText = "–";
+    [ObservableProperty] private string _vramLabel = "VRAM";
+
+    /// <summary>Kopfleiste: Grafikkarte, z.B. "RTX 5060 Laptop · 8 GB".</summary>
+    [ObservableProperty] private string _gpuLabel = "";
+
+    /// <summary>Hersteller der Hauptkarte (für die Farbe in der Kopfleiste).</summary>
+    [ObservableProperty] private GpuVendor _gpuVendor = GpuVendor.Other;
+
+    /// <summary>Tooltip der Kopfleiste: Grafikkarte, Treiber, Prozessor, RAM, llama.cpp-Build.</summary>
+    [ObservableProperty] private string _hardwareText = "";
     [ObservableProperty] private string _ramText = "–";
     [ObservableProperty] private bool _isVramHigh;
     [ObservableProperty] private bool _isRamHigh;
@@ -284,10 +298,16 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         using var timer = new PeriodicTimer(ResourceInterval);
         try
         {
+            var hardware = await Task.Run(() => _hardware.Current, ct);
+            GpuLabel = hardware.GpuLabel;
+            GpuVendor = hardware.PrimaryGpu?.Vendor ?? GpuVendor.Other;
+            HardwareText = hardware.Describe() + Environment.NewLine + Environment.NewLine
+                + "Belegt / gesamt, alle 2 Sekunden gemessen. Gelb ab 90 %.";
             do
             {
                 var snapshot = await Task.Run(_resources.Read, ct);
                 VramText = snapshot.VramText;
+                VramLabel = snapshot.VramLabel;
                 RamText = snapshot.RamText;
                 IsVramHigh = snapshot.IsVramHigh;
                 IsRamHigh = snapshot.IsRamHigh;

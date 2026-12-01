@@ -45,6 +45,11 @@ Start-Process .\src\KiNexus.App\bin\Release\net10.0-windows\KI-Nexus.exe
 
 Für den Benutzer später: Doppelklick auf `Start-KI-Nexus.bat` (macht Schritt 3 selbst).
 
+## Grafikkarte
+
+`scripts\setup-engines.ps1` wählt selbst: NVIDIA → CUDA, AMD/Intel → Vulkan, sonst CPU. Erzwingen: `-Backend cuda|vulkan|cpu -Force`.
+Bild, Video und Training gehen nur mit NVIDIA. Was erkannt wurde, steht in der App unter Einstellungen → Dein Laptop (Knopf „Angaben kopieren“).
+
 ## 4. Erweitert (optional, nur auf Wunsch)
 
 | Was | Befehl | Grösse | Braucht |

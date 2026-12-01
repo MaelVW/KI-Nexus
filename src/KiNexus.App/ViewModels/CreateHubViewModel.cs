@@ -1,14 +1,16 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
+using KiNexus.Core.Hardware;
 using KiNexus.Core.Inference;
 using KiNexus.Core.IO;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Models;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Resources;
+using KiNexus.Core.Settings;
 using KiNexus.Engines.HuggingFace;
 using KiNexus.Engines.Ollama;
 using Microsoft.Extensions.Logging;
@@ -33,6 +35,9 @@ public sealed partial class CreateHubViewModel : TabViewModel
     private readonly ModelLibrary _library;
     private readonly EngineManager _engines;
     private readonly IResourceMonitor _resources;
+    private readonly IHardwareDetector _hardware;
+    private readonly ISettingsService _settings;
+    private (DateTime ReadAt, LlamaBuild? Build) _build;
     private readonly AppPaths _paths;
     private readonly ILogger<CreateHubViewModel> _logger;
     private readonly SynchronizationContext _ui;
@@ -43,6 +48,8 @@ public sealed partial class CreateHubViewModel : TabViewModel
         ModelLibrary library,
         EngineManager engines,
         IResourceMonitor resources,
+        IHardwareDetector hardware,
+        ISettingsService settings,
         AppPaths paths,
         IDialogService dialogs,
         IShellService shell,
@@ -53,6 +60,7 @@ public sealed partial class CreateHubViewModel : TabViewModel
         HuggingFaceClient huggingFace,
         ModelDownloader downloader,
         SecretStore tokenStore,
+        IModelConverter converter,
         PromptTemplateStore promptTemplates,
         ILoggerFactory loggers)
         : base("createHub", "Create-Hub", Glyphs.Library)
@@ -61,6 +69,8 @@ public sealed partial class CreateHubViewModel : TabViewModel
         _library = library;
         _engines = engines;
         _resources = resources;
+        _hardware = hardware;
+        _settings = settings;
         _paths = paths;
         _logger = loggers.CreateLogger<CreateHubViewModel>();
         _ui = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -68,7 +78,7 @@ public sealed partial class CreateHubViewModel : TabViewModel
         Overview = new CreateHubOverviewViewModel(this, kis, library, engines, dialogs, shell, ollama, loggers.CreateLogger<CreateHubOverviewViewModel>());
         Wizard = new NewKiWizardViewModel(this, kis, ollama, promptTemplates);
         Import = new ImportViewModel(this, importer, ollamaStore, ollamaImporter, library, dialogs, loggers.CreateLogger<ImportViewModel>());
-        HuggingFace = new HuggingFaceViewModel(this, huggingFace, downloader, tokenStore, shell, dialogs, loggers.CreateLogger<HuggingFaceViewModel>());
+        HuggingFace = new HuggingFaceViewModel(this, huggingFace, downloader, tokenStore, shell, dialogs, converter, loggers.CreateLogger<HuggingFaceViewModel>());
     }
 
     public CreateHubOverviewViewModel Overview { get; }
@@ -207,19 +217,44 @@ public sealed partial class CreateHubViewModel : TabViewModel
     /// <summary>Der Ordner models/ (Bildmodelle suchen dort in models/image nach Text-Encoder und VAE).</summary>
     public string ModelsDirectory => _library.Directory;
 
-    /// <summary>Die Ampel für eine Modellgrösse, gemessen an diesem Laptop.</summary>
-    public FitEstimate Estimate(long modelBytes, long extraBytes, int contextLength)
-    {
-        var snapshot = _resources.Read();
-        return FitEstimator.Estimate(modelBytes, extraBytes, contextLength, snapshot.VramTotal, snapshot.RamTotal);
-    }
+    /// <summary>Die Ampel für eine Modellgrösse, gemessen an diesem Laptop (ohne Architektur, nur Grösse und Grafikkarte).</summary>
+    public FitEstimate Estimate(long modelBytes, long extraBytes, int contextLength) =>
+        Estimate(new ModelCandidate(null, modelBytes, extraBytes), contextLength);
+
+    /// <summary>
+    /// Die Ampel mit Gründen (Bauplan K2): Grösse, Architektur, Format, Zugang, Projektor, Grafikkarte.
+    /// </summary>
+    /// <param name="alternatives">Andere Grössen desselben Modells für den Vorschlag „kleinere Variante passt“.</param>
+    public FitEstimate Estimate(ModelCandidate model, int contextLength, IReadOnlyList<(string Label, long Bytes)>? alternatives = null) =>
+        CompatibilityCheck.Check(model, _hardware.Current, CurrentLlamaBuild, contextLength, alternatives);
 
     public FitEstimate Estimate(LocalModel model, int contextLength = 8192)
     {
         var projector = model.MmprojPath is { } path && File.Exists(path) ? new FileInfo(path).Length : 0;
         var total = model.Manifest.SizeBytes > 0 ? model.Manifest.SizeBytes : SafeLength(model.ModelPath) + projector;
-        return Estimate(total - projector, projector, contextLength);
+        var architecture = string.IsNullOrEmpty(model.Manifest.Architecture) ? null : model.Manifest.Architecture;
+        return Estimate(new ModelCandidate(architecture, total - projector, projector), contextLength);
     }
+
+    /// <summary>Der eingerichtete llama.cpp-Build (höchstens alle 10 Sekunden neu gelesen).</summary>
+    public LlamaBuild? CurrentLlamaBuild
+    {
+        get
+        {
+            if (DateTime.UtcNow - _build.ReadAt > TimeSpan.FromSeconds(10))
+            {
+                _build = (DateTime.UtcNow, LlamaBuild.Read(_paths.Resolve(_settings.Current.Paths.Engines)));
+            }
+
+            return _build.Build;
+        }
+    }
+
+    /// <summary>Projektordner (für Skripte wie scripts\setup-training.ps1).</summary>
+    public string ProjectRoot => _paths.Root;
+
+    /// <summary>Der Laptop (Grafikkarte, RAM, passender Build).</summary>
+    public HardwareInfo Hardware => _hardware.Current;
 
     /// <summary>Pfad, wie er in kis/*.json steht: relativ zum Projektordner, wenn möglich.</summary>
     public string ToKiPath(string fullPath)

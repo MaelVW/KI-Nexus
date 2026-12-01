@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -17,10 +17,19 @@ public static partial class HuggingFaceProtocol
     /// <summary>Gibt es Q4_K_M nicht, ist die erste vorhandene Stufe aus dieser Liste die Empfehlung.</summary>
     private static readonly string[] Fallbacks = ["Q4_K_M", "UD-Q4_K_XL", "Q4_K_S", "IQ4_XS", "Q4_0", "Q5_K_M", "Q6_K", "Q8_0"];
 
-    /// <summary>Pfad für die Suche. Nur GGUF-Modelle, die beliebtesten zuerst.</summary>
-    public static string SearchPath(string query, int limit)
+    /// <summary>Pfad für die Suche, die beliebtesten zuerst. Standard: nur GGUF-Modelle.</summary>
+    public static string SearchPath(string query, int limit, HfSearchFilter filter = HfSearchFilter.Gguf)
     {
-        var builder = new StringBuilder("api/models?filter=gguf&sort=downloads&direction=-1");
+        var builder = new StringBuilder("api/models?");
+        builder.Append(filter switch
+        {
+            HfSearchFilter.ChatAnyFormat => "pipeline_tag=text-generation",
+            HfSearchFilter.Vision => "pipeline_tag=image-text-to-text",
+            HfSearchFilter.Image => "filter=gguf&pipeline_tag=text-to-image",
+            HfSearchFilter.Video => "filter=gguf&pipeline_tag=text-to-video",
+            _ => "filter=gguf",
+        });
+        builder.Append("&sort=downloads&direction=-1");
         builder.Append(CultureInfo.InvariantCulture, $"&limit={limit}");
         if (!string.IsNullOrWhiteSpace(query))
         {
@@ -160,7 +169,7 @@ public static partial class HuggingFaceProtocol
             .FirstOrDefault(index => index >= 0, -1);
 
         var options = groups.Select((g, index) => new HfQuantOption(g.Label, g.Files, index == recommended)).ToList();
-        return new HfRepoFiles(repo, options, projectors);
+        return new HfRepoFiles(repo, options, projectors, options.Count == 0 ? ConversionFiles(files) : []);
     }
 
     /// <summary>"Qwen3-0.6B-Q8_0.gguf" → "Q8_0". Findet nichts, gilt der Dateiname (oder der Ordner).</summary>
@@ -176,6 +185,44 @@ public static partial class HuggingFaceProtocol
 
         var folder = Path.GetDirectoryName(path)?.Replace('\\', '/');
         return string.IsNullOrEmpty(folder) ? stem : folder.Split('/')[^1];
+    }
+
+    /// <summary>
+    /// Für das Umwandeln (K3): die Dateien im Hauptordner, die convert_hf_to_gguf.py braucht (Gewichte als safetensors,
+    /// config.json, Tokenizer, Chat-Vorlage). Leer, wenn es keine safetensors oder keine config.json gibt.
+    /// </summary>
+    public static IReadOnlyList<HfFile> ConversionFiles(IEnumerable<HfFile> files)
+    {
+        var root = files.Where(f => !f.Path.Contains('/')).ToList();
+        var weights = root.Where(f => f.Path.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (weights.Count == 0 || !root.Any(f => f.Path.Equals("config.json", StringComparison.OrdinalIgnoreCase)))
+        {
+            return [];
+        }
+
+        var support = root.Where(f => ConversionSupportFiles.Contains(f.Path)
+                                      || f.Path.EndsWith(".jinja", StringComparison.OrdinalIgnoreCase)
+                                      || f.Path.EndsWith(".tiktoken", StringComparison.OrdinalIgnoreCase));
+        return [.. support.Concat(weights)];
+    }
+
+    private static readonly HashSet<string> ConversionSupportFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "config.json", "generation_config.json", "model.safetensors.index.json", "tokenizer.json", "tokenizer_config.json",
+        "tokenizer.model", "special_tokens_map.json", "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt",
+        "preprocessor_config.json", "processor_config.json", "chat_template.json",
+    };
+
+    public static HfModelConfig ParseConfig(JsonElement root)
+    {
+        var architectures = root.TryGetProperty("architectures", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(a => a.ValueKind == JsonValueKind.String).Select(a => a.GetString()!).ToList()
+            : [];
+        var dtype = GetString(root, "torch_dtype") ?? GetString(root, "dtype")
+                    ?? (root.TryGetProperty("text_config", out var text) && text.ValueKind == JsonValueKind.Object ? GetString(text, "torch_dtype") : null);
+        var bytes = dtype is "float32" or "fp32" ? 4 : 2;
+        var vision = root.TryGetProperty("vision_config", out var visionConfig) && visionConfig.ValueKind == JsonValueKind.Object;
+        return new HfModelConfig(architectures, bytes, vision);
     }
 
     public static bool IsProjector(HfFile file) => file.FileName.Contains("mmproj", StringComparison.OrdinalIgnoreCase);
