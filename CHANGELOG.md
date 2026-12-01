@@ -6,28 +6,36 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ## [Unveröffentlicht]
 
+## [1.15.0] – 2026-12-01 – Einfachere Installation, jeder Laptop, mehr Modelle
+
 ### Neu
 
+- **Installation einfacher:** Selbst installieren muss man nur noch das .NET 10 SDK (ein neueres geht auch). llama.cpp und uv lädt das neue `scripts\einrichten.ps1` ohne Rückfrage, nach der Installation und bei jedem Start (`Start-KI-Nexus.bat`). Fehlt uv, holen es auch die Skripte für Sprache, Training und Video selbst.
+- **Fehlercodes:** Geht bei Installation, Start oder Einrichten etwas schief, zeigt eine Windows-Meldung „Fehlercode KN-xxx ist fehlgeschlagen“ mit Knopf zur Hilfe-Seite `docs/13-Fehlercodes.md` (Ursache und Lösung pro Code). Alles steht auch in `data\logs\installation.log`, Build-Fehler in `data\logs\build.log`. Exit-Code = Nummer des Codes.
+- **Für KI-Assistenten:** `docs/14-LLM-Installation.md`, eine Kurzanleitung für LLMs, die KI-Nexus für jemanden installieren (mit `-NoPopup`, ohne Meldungsfenster).
 - **Dein Laptop (K0):** KI-Nexus erkennt Grafikkarten aller Hersteller (NVIDIA, AMD, Intel, auch integrierte), Treiber, CUDA-Version, Prozessor (AVX2/AVX-512) und RAM. Die Kopfleiste zeigt die Grafikkarte (z.B. „NVIDIA · RTX 5070 · 8 GB“), der Tooltip alles. VRAM-Anzeige jetzt auch für AMD und Intel. Neuer Bereich Einstellungen → **Dein Laptop**: was geht (Chat, Bild, Video, Training) und warum nicht, Knopf „Angaben kopieren“.
 - **Passender llama.cpp-Build (K1):** `setup-engines.ps1` wählt CUDA 13.4, CUDA 12.4, Vulkan (AMD, Intel) oder CPU selbst, auch für Windows auf ARM. `version.json` kennt jetzt Build-Art und alle Modell-Architekturen der Version. Studio und Training sagen auf Laptops ohne NVIDIA klar, warum sie nicht gehen. Neuer Fehlercode KN-303, KN-310 gilt jetzt nur ohne brauchbare Grafikkarte.
 - **Ampel mit Gründen (K2):** Statt nur „zu gross“ sagt die Ampel, warum etwas nicht passt, mit Lösung: unbekannte Architektur, kein Chat-Modell, gesperrt, Projektor fehlt, nicht umwandelbar, falscher Build, zu gross (mit der kleineren Variante oder dem Kontext, der passt). Stürzt llama-server beim Laden ab, steht die Ursache in klaren Worten da (Speicher, Architektur, Datei kaputt, Treiber). Die Feineinstellungen nennen bei zu wenig Speicher den Kontext, der passt.
 - **Mehr Modelle (K3):** Filter in der Hugging-Face-Suche (GGUF, Chat in allen Formaten, Versteht Bilder, Bild, Video). Modelle ohne GGUF (nur safetensors) lädt KI-Nexus und wandelt sie selbst um (Q4_K_M, Q5_K_M, Q8_0; mit Bild-Projektor, wenn möglich). Braucht die Python-Umgebung vom Training, die App bietet sie an. 321 Architekturen sind umwandelbar.
 - **Zusatzdateien automatisch (K4):** Bild- und Videomodelle laden fehlende Text-Encoder und VAEs gleich mit (mit Prüfsumme, vorhandene werden übersprungen).
-- Getestet bisher nur ohne App: Build ohne Warnungen, 570 Unit-Tests, Hardware-Erkennung auf Maels Laptop (RTX 5070, CUDA-Build gewählt), Architektur-Listen von llama.cpp b11960. Abnahme in der App offen.
-- **Installation einfacher:** Selbst installieren muss man nur noch das .NET 10 SDK (ein neueres geht auch). llama.cpp und uv lädt das neue `scripts\einrichten.ps1` ohne Rückfrage, nach der Installation und bei jedem Start (`Start-KI-Nexus.bat`). Fehlt uv, holen es auch die Skripte für Sprache, Training und Video selbst.
-- **Fehlercodes:** Geht bei Installation, Start oder Einrichten etwas schief, zeigt eine Windows-Meldung „Fehlercode KN-xxx ist fehlgeschlagen“ mit Knopf zur Hilfe-Seite `docs/13-Fehlercodes.md` (Ursache und Lösung pro Code). Alles steht auch in `data\logs\installation.log`, Build-Fehler in `data\logs\build.log`. Exit-Code = Nummer des Codes.
-- **Für KI-Assistenten:** `docs/14-LLM-Installation.md`, eine Kurzanleitung für LLMs, die KI-Nexus für jemanden installieren (mit `-NoPopup`, ohne Meldungsfenster).
-- `global.json` nimmt jedes .NET SDK ab 10.0.100 (vorher nur 10.0.400 und neuere 10er).
-- Getestet: Installation aus ZIP in einen leeren Ordner (llama.cpp mit Prüfsumme geladen, 77 s), danach `Start-KI-Nexus.bat` gebaut (SDK 11.0.100, ohne Warnungen) und gestartet. Fehlerfälle KN-100 (kein dotnet), KN-101 (nur SDK 9), KN-202 (kaputte ZIP) liefern den richtigen Exit-Code, die Windows-Meldung erscheint.
-
-- **Gesprächsmodus nur noch im privaten Fun-Tab:** Der Stil „Gespräch“ ist aus dem Chat-Tab und den Einstellungen verschwunden. Gespräch und Avatar liegen jetzt in einem privaten Modul (Ordner `privat\`, nicht im Repository). Fehlt das Modul, gibt es weder den Tab noch die Sprach-Einstellungen. Neu in der App: eine Andockstelle für solche Module (`Modules/AppModules.cs`, lädt nur `KiNexus.Fun.dll` neben der App) und eigene Tab-Symbole als Form.
-- **Bild-Album:** Varianten aus einem Auftrag stehen als eine Kachel in der Galerie, im grossen Bild blättert man mit ◀ ▶, „Nur dieses behalten“ legt die anderen in den Papierkorb.
-- **Szenen:** Jede Szene hat eine eigene Zeile mit Länge und Beschreibung (`+`/`−`, von Mael). Mehrzeilige Beschreibungen bleiben eine Szene. Nach dem fertigen Film werden die einzelnen Clips gelöscht, damit ein neuer Durchgang wirklich neu erzeugt. Die Längen-Auswahl unten ist im Szenen-Modus ausgeblendet.
-- **Feste Antwortform:** Eine Anfrage kann ein JSON-Schema mitgeben (`ChatRequest.ResponseSchema`). llama.cpp bekommt es als `json_schema`, Ollama als `format`, das Modell muss dann genau diese Form schreiben.
-- **Markierungen** wie `[[gefuehl:freude]]` oder `[[geraet:…]]` (alle der Form `[[wort:…]]`) werden im Chat nie angezeigt (`EmotionTags.Strip`).
-
 - **Studio: Szenen.** Längere Videos aus mehreren Clips: Projekt, Stil-Text, Szenen als Liste (eine pro Zeile, wahlweise mit Sekunden). Ab Szene 2 startet jede mit dem letzten Bild der vorherigen. Die Szenen laufen über die Warteschlange, fertige bleiben (Fortsetzen nach Neustart), „Ab Szene N neu erzeugen“. Zusammensetzen mit PyAV (`python/video/szenen_zusammen.py`), das Video kommt in die Galerie.
+- **Szenen-Zeilen:** Jede Szene hat eine eigene Zeile mit Länge und Beschreibung (`+`/`−`, von Mael). Mehrzeilige Beschreibungen bleiben eine Szene. Nach dem fertigen Film werden die einzelnen Clips gelöscht, damit ein neuer Durchgang wirklich neu erzeugt. Die Längen-Auswahl unten ist im Szenen-Modus ausgeblendet.
+- **Bild-Album:** Varianten aus einem Auftrag stehen als eine Kachel in der Galerie, im grossen Bild blättert man mit ◀ ▶, „Nur dieses behalten“ legt die anderen in den Papierkorb.
+- **Feste Antwortform:** Eine Anfrage kann ein JSON-Schema mitgeben (`ChatRequest.ResponseSchema`). llama.cpp bekommt es als `json_schema`, Ollama als `format`, das Modell muss dann genau diese Form schreiben.
+- **Markierungen** der Form `[[wort:…]]` (z.B. `[[gefuehl:freude]]`) werden im Chat nie angezeigt (`EmotionTags.Strip`).
+- **Optionale Module:** Der Stil „Gespräch“ ist aus dem Chat-Tab und den Einstellungen verschwunden. Neu gibt es eine Andockstelle für optionale Module (`Modules/AppModules.cs`), die nur geladen werden, wenn sie neben der App liegen.
+- `global.json` nimmt jedes .NET SDK ab 10.0.100 (vorher nur 10.0.400 und neuere 10er).
+
+### Behoben
+
+- Umwandeln von safetensors: Python fand die Umwandlungs-Skripte nicht (`ModuleNotFoundError: conversion`), gefunden in der Abnahme.
+
+### Getestet
+
+- Installation aus ZIP in einen leeren Ordner (llama.cpp mit Prüfsumme geladen, 77 s), danach `Start-KI-Nexus.bat` gebaut (SDK 11.0.100, ohne Warnungen) und gestartet. Fehlerfälle KN-100 (kein dotnet), KN-101 (nur SDK 9), KN-202 (kaputte ZIP) liefern den richtigen Exit-Code, die Windows-Meldung erscheint.
+- Abnahme in der App durch Mael (Kopfleiste, Dein Laptop, Hugging Face, Umwandeln). Umwandeln ohne App geprüft: Qwen3-0.6B → Q4_K_M in 15 s (0.48 GB). Alte Repositories wie `openai-community/gpt2` lassen sich nicht umwandeln (llama.cpp), dafür gibt es eine klare Meldung.
 - Abnahme: 3 Szenen mit dem offiziellen Modell ohne sichtbaren Sprung, 8 min 28 s. 498 Unit-Tests. Details in `docs/10-Video.md`.
+- 571 Unit-Tests, Build ohne Warnungen.
 
 ## [1.14.0] – 2026-11-05 – Privatordner, eigene Vorlagen, eigene Grundmodelle
 

@@ -31,9 +31,9 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 | Installieren und Updates | Ein Befehl zum Installieren, „Nach Updates suchen“ in den Einstellungen (nur auf Klick), Releases mit `scripts/release.ps1`, siehe `docs/12-Updates.md` | ✅ fertig (v1.13.0) |
 | Komfort 1 | Privatordner im Studio, eigene Vorlagen für den System-Prompt, eigene Grundmodelle fürs Training (bis 5B) | ✅ fertig (v1.14.0) |
 | Fun-Tab (privat) | Gesprächsmodus und Avatar (E3) als privates Modul in `privat\`, nicht im Repository. Doku dort: `privat\docs\Avatar.md` | 🔧 gebaut, Abnahme offen |
-| Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (unveröffentlicht) |
-| Kompatibilität K0–K4 | Hardware-Erkennung (NVIDIA, AMD, Intel), passender llama.cpp-Build (CUDA, Vulkan, CPU), Ampel mit Gründen, safetensors umwandeln, Text-Encoder/VAE automatisch. Siehe `docs/Bauplan-Kompatibilitaet-und-Tools.md` | 🔧 gebaut, Abnahme offen |
-| Installation einfacher | Nur noch das .NET 10 SDK nötig, llama.cpp und uv lädt `scripts\einrichten.ps1` selbst. Fehler als Windows-Meldung mit Fehlercode KN-xxx, siehe `docs/13-Fehlercodes.md`. Kurzanleitung für KI-Assistenten: `docs/14-LLM-Installation.md` | ✅ fertig (unveröffentlicht) |
+| Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (v1.15.0) |
+| Kompatibilität K0–K4 | Hardware-Erkennung (NVIDIA, AMD, Intel), passender llama.cpp-Build (CUDA, Vulkan, CPU), Ampel mit Gründen, safetensors umwandeln, Text-Encoder/VAE automatisch. Siehe `docs/Bauplan-Kompatibilitaet-und-Tools.md` | ✅ fertig (v1.15.0) |
+| Installation einfacher | Nur noch das .NET 10 SDK nötig, llama.cpp und uv lädt `scripts\einrichten.ps1` selbst. Fehler als Windows-Meldung mit Fehlercode KN-xxx, siehe `docs/13-Fehlercodes.md`. Kurzanleitung für KI-Assistenten: `docs/14-LLM-Installation.md` | ✅ fertig (v1.15.0) |
 
 ## Ordner
 

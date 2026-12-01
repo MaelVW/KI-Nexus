@@ -134,7 +134,7 @@ Welche Tools zuerst, entscheidet Mael nach W2.
 | K2 Gründe | gebaut: CompatibilityCheck in Hugging Face, Create-Hub, neue KI; LlamaLoadErrors beim Laden; konkreter Kontext in Feineinstellungen |
 | K3 Mehr Modelle | gebaut: Suchfilter, safetensors → GGUF (Q4_K_M/Q5_K_M/Q8_0) |
 | K4 Pakete | gebaut: Text-Encoder/VAE automatisch; Projektor aus anderem Repository noch nicht |
-| Abnahme | offen (zusammen mit Mael) |
+| Abnahme | erledigt durch Mael, Umwandeln-Fehler behoben; freigegeben als v1.15.0 |
 
 ## Entscheide von Mael (1. Dezember 2026)
 
