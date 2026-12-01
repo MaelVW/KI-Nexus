@@ -109,6 +109,7 @@ Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind: im Simpel-Stil 
 | Szenen | plant 2–6 Szenen, jede startet mit dem letzten Bild der vorherigen, setzt sie zu einem Video zusammen | wie im Studio (Modus Szenen), aber das Video kommt in den Chat |
 | Sprechen | liest einen Text mit der Stimme der KI (oder einer gewählten, auch eigenen) vor, Aufnahme im Chat | eigene Stimmen und Chatterbox entladen vorher die Chat-KI (Grafikspeicher); Piper nicht. Siehe [16-Stimmen.md](16-Stimmen.md) |
 | Musik | schreibt Stil und Liedtext, komponiert mit ACE-Step 1.5, Lied als Audio im Chat | entlädt die Chat-KI; braucht NVIDIA und `setup-video.ps1 -Music`. Siehe [17-Musik.md](17-Musik.md) |
+| Browser | öffnet ein sichtbares Browserfenster und erledigt dort Aufgaben (Seiten bedienen, Formulare, Spiele, reservieren) | keine Passwörter oder Kartendaten, fragt vor Buchen/Kaufen/Senden, übergibt beim Bezahlen. Siehe [18-Browser.md](18-Browser.md) |
 | Rechner | rechnet Formeln, Prozent, Zinsen und Datum genau | ganz lokal, kein Code, nur Zahlen und Funktionen |
 | Gedächtnis | merkt sich Dinge über alle Chats (`data\gedaechtnis.md`) und findet sie wieder | Datei lässt sich von Hand ändern; Vergessen fragt nach |
 

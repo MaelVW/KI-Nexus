@@ -27,6 +27,8 @@ public static partial class HuggingFaceProtocol
             HfSearchFilter.Vision => "pipeline_tag=image-text-to-text",
             HfSearchFilter.Image => "filter=gguf&pipeline_tag=text-to-image",
             HfSearchFilter.Video => "filter=gguf&pipeline_tag=text-to-video",
+            HfSearchFilter.Voice => "library=piper",
+            HfSearchFilter.Music => "pipeline_tag=text-to-audio",
             _ => "filter=gguf",
         });
         builder.Append("&sort=downloads&direction=-1");

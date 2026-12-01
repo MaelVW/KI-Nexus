@@ -98,7 +98,11 @@ public sealed record SubTool(string Name, string Description, JsonObject Paramet
 
 /// <summary>Antwort eines Unter-Werkzeugs.</summary>
 /// <param name="Finish">True = der Unter-Chat ist damit fertig (z.B. Bild erzeugt), kein weiterer Schritt.</param>
-public sealed record SubToolOutput(string Text, IReadOnlyList<string>? Images = null, bool Finish = false, IReadOnlyDictionary<string, string>? Data = null);
+public sealed record SubToolOutput(string Text, IReadOnlyList<string>? Images = null, bool Finish = false, IReadOnlyDictionary<string, string>? Data = null)
+{
+    /// <summary>Bilder, die das Modell im Unter-Chat sehen soll (z.B. ein Bildschirmfoto im Browser). Nur bei KIs, die Bilder verstehen.</summary>
+    public IReadOnlyList<string> SeeImages { get; init; } = [];
+}
 
 /// <summary>Kleine Helfer für JSON-Schemas der Werkzeuge.</summary>
 public static class ToolSchema

@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KiNexus.App.Services;
@@ -91,6 +93,22 @@ public sealed record HfOptionRow(HfQuantOption Option, FitEstimate Fit, string? 
     public override string ToString() => Label;
 }
 
+/// <summary>Ein Zusatz (Stimme, Musikmodell, LoRA) mit Fortschritt beim Laden.</summary>
+public sealed partial class HfExtraRow(HfExtraOption option, bool exists) : ObservableObject
+{
+    public HfExtraOption Option { get; } = option;
+    public string Label => Option.Label;
+    public string KindText => Option.KindText;
+    public string SizeText => DisplayFormat.Bytes(Option.TotalBytes);
+    public string TargetText => "models/" + Option.Files[0].Target;
+
+    [ObservableProperty] private bool _exists = exists;
+    [ObservableProperty] private bool _isLoading;
+    [ObservableProperty] private string _progressText = "";
+
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// Hugging Face (Bauplan 8.3): GGUF-Modelle suchen, Quantisierung mit Ampel wählen, herunterladen
 /// (Pause, Fortsetzen, Prüfsumme). Optional ein Token für gesperrte Modelle, verschlüsselt mit DPAPI.
@@ -107,15 +125,17 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
     private readonly ILogger<HuggingFaceViewModel> _logger;
     private readonly IDialogService _dialogs;
     private readonly IModelConverter _converter;
+    private readonly HfExtraDownloader _extraDownloader;
     private CancellationTokenSource? _filesRequest;
 
     /// <summary>config.json des gewählten Repositorys (nur beim Umwandeln gelesen).</summary>
     private HfModelConfig? _config;
 
     public HuggingFaceViewModel(CreateHubViewModel hub, HuggingFaceClient client, ModelDownloader downloader, SecretStore tokenStore,
-        IShellService shell, IDialogService dialogs, IModelConverter converter, ILogger<HuggingFaceViewModel> logger)
+        IShellService shell, IDialogService dialogs, IModelConverter converter, HfExtraDownloader extraDownloader, ILogger<HuggingFaceViewModel> logger)
     {
         _hub = hub;
+        _extraDownloader = extraDownloader;
         _converter = converter;
         _dialogs = dialogs;
         _client = client;
@@ -150,7 +170,23 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
         new(nameof(HfSearchFilter.Vision), "Versteht Bilder"),
         new(nameof(HfSearchFilter.Image), "Bildmodelle (Studio)"),
         new(nameof(HfSearchFilter.Video), "Videomodelle (Studio)"),
+        new(nameof(HfSearchFilter.Voice), "Stimmen (Piper, Mixer)"),
+        new(nameof(HfSearchFilter.Music), "Musik und LoRAs (ACE-Step, Mixer)"),
     ];
+
+    /// <summary>Stimmen oder Musik: andere Dateiliste (keine Quantisierungen, keine Ampel).</summary>
+    public bool IsExtraMode => Filter is nameof(HfSearchFilter.Voice) or nameof(HfSearchFilter.Music);
+
+    partial void OnFilterChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsExtraMode));
+        SearchInfo = value switch
+        {
+            nameof(HfSearchFilter.Voice) => "Stimmen für Piper suchen, z.B. \"german\", \"de_DE\" oder einen Namen. Sie erscheinen danach im Mixer → Stimmen.",
+            nameof(HfSearchFilter.Music) => "Musikmodelle und LoRAs für ACE-Step suchen, z.B. \"ace-step\" oder \"ace-step lora\". Sie erscheinen danach im Mixer → Musik.",
+            _ => SearchInfo,
+        };
+    }
 
     [ObservableProperty] private string _filter = nameof(HfSearchFilter.Gguf);
 
@@ -212,7 +248,116 @@ public sealed partial class HuggingFaceViewModel : ObservableObject
 
     public string ProjectorText => Projector is null ? "" : $"Bild-Projektor mitladen ({Projector.FileName}, {DisplayFormat.Bytes(Projector.Size)}): Damit versteht die KI Bilder.";
 
-    partial void OnSelectedResultChanged(HfResultRow? value) => _ = LoadFilesAsync(value);
+    partial void OnSelectedResultChanged(HfResultRow? value)
+    {
+        if (IsExtraMode)
+        {
+            Options.Clear();
+            _ = LoadExtrasAsync(value);
+            return;
+        }
+
+        ExtraOptions.Clear();
+        _ = LoadFilesAsync(value);
+    }
+
+    // ----------------------------------------------------------- Stimmen und Musik (Mixer)
+
+    public ObservableCollection<HfExtraRow> ExtraOptions { get; } = [];
+
+    private async Task LoadExtrasAsync(HfResultRow? row)
+    {
+        _filesRequest?.Cancel();
+        ExtraOptions.Clear();
+        FilesInfo = "";
+        if (row is null)
+        {
+            return;
+        }
+
+        using var request = _filesRequest = new CancellationTokenSource();
+        IsLoadingFiles = true;
+        try
+        {
+            var files = await _client.GetTreeAsync(row.Model.Id, request.Token);
+            var options = Filter == nameof(HfSearchFilter.Voice) ? HfExtras.PiperVoices(files) : HfExtras.Music(row.Model.Id, files);
+            foreach (var option in options)
+            {
+                ExtraOptions.Add(new HfExtraRow(option, option.Files.All(f => System.IO.File.Exists(System.IO.Path.Combine(_hub.ModelsDirectory, f.Target)))));
+            }
+
+            FilesInfo = options.Count == 0
+                ? (Filter == nameof(HfSearchFilter.Voice)
+                    ? "Hier gibt es keine Piper-Stimme (gesucht: .onnx mit passender .onnx.json)."
+                    : "Hier gibt es kein ACE-Step-Modell oder LoRA als safetensors (GGUF-Musikmodelle sind für andere Programme).")
+                : $"Lizenz: {row.LicenseText}. "
+                  + (Filter == nameof(HfSearchFilter.Voice)
+                      ? "Piper-Stimmen sind klein und laufen auf dem Prozessor. Nach dem Laden stehen sie im Mixer → Stimmen und in den Feineinstellungen der KI."
+                      : "Musikmodelle (ganz) ersetzen ACE-Step 1.5 Turbo, LoRAs geben einen Stil dazu. Beides wählst du danach im Mixer → Musik. "
+                        + "Nur ACE-Step 1.5 passt (die Dateien von ACE-Step 1.0 nicht). LoRAs sind ein Versuch: Nicht jedes Format kennt ComfyUI.");
+            if (row.IsGated && !HasToken)
+            {
+                FilesInfo += " Dieses Repository ist gesperrt (gated): Bedingungen auf Hugging Face akzeptieren und unten einen Token hinterlegen.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Ein anderes Repository wurde gewählt.
+        }
+        catch (HuggingFaceException ex)
+        {
+            FilesInfo = ex.Message;
+        }
+        finally
+        {
+            if (ReferenceEquals(_filesRequest, request))
+            {
+                IsLoadingFiles = false;
+                _filesRequest = null;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadExtraAsync(HfExtraRow row)
+    {
+        if (SelectedResult is not { } result || row.IsLoading)
+        {
+            return;
+        }
+
+        if (row.Exists && !_dialogs.Confirm("Schon da", $"{row.Label} liegt schon in models. Nochmals laden?", "Nochmals laden"))
+        {
+            return;
+        }
+
+        if (!row.Exists && !_dialogs.Confirm("Herunterladen", $"{row.KindText} „{row.Label}“ aus {result.Model.Id} ({row.SizeText}) nach {row.TargetText} laden?",
+                "Herunterladen"))
+        {
+            return;
+        }
+
+        row.IsLoading = true;
+        try
+        {
+            var progress = new Progress<(long Done, long Total)>(p =>
+                row.ProgressText = p.Total > 0 ? $"{p.Done * 100 / p.Total} % ({DisplayFormat.Bytes(p.Done)})" : DisplayFormat.Bytes(p.Done));
+            await _extraDownloader.DownloadAsync(result.Model.Id, row.Option, _hub.ModelsDirectory, progress, CancellationToken.None);
+            row.Exists = true;
+            row.ProgressText = "Fertig";
+            _hub.ShowNotice($"{row.Label} ist geladen und steht im Mixer bereit.", isError: false);
+        }
+        catch (Exception ex) when (ex is HuggingFaceException or HttpRequestException or IOException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Zusatz-Download fehlgeschlagen.");
+            row.ProgressText = "Fehler";
+            _hub.ShowNotice("Laden fehlgeschlagen: " + ex.Message, isError: true);
+        }
+        finally
+        {
+            row.IsLoading = false;
+        }
+    }
 
     private async Task LoadFilesAsync(HfResultRow? row)
     {

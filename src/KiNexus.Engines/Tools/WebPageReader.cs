@@ -85,7 +85,7 @@ public sealed class WebPageReader(HttpClient http) : IWebPageReader
     }
 
     /// <summary>Wirft, wenn die Adresse auf dieses Gerät oder ins eigene Netz zeigt.</summary>
-    internal static async Task EnsurePublicAsync(Uri uri, CancellationToken ct)
+    public static async Task EnsurePublicAsync(Uri uri, CancellationToken ct)
     {
         if (uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
         {
@@ -108,7 +108,7 @@ public sealed class WebPageReader(HttpClient http) : IWebPageReader
         }
     }
 
-    internal static bool IsPrivate(IPAddress address)
+    public static bool IsPrivate(IPAddress address)
     {
         if (IPAddress.IsLoopback(address))
         {

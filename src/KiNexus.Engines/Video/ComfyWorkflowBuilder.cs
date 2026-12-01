@@ -292,6 +292,18 @@ public static class ComfyWorkflowBuilder
         prompt["keyscale"] = request.KeyScale;
         Inputs(workflow, "KN_Latent")["seconds"] = request.Seconds;
         Inputs(workflow, "KN_Shift")["shift"] = models.Shift;
+        if (models.Lora is { } lora)
+        {
+            // LoRA zwischen Modell und Verschiebung: Modell → LoRA → AuraFlow-Shift → Sampler.
+            AddNode(workflow, "20", "LoraLoaderModelOnly", "KN_Lora", new JsonObject
+            {
+                ["model"] = new JsonArray(NodeId(workflow, "KN_Model"), 0),
+                ["lora_name"] = lora,
+                ["strength_model"] = models.LoraStrength,
+            });
+            Inputs(workflow, "KN_Shift")["model"] = new JsonArray("20", 0);
+        }
+
         var denoise = Inputs(workflow, "KN_Denoise");
         denoise["seed"] = request.Seed;
         denoise["steps"] = models.Steps;

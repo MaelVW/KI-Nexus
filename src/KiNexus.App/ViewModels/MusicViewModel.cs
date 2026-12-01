@@ -31,9 +31,14 @@ public sealed partial class MusicViewModel : ObservableObject, IAsyncDisposable
     private readonly System.Windows.Threading.DispatcherTimer _timer;
     private CancellationTokenSource? _job;
 
+    private readonly AppPaths _paths;
+    private readonly ISettingsService _settings;
+
     public MusicViewModel(IVideoBackend backend, EngineManager engines, MusicLibrary library, IDialogService dialogs, IShellService shell,
-        ILogger<MusicViewModel> logger)
+        AppPaths paths, ISettingsService settings, ILogger<MusicViewModel> logger)
     {
+        _paths = paths;
+        _settings = settings;
         _backend = backend;
         _engines = engines;
         _library = library;
@@ -49,7 +54,34 @@ public sealed partial class MusicViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Die KI aus der Kopfleiste (schreibt Liedtexte). Setzt das Hauptfenster.</summary>
     public IChatShell? Shell { get; set; }
 
-    public MusicModelSet Models => MusicModelSet.AceStep15Turbo;
+    private string MusicDirectory => Path.Combine(_paths.Resolve(_settings.Current.Paths.Models), "music");
+
+    /// <summary>Gewähltes Modell und LoRA (von Hugging Face geladene stehen hier auch).</summary>
+    public MusicModelSet Models => MusicModelSet.AceStep15Turbo with
+    {
+        Name = SelectedModel is { } model && model != MusicModelSet.AceStep15Turbo.Model ? Path.GetFileNameWithoutExtension(model) : MusicModelSet.AceStep15Turbo.Name,
+        Model = SelectedModel ?? MusicModelSet.AceStep15Turbo.Model,
+        Lora = SelectedLora is { Length: > 0 } lora && lora != NoLora ? lora : null,
+        LoraStrength = LoraStrength,
+    };
+
+    public const string NoLora = "(ohne LoRA)";
+
+    public ObservableCollection<string> ModelChoices { get; } = [];
+
+    public ObservableCollection<string> LoraChoices { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupProblem), nameof(HasSetupProblem))]
+    private string? _selectedModel;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLora))]
+    private string? _selectedLora = NoLora;
+
+    public bool HasLora => SelectedLora is { Length: > 0 } lora && lora != NoLora;
+
+    [ObservableProperty] private double _loraStrength = 1.0;
 
     public ObservableCollection<MusicEntry> Songs { get; } = [];
 
@@ -330,6 +362,23 @@ public sealed partial class MusicViewModel : ObservableObject, IAsyncDisposable
         }
 
         Language ??= Languages[0];
+        var model = SelectedModel;
+        var loraChoice = SelectedLora;
+        ModelChoices.Clear();
+        foreach (var file in MusicModelSet.FindModels(MusicDirectory))
+        {
+            ModelChoices.Add(file);
+        }
+
+        LoraChoices.Clear();
+        LoraChoices.Add(NoLora);
+        foreach (var file in MusicModelSet.FindLoras(MusicDirectory))
+        {
+            LoraChoices.Add(file);
+        }
+
+        SelectedModel = model is not null && ModelChoices.Contains(model) ? model : ModelChoices.FirstOrDefault();
+        SelectedLora = loraChoice is not null && LoraChoices.Contains(loraChoice) ? loraChoice : NoLora;
         OnPropertyChanged(nameof(SetupProblem));
         OnPropertyChanged(nameof(HasSetupProblem));
     }

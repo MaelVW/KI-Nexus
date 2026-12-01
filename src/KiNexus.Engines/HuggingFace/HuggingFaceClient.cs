@@ -41,6 +41,13 @@ public sealed class HuggingFaceClient : IDisposable
         return HuggingFaceProtocol.Group(repo, HuggingFaceProtocol.ParseTree(document.RootElement));
     }
 
+    /// <summary>Alle Dateien eines Repositorys (für Stimmen und Musik, Mixer).</summary>
+    public async Task<IReadOnlyList<HfFile>> GetTreeAsync(string repo, CancellationToken ct)
+    {
+        using var document = await GetJsonAsync(HuggingFaceProtocol.TreePath(repo), ct).ConfigureAwait(false);
+        return HuggingFaceProtocol.ParseTree(document.RootElement);
+    }
+
     /// <summary>Was das Training über ein Modell wissen muss: Bauart, Grösse, Chat-Vorlage, gesperrt, Lizenz, Original.</summary>
     /// <summary>Liest config.json (Architektur, Datentyp, Bild-Teil). Für das Umwandeln (K3).</summary>
     public async Task<HfModelConfig> GetConfigAsync(string repo, CancellationToken ct)

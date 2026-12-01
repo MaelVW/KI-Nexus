@@ -119,6 +119,7 @@ public static class ComfyCommand
               diffusion_models: diffusion_models
               text_encoders: text_encoders
               vae: vae
+              loras: loras
 
             """);
     }

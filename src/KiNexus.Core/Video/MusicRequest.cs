@@ -92,13 +92,31 @@ public sealed record MusicModelSet(string Name, string Model, string TextEncoder
     /// <summary>Herkunft: Comfy-Org/ace_step_1.5_ComfyUI_files (Apache 2.0), Unterordner split_files.</summary>
     public const string Repository = "Comfy-Org/ace_step_1.5_ComfyUI_files";
 
+    /// <summary>Ein LoRA aus models/music/loras (Stil-Zusatz, z.B. von Hugging Face). Null = ohne.</summary>
+    public string? Lora { get; init; }
+
+    /// <summary>Wie stark das LoRA wirkt: 0.5 leicht, 1.0 voll.</summary>
+    public double LoraStrength { get; init; } = 1.0;
+
     public IReadOnlyList<string> Files(string musicModelsDirectory) =>
     [
         Path.Combine(musicModelsDirectory, "diffusion_models", Model),
         Path.Combine(musicModelsDirectory, "text_encoders", TextEncoder),
         Path.Combine(musicModelsDirectory, "text_encoders", PlannerModel),
         Path.Combine(musicModelsDirectory, "vae", Vae),
+        .. Lora is null ? Array.Empty<string>() : [Path.Combine(musicModelsDirectory, "loras", Lora)],
     ];
+
+    /// <summary>Musikmodelle in models/music/diffusion_models (das eingebaute zuerst), z.B. von Hugging Face geladene.</summary>
+    public static IReadOnlyList<string> FindModels(string musicModelsDirectory) => FindFiles(Path.Combine(musicModelsDirectory, "diffusion_models"), AceStep15Turbo.Model);
+
+    /// <summary>LoRAs in models/music/loras.</summary>
+    public static IReadOnlyList<string> FindLoras(string musicModelsDirectory) => FindFiles(Path.Combine(musicModelsDirectory, "loras"), null);
+
+    private static IReadOnlyList<string> FindFiles(string folder, string? first) => !Directory.Exists(folder)
+        ? []
+        : [.. Directory.EnumerateFiles(folder, "*.safetensors").Select(Path.GetFileName).OfType<string>()
+            .OrderByDescending(f => f == first).ThenBy(f => f, StringComparer.OrdinalIgnoreCase)];
 
     public IReadOnlyList<string> MissingFiles(string musicModelsDirectory) => [.. Files(musicModelsDirectory).Where(f => !File.Exists(f))];
 }

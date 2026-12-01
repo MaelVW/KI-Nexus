@@ -61,6 +61,7 @@ public sealed partial class CreateHubViewModel : TabViewModel
         ModelDownloader downloader,
         SecretStore tokenStore,
         IModelConverter converter,
+        HfExtraDownloader extraDownloader,
         PromptTemplateStore promptTemplates,
         ILoggerFactory loggers)
         : base("createHub", "Create-Hub", Glyphs.Library)
@@ -78,7 +79,7 @@ public sealed partial class CreateHubViewModel : TabViewModel
         Overview = new CreateHubOverviewViewModel(this, kis, library, engines, dialogs, shell, ollama, loggers.CreateLogger<CreateHubOverviewViewModel>());
         Wizard = new NewKiWizardViewModel(this, kis, ollama, promptTemplates);
         Import = new ImportViewModel(this, importer, ollamaStore, ollamaImporter, library, dialogs, loggers.CreateLogger<ImportViewModel>());
-        HuggingFace = new HuggingFaceViewModel(this, huggingFace, downloader, tokenStore, shell, dialogs, converter, loggers.CreateLogger<HuggingFaceViewModel>());
+        HuggingFace = new HuggingFaceViewModel(this, huggingFace, downloader, tokenStore, shell, dialogs, converter, extraDownloader, loggers.CreateLogger<HuggingFaceViewModel>());
     }
 
     public CreateHubOverviewViewModel Overview { get; }

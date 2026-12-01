@@ -117,6 +117,7 @@ public static class ServiceRegistration
                 Path.Combine(engines, "llama.cpp", "llama-quantize.exe"), Path.Combine(paths.LogsDirectory, "convert.log"),
                 provider.GetRequiredService<ILogger<GgufConverter>>());
         });
+        services.AddSingleton(provider => new HfExtraDownloader(provider.GetRequiredService<HuggingFaceClient>()));
         services.AddSingleton(provider => new ModelDownloader(provider.GetRequiredService<HuggingFaceClient>(), provider.GetRequiredService<ModelLibrary>(),
             provider.GetRequiredService<ILogger<ModelDownloader>>(), provider.GetRequiredService<IModelConverter>()));
 
@@ -278,6 +279,15 @@ public static class ServiceRegistration
             provider.GetRequiredService<EngineManager>(), () => Settings(provider).Voice.Voice));
         services.AddSingleton<ITool>(provider => new MusicTool(provider.GetRequiredService<StudioRunner>(), provider.GetRequiredService<AttachmentStore>(),
             () => provider.GetRequiredService<IHardwareDetector>().Current.NvidiaOnlyReason));
+        // Browser (sichtbares Fenster mit WebView2, eigenes Profil in data\browser).
+        services.AddSingleton<IBrowserSession>(provider => new KiNexus.App.Browser.BrowserSession(Path.Combine(paths.DataDirectory, "browser"),
+            provider.GetRequiredService<ILogger<KiNexus.App.Browser.BrowserSession>>()));
+        services.AddSingleton<ITool>(provider =>
+        {
+            var engines = provider.GetRequiredService<EngineManager>();
+            return new BrowserTool(provider.GetRequiredService<IBrowserSession>(), ki => engines.SupportsImagesAsync(ki, CancellationToken.None),
+                () => Settings(provider).Tools.MaxSteps, () => DateTime.Now);
+        });
         services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
         services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));

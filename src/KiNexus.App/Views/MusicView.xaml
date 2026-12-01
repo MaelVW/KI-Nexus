@@ -107,6 +107,28 @@
                                 <TextBox Grid.Column="2" Grid.Row="3" Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" AutomationProperties.Name="Seed" />
                             </Grid>
 
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Modell" Style="{StaticResource Text.Label}" />
+                                    <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding SelectedModel}" Margin="0,4,0,0" AutomationProperties.Name="Musikmodell"
+                                              ToolTip="Weitere Modelle: Create-Hub → Hugging Face → Musik und LoRAs" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="LoRA (Stil)" Style="{StaticResource Text.Label}" />
+                                    <ComboBox ItemsSource="{Binding LoraChoices}" SelectedItem="{Binding SelectedLora}" Margin="0,4,0,0" AutomationProperties.Name="LoRA"
+                                              ToolTip="LoRAs lädst du im Create-Hub → Hugging Face → Musik und LoRAs" />
+                                    <DockPanel Margin="0,6,0,0" Visibility="{Binding HasLora, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding LoraStrength, StringFormat='Stärke {0:0.00}'}" DockPanel.Dock="Right" Width="78" Margin="8,0,0,0" Style="{StaticResource Text.Muted}" />
+                                        <Slider Minimum="0.2" Maximum="1.5" Value="{Binding LoraStrength}" TickFrequency="0.05" IsSnapToTickEnabled="True" AutomationProperties.Name="LoRA-Stärke" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Grid>
+
                             <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                                 <Button Style="{StaticResource Button.Primary}" Padding="16,7" Command="{Binding GenerateCommand}" AutomationProperties.Name="Musik erzeugen">
                                     <StackPanel Orientation="Horizontal">

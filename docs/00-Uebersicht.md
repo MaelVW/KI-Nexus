@@ -92,6 +92,8 @@ Beim Start passiert der Reihe nach:
 | KIs und Modelle verwalten | Create-Hub-Tab: Übersicht, Neue KI, Importieren, Hugging Face. Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md) |
 | Eigene KI trainieren (LoRA) | Training-Tab (`Strg + 3`). Einmal `scripts\setup-training.ps1` ausführen. Details: [06-Training.md](06-Training.md) |
 | Systemprompt ändern, testen, alte Fassung zurückholen | System-Prompt-Tab (`Strg + 4`). Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md#system-prompt-tab) |
+| Aufgaben im Internet erledigen lassen | Chat → + → Tool Browser. Details: [18-Browser.md](18-Browser.md) |
+| Weitere Stimmen, Musikmodelle, LoRAs | Create-Hub → Hugging Face → Filter „Stimmen“ oder „Musik und LoRAs“ |
 | Musik machen | Mixer-Tab (`Strg + 7`) → Musik. Einmal `scripts\setup-video.ps1 -Music` ausführen. Details: [17-Musik.md](17-Musik.md) |
 | Text sprechen lassen, eigene Stimme anlegen | Mixer-Tab (`Strg + 7`) → Stimmen. Einmal `scripts\setup-stimmen.ps1` ausführen. Details: [16-Stimmen.md](16-Stimmen.md) |
 | Temperatur, Kontextlänge, GPU-Layer, Draft … | Feineinstellungen-Tab (`Strg + 2`), mit Speicher-Warnung. Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md#feineinstellungen-tab) |

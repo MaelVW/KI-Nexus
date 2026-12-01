@@ -51,6 +51,10 @@ public sealed partial class MixerViewModel : TabViewModel, IAsyncDisposable
         {
             Music.Refresh();
         }
+        else
+        {
+            Voices.RefreshCommand.Execute(null);
+        }
     }
 
     /// <summary>Die KI aus der Kopfleiste (für „Liedtext schreiben lassen“).</summary>

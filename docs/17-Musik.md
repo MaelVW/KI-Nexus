@@ -20,6 +20,16 @@ ACE-Step 1.5 Turbo (Apache 2.0) von `Comfy-Org/ace_step_1.5_ComfyUI_files`, mit 
 | `qwen_1.7b_ace15.safetensors` | text_encoders | 3.7 GB | Planer: entwirft Melodie und Gesang vorab. Kleiner als das 4B der ComfyUI-Vorlage, passt besser zu 8 GB |
 | `ace_1.5_vae.safetensors` | vae | 0.3 GB | macht daraus Klang |
 
+## Weitere Modelle und LoRAs (Hugging Face)
+
+Create-Hub → Hugging Face → Filter **„Musik und LoRAs (ACE-Step, Mixer)“**, z.B. „ace-step“ oder „ace-step lora“ suchen.
+
+- Grosse safetensors (ab 2 GB) gelten als ganzes Musikmodell → `models\music\diffusion_models`.
+- Kleine (oder mit „lora“/„adapter“ im Namen) als LoRA → `models\music\loras` (mit dem Namen des Repositorys davor).
+- Text-Encoder, VAE und GGUF-Dateien (für andere Programme) werden nicht angeboten.
+- Im Mixer → Musik: **Modell** und **LoRA (Stil)** wählen, die Stärke mit dem Regler (0.2 bis 1.5).
+- Nur ACE-Step 1.5 passt. LoRAs sind ein Versuch: Kennt ComfyUI das Format nicht, klingt es wie ohne LoRA (Hinweis im `data\logs\video.log`).
+
 ## Bedienung
 
 1. **Idee** kurz auf Deutsch, dann „Lied schreiben lassen“: Die KI aus der Kopfleiste schreibt Titel, Stil, Tempo, Tonart und Liedtext. Schalter „Ohne Gesang“ für Instrumentals.

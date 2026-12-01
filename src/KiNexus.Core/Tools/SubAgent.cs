@@ -67,6 +67,16 @@ public static class SubAgent
                     ? output.Text[..limits.MaxToolResultChars] + "\n[… gekürzt]"
                     : output.Text;
                 messages.Add(new ChatMessage(ChatRole.Tool, result) { ToolCallId = call.Id });
+                if (output.SeeImages.Count > 0)
+                {
+                    // Bilder gehen nur in Benutzer-Nachrichten ans Modell. Ältere Bildschirmfotos fallen weg (sparen Kontext).
+                    foreach (var old in messages.Where(m => m.Role == ChatRole.User && m.ImagePaths is { Count: > 0 }).ToList())
+                    {
+                        messages[messages.IndexOf(old)] = new ChatMessage(ChatRole.User, "[älteres Bildschirmfoto entfernt]");
+                    }
+
+                    messages.Add(new ChatMessage(ChatRole.User, "Bildschirmfoto zum letzten Werkzeug:", output.SeeImages));
+                }
             }
         }
     }

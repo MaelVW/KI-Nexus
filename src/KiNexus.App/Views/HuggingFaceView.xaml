@@ -110,6 +110,57 @@
                           Visibility="{Binding HasProjector, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="Bild-Projektor mitladen">
                     <TextBlock Text="{Binding ProjectorText}" TextWrapping="Wrap" />
                 </CheckBox>
+                <!-- Stimmen und Musik (Mixer): Dateien mit Ziel, ohne Ampel. -->
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding ExtraOptions}" Focusable="False" AutomationProperties.Name="Stimmen und Musik"
+                              Visibility="{Binding IsExtraMode, Converter={StaticResource BoolToVisibility}}" MaxHeight="420">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:HfExtraRow}">
+                            <Grid Margin="0,0,6,8" AutomationProperties.Name="{Binding Label}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Label}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding KindText}" Style="{StaticResource Text.Muted}" FontSize="{StaticResource FontSize.Small}" ToolTip="{Binding TargetText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding SizeText}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                            <Setter Property="Text" Value="{Binding ProgressText}" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Exists}" Value="True" />
+                                                        <Condition Binding="{Binding ProgressText}" Value="" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Text" Value="schon da" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Grid.Column="3" Command="{Binding DataContext.DownloadExtraCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Label, StringFormat='{}{0} herunterladen'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Download}" />
+                                        <TextBlock Text="Laden" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <ItemsControl ItemsSource="{Binding Options}" Focusable="False" AutomationProperties.Name="Quantisierungen">
                     <ItemsControl.Template>
                         <ControlTemplate TargetType="ItemsControl">

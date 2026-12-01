@@ -60,6 +60,12 @@ public enum HfSearchFilter
 
     /// <summary>Videomodelle fürs Studio (GGUF).</summary>
     Video,
+
+    /// <summary>Stimmen für Piper (Mixer → Stimmen).</summary>
+    Voice,
+
+    /// <summary>Musikmodelle und LoRAs für ACE-Step (Mixer → Musik).</summary>
+    Music,
 }
 
 /// <summary>Das Wichtigste aus config.json eines Repositorys.</summary>

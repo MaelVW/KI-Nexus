@@ -13,6 +13,7 @@ Bauplan: [Bauplan-Musik-und-Stimmen.md](Bauplan-Musik-und-Stimmen.md).
 - Modell Chatterbox Multilingual v3 (Resemble AI, MIT) nach `models\voice\chatterbox`, ca. 3.2 GB.
 - Fehler: Code [KN-530](13-Fehlercodes.md#kn-530).
 - Piper-Stimmen (aus `scripts\setup-voice.ps1`) gehen auch ohne diese Einrichtung.
+- **Weitere Piper-Stimmen:** Create-Hub → Hugging Face → Filter „Stimmen (Piper, Mixer)“, z.B. „german“ suchen. Jede `.onnx` mit `.onnx.json` lässt sich laden und steht danach im Mixer und in den Feineinstellungen.
 
 ## Was der Tab kann
 
