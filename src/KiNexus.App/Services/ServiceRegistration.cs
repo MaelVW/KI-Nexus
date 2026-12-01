@@ -69,6 +69,9 @@ public static class ServiceRegistration
             provider.GetRequiredService<ILogger<KiNexus.Core.Training.CustomTrainingModels>>()));
         services.AddSingleton<VideoViewModel>();
         services.AddSingleton<VoicesViewModel>();
+        services.AddSingleton(_ => new MusicLibrary(Path.Combine(paths.DataDirectory, "musik")));
+        services.AddSingleton<MusicViewModel>();
+        services.AddSingleton<MixerViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<SettingsViewModel>();
@@ -149,6 +152,7 @@ public static class ServiceRegistration
                 WorkDirectory: Path.Combine(paths.DataDirectory, "comfyui"),
                 LogFile: Path.Combine(paths.LogsDirectory, "video.log"),
                 ImageModelsDirectory: Path.Combine(paths.Resolve(settings.Paths.Models), "image"),
+                MusicModelsDirectory: Path.Combine(paths.Resolve(settings.Paths.Models), "music"),
                 Port: settings.Ports.ComfyUi);
             return new ComfyVideoBackend(provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<ComfyVideoBackend>>(),
                 ComfyInstallation.For(paths.Resolve(settings.Paths.Engines)), options);
@@ -272,6 +276,8 @@ public static class ServiceRegistration
             provider.GetRequiredService<StimmenWorker>(), provider.GetRequiredService<KiNexus.Core.Voice.VoiceLibrary>()));
         services.AddSingleton<ITool>(provider => new SpeakTool(provider.GetRequiredService<ISpeechFiles>(), provider.GetRequiredService<AttachmentStore>(),
             provider.GetRequiredService<EngineManager>(), () => Settings(provider).Voice.Voice));
+        services.AddSingleton<ITool>(provider => new MusicTool(provider.GetRequiredService<StudioRunner>(), provider.GetRequiredService<AttachmentStore>(),
+            () => provider.GetRequiredService<IHardwareDetector>().Current.NvidiaOnlyReason));
         services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
         services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));

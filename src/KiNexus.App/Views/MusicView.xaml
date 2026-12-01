@@ -1,0 +1,194 @@
+<UserControl x:Class="KiNexus.App.Views.MusicView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:app="clr-namespace:KiNexus.App"
+             xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
+             xmlns:video="clr-namespace:KiNexus.Core.Video;assembly=KiNexus.Core"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:MusicViewModel}">
+
+    <!-- Mixer → Musik (Bauplan Musik und Stimmen, M-2): links das Lied (Idee, Stil, Text, Einstellungen), rechts die fertigen Stücke. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="StepCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+        <Style x:Key="StepTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.SectionTitle}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Margin="24,12,24,0" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}" Background="{StaticResource Brush.Surface}"
+                BorderBrush="{StaticResource Brush.Warning}" BorderThickness="1" Visibility="{Binding HasSetupProblem, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding SetupProblem}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Warning}" />
+        </Border>
+
+        <Grid Grid.Row="1" Margin="24,16,24,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===================== Links: das Lied ===================== -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel>
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="1. Idee" Style="{StaticResource StepTitle}" />
+                            <TextBox Text="{Binding Idea, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54"
+                                     AutomationProperties.Name="Idee" ToolTip="Kurz auf Deutsch, z.B. „Sommerlied über einen Roadtrip mit Freunden, fröhlich“" />
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Padding="12,5" Command="{Binding WriteLyricsCommand}" AutomationProperties.Name="Lied schreiben lassen"
+                                        ToolTip="Die KI aus der Kopfleiste schreibt Titel, Stil, Tempo, Tonart und Liedtext.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Lightbulb}" />
+                                        <TextBlock Text="Lied schreiben lassen" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <CheckBox Style="{StaticResource ToggleSwitch}" Content="Ohne Gesang" IsChecked="{Binding Instrumental}" Margin="16,0,0,0"
+                                          VerticalAlignment="Center" AutomationProperties.Name="Ohne Gesang" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="2. Stil und Text" Style="{StaticResource StepTitle}" />
+                            <TextBlock Text="Titel" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" AutomationProperties.Name="Titel" />
+                            <TextBlock Text="Stil (englische Stichworte: Genre, Instrumente, Stimme, Stimmung)" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" TextWrapping="Wrap" AutomationProperties.Name="Stil" />
+                            <StackPanel Visibility="{Binding ShowsLyrics, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Liedtext (Abschnitte: [verse], [chorus], [bridge])" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Lyrics, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" AcceptsReturn="True" TextWrapping="Wrap"
+                                         MinHeight="150" MaxHeight="320" VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource Font.Mono}" FontSize="12.5"
+                                         AutomationProperties.Name="Liedtext" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="3. Einstellungen" Style="{StaticResource StepTitle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Länge (Sekunden)" Style="{StaticResource Text.Label}" />
+                                <ComboBox Grid.Row="1" ItemsSource="{Binding Lengths}" SelectedItem="{Binding Seconds}" Margin="0,4,0,10" AutomationProperties.Name="Länge" />
+                                <TextBlock Grid.Column="2" Text="Tempo (BPM)" Style="{StaticResource Text.Label}" />
+                                <TextBox Grid.Column="2" Grid.Row="1" Text="{Binding Bpm, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" AutomationProperties.Name="Tempo" />
+                                <TextBlock Grid.Column="4" Text="Tonart" Style="{StaticResource Text.Label}" />
+                                <ComboBox Grid.Column="4" Grid.Row="1" ItemsSource="{Binding KeyScales}" SelectedItem="{Binding KeyScale}" Margin="0,4,0,10"
+                                          AutomationProperties.Name="Tonart" />
+                                <TextBlock Grid.Row="2" Text="Sprache des Gesangs" Style="{StaticResource Text.Label}" />
+                                <ComboBox Grid.Row="3" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" Margin="0,4,0,0" AutomationProperties.Name="Sprache" />
+                                <TextBlock Grid.Column="2" Grid.Row="2" Text="Seed (leer = zufällig)" Style="{StaticResource Text.Label}" />
+                                <TextBox Grid.Column="2" Grid.Row="3" Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" AutomationProperties.Name="Seed" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Style="{StaticResource Button.Primary}" Padding="16,7" Command="{Binding GenerateCommand}" AutomationProperties.Name="Musik erzeugen">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Music}" />
+                                        <TextBlock Text="Musik erzeugen" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Abbrechen" Style="{StaticResource Button.Ghost}" Margin="8,0,0,0" Command="{Binding CancelCommand}"
+                                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding StageText}" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{DynamicResource Brush.Accent}" />
+                                <TextBlock Text="{Binding ElapsedText}" VerticalAlignment="Center" Margin="8,0,0,0" Style="{StaticResource Text.Muted}"
+                                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="ACE-Step 1.5 Turbo über das Studio. Ein Lied von einer Minute braucht etwa 15 bis 30 Sekunden. Das Chat-Modell wird dafür entladen." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===================== Rechts: fertige Stücke ===================== -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="Deine Musik" Style="{StaticResource Text.SectionTitle}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Folder}" ToolTip="Ordner data\musik öffnen"
+                                Command="{Binding ShowInFolderCommand}" />
+                    </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="640" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Songs}" AutomationProperties.AutomationId="Songs">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type video:MusicEntry}">
+                                    <Border Padding="8,6" Margin="0,0,0,6" CornerRadius="{StaticResource Radius.Small}" Background="{StaticResource Brush.SurfaceLight}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Play}" ToolTip="Abspielen / anhalten" VerticalAlignment="Top"
+                                                    Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding AudioPath}" />
+                                            <StackPanel Grid.Column="1" Margin="6,0">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Tags}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource Text.Muted}" FontSize="11">
+                                                    <Run Text="{Binding Seconds, Mode=OneWay, StringFormat='{}{0:0} s'}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding Bpm, Mode=OneWay, StringFormat='{}{0} BPM'}" />
+                                                    <Run Text=" · " />
+                                                    <Run Text="{Binding KeyScale, Mode=OneWay}" />
+                                                    <Run Text=" · Seed " />
+                                                    <Run Text="{Binding Seed, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                                                <Button Content="Übernehmen" Style="{StaticResource Button.Ghost}" Padding="8,2" ToolTip="Stil, Text und Einstellungen links eintragen"
+                                                        Command="{Binding DataContext.ReuseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" ToolTip="Löschen"
+                                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="2" Margin="24,0,24,12" Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="MusicStatus"
+                   Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Error}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

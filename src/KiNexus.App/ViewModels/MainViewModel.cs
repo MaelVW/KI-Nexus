@@ -45,7 +45,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         SystemPromptViewModel systemPrompt,
         OpenWebUiViewModel openWebUi,
         VideoViewModel video,
-        VoicesViewModel voices,
+        MixerViewModel mixer,
         IServiceProvider services,
         ILogger<MainViewModel> logger)
     {
@@ -69,7 +69,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
             systemPrompt,
             createHub,
             video,
-            voices,
+            mixer,
             .. Modules.AppModules.Loaded.SelectMany(module => module.CreateTabs(services, this)),
         ];
         createHub.Shell = this;
@@ -77,7 +77,8 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         video.Shell = this;
         Training = training;
         Video = video;
-        Voices = voices;
+        Mixer = mixer;
+        mixer.Shell = this;
         _selectedTab = Tabs.FirstOrDefault(tab => tab.Id == settings.Current.Window.LastTab) ?? Chat;
         if (_selectedTab == createHub)
         {
@@ -123,7 +124,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
 
     public VideoViewModel Video { get; }
 
-    public VoicesViewModel Voices { get; }
+    public MixerViewModel Mixer { get; }
 
     /// <summary>Knopf "Alternate Launch" (Open WebUI) in der Kopfleiste.</summary>
     public OpenWebUiViewModel OpenWebUi { get; }
@@ -253,7 +254,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
                 await module.UnloadAsync();
             }
 
-            await Voices.UnloadAsync();
+            await Mixer.UnloadAsync();
             await _engines.UnloadAsync(CancellationToken.None);
         }
         catch (InferenceException ex)
@@ -289,7 +290,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         await OpenWebUi.DisposeAsync();
         await Training.DisposeAsync();
         await Video.DisposeAsync();
-        await Voices.DisposeAsync();
+        await Mixer.DisposeAsync();
         await _engines.DisposeAsync();
     }
 

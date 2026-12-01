@@ -85,6 +85,45 @@ public sealed class ComfyVideoBackend(
     public IAsyncEnumerable<VideoProgress> GenerateImageAsync(ImageRequest request, ImageModelSet models, CancellationToken ct) =>
         RunExclusiveAsync(CheckImageJob(request, models), models.ModelFolder, "Erzeugt Bilder …", token => RunImageJobAsync(request, models, token), ct);
 
+    public IAsyncEnumerable<VideoProgress> GenerateMusicAsync(MusicRequest request, MusicModelSet models, CancellationToken ct) =>
+        RunExclusiveAsync(request.Problem() ?? MissingMusicFiles(models), null, "Erzeugt Musik …", token => RunMusicJobAsync(request, models, token), ct);
+
+    public string? SetupProblem(MusicModelSet models)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        return installation.Problem() ?? MissingMusicFiles(models);
+    }
+
+    private string? MissingMusicFiles(MusicModelSet models)
+    {
+        if (options.MusicModelsDirectory is not { } directory)
+        {
+            return "Musik ist in dieser Einrichtung nicht vorgesehen (kein Ordner für Musikmodelle).";
+        }
+
+        var missing = models.MissingFiles(directory);
+        return missing.Count == 0
+            ? null
+            : $"Für {models.Name} fehlen Dateien: {string.Join(", ", missing.Select(Path.GetFileName))}. "
+              + @"Laden mit: scripts\setup-video.ps1 -Music";
+    }
+
+    private IAsyncEnumerable<VideoProgress> RunMusicJobAsync(MusicRequest request, MusicModelSet models, CancellationToken ct)
+    {
+        // Eigener Unterordner "musik" im Ausgabe-Ordner von ComfyUI.
+        var prefix = string.Create(CultureInfo.InvariantCulture, $"musik/{DateTime.Now:yyyy-MM-dd_HHmmss}_seed{request.Seed}");
+        var workflow = ComfyWorkflowBuilder.BuildMusic(request, models, prefix);
+        logger.LogInformation("Musik-Auftrag: {Model}, {Seconds} s, {Bpm} BPM, {Key}, Gesang {Vocals}, Seed {Seed}.",
+            models.Name, request.Seconds, request.Bpm, request.KeyScale, !request.IsInstrumental, request.Seed);
+        return ExecuteAsync(workflow, "Musik", ComfyProtocol.DescribeMusic, (files, seconds) =>
+        {
+            var audio = files.GetValueOrDefault("KN_Save")?.FirstOrDefault(File.Exists);
+            return audio is not null
+                ? new MusicDone(audio, seconds)
+                : new VideoFailed("ComfyUI ist fertig, hat aber keine Audiodatei gemeldet.");
+        }, ct);
+    }
+
     /// <summary>
     /// Gemeinsamer Rahmen für Video und Bild: Es läuft nur ein Auftrag, ComfyUI startet bei Bedarf, danach ist es wieder bereit.
     /// </summary>
@@ -551,7 +590,7 @@ public sealed class ComfyVideoBackend(
             Directory.CreateDirectory(Path.Combine(options.WorkDirectory, folder));
         }
 
-        File.WriteAllText(installation.PathsFile, ComfyCommand.PathsYaml(options.VideoModelsDirectory, _modelFolders, options.ImageModelsDirectory));
+        File.WriteAllText(installation.PathsFile, ComfyCommand.PathsYaml(options.VideoModelsDirectory, _modelFolders, options.ImageModelsDirectory, options.MusicModelsDirectory));
         OpenLog();
         var arguments = ComfyCommand.Arguments(installation, options);
         WriteLog($"===== ComfyUI {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}: python {string.Join(' ', arguments)}");

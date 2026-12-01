@@ -84,6 +84,15 @@ public interface IVideoBackend
     /// <summary>Was fehlt noch, damit dieses Bildmodell laufen kann? Null, wenn alles da ist.</summary>
     string? SetupProblem(ImageModelSet models);
 
+    /// <summary>
+    /// Erzeugt Musik mit ACE-Step 1.5 (Bauplan Musik und Stimmen, M-1). Gleicher Dienst und Ablauf wie Bild und Video, endet mit
+    /// <see cref="MusicDone"/>, <see cref="VideoFailed"/> oder <see cref="VideoCancelled"/>.
+    /// </summary>
+    IAsyncEnumerable<VideoProgress> GenerateMusicAsync(MusicRequest request, MusicModelSet models, CancellationToken ct);
+
+    /// <summary>Was fehlt noch für Musik? Null, wenn alles da ist.</summary>
+    string? SetupProblem(MusicModelSet models);
+
     /// <summary>Wirft die Modelle aus VRAM und RAM, damit der Chat wieder Platz hat. Der Dienst läuft weiter.</summary>
     Task FreeMemoryAsync(CancellationToken ct);
 }

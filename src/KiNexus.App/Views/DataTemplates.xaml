@@ -75,8 +75,8 @@
         <views:VideoView />
     </DataTemplate>
 
-    <DataTemplate DataType="{x:Type vm:VoicesViewModel}">
-        <views:VoicesView />
+    <DataTemplate DataType="{x:Type vm:MixerViewModel}">
+        <views:MixerView />
     </DataTemplate>
 
     <!-- Create-Hub (M3). -->

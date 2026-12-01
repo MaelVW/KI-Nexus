@@ -39,6 +39,7 @@ public sealed record ComfyInstallation(string Directory, string PythonExe)
 /// In V0 gemessen: weniger Auslagerung (3 statt 9 GB) und schneller, aber jedes Video lädt die Modelle neu.
 /// </param>
 /// <param name="ImageModelsDirectory">models/image mit denselben Unterordnern, für die Bildmodelle (Bauplan Bild). Null = keine Bilder.</param>
+/// <param name="MusicModelsDirectory">models/music mit denselben Unterordnern, für ACE-Step (Musik). Null = keine Musik.</param>
 public sealed record ComfyOptions(
     string VideoModelsDirectory,
     string OutputDirectory,
@@ -46,7 +47,8 @@ public sealed record ComfyOptions(
     string LogFile,
     int Port = 8188,
     bool CacheNone = true,
-    string? ImageModelsDirectory = null);
+    string? ImageModelsDirectory = null,
+    string? MusicModelsDirectory = null);
 
 /// <summary>Baut den Startbefehl für ComfyUI. Eigene Klasse, damit man sie ohne Prozess testen kann.</summary>
 public static class ComfyCommand
@@ -87,7 +89,8 @@ public static class ComfyCommand
     /// pro Zeile. Absolute Pfade gelten so, wie sie sind.
     /// </param>
     /// <param name="imageModelsDirectory">models/image: ein zweiter Eintrag, ComfyUI sucht dann in beiden Ordnern.</param>
-    public static string PathsYaml(string videoModelsDirectory, IEnumerable<string>? extraModelFolders = null, string? imageModelsDirectory = null)
+    public static string PathsYaml(string videoModelsDirectory, IEnumerable<string>? extraModelFolders = null, string? imageModelsDirectory = null,
+        string? musicModelsDirectory = null)
     {
         var extra = (extraModelFolders ?? []).Select(folder => "\n    " + folder.Replace('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase);
         var diffusionModels = string.Concat(extra) is { Length: > 0 } list ? "|\n    diffusion_models" + list : "diffusion_models";
@@ -106,6 +109,13 @@ public static class ComfyCommand
             """ + (imageModelsDirectory is null ? "" : $"""
             kinexus_bild:
               base_path: "{imageModelsDirectory.Replace('\\', '/')}"
+              diffusion_models: diffusion_models
+              text_encoders: text_encoders
+              vae: vae
+
+            """) + (musicModelsDirectory is null ? "" : $"""
+            kinexus_musik:
+              base_path: "{musicModelsDirectory.Replace('\\', '/')}"
               diffusion_models: diffusion_models
               text_encoders: text_encoders
               vae: vae

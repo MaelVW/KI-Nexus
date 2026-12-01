@@ -31,10 +31,10 @@ public sealed record VoiceOption(string Ref, string Name, string Kind)
 public sealed record VoiceOutput(string Path, string Name, string When);
 
 /// <summary>
-/// Der Stimmen-Tab (Bauplan Musik und Stimmen, S-2): Text sprechen lassen, eigene Stimmen anlegen (klonen) und verwalten,
+/// Mixer → Stimmen (Bauplan Musik und Stimmen, S-2): Text sprechen lassen, eigene Stimmen anlegen (klonen) und verwalten,
 /// einer KI eine Stimme geben. Eigene Stimmen und Chatterbox laufen über den Stimmen-Worker, Piper über einen kurzen eigenen Prozess.
 /// </summary>
-public sealed partial class VoicesViewModel : TabViewModel, IAsyncDisposable
+public sealed partial class VoicesViewModel : ObservableObject, IAsyncDisposable
 {
     public const string SampleSentence = "Hallo! So klinge ich. Ich freue mich darauf, mit dir zu reden.";
 
@@ -54,7 +54,6 @@ public sealed partial class VoicesViewModel : TabViewModel, IAsyncDisposable
 
     public VoicesViewModel(VoiceLibrary library, StimmenWorker chatterbox, ISettingsService settings, AppPaths paths, IKiRegistry kis,
         IDialogService dialogs, IShellService shell, EngineManager engines, ILogger<VoicesViewModel> logger)
-        : base("stimmen", "Stimmen", Glyphs.Microphone)
     {
         _library = library;
         _chatterbox = chatterbox;

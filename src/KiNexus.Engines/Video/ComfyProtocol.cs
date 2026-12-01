@@ -125,6 +125,18 @@ public static class ComfyProtocol
         _ => Describe(phase),
     };
 
+    /// <summary>Wie <see cref="Describe"/>, aber für Musik. Beim Lesen des Prompts plant ein kleines Sprachmodell Melodie und Gesang.</summary>
+    public static string DescribeMusic(VideoPhase phase) => phase switch
+    {
+        VideoPhase.LoadingTextEncoder => "Planer laden …",
+        VideoPhase.ReadingPrompt => "Melodie und Gesang planen (dauert am längsten) …",
+        VideoPhase.LoadingModel => "Musikmodell vorbereiten …",
+        VideoPhase.Denoising => "Musik erzeugen …",
+        VideoPhase.DecodingAudio => "Klang berechnen …",
+        VideoPhase.Saving => "MP3 speichern …",
+        _ => Describe(phase),
+    };
+
     /// <summary>Macht Fehler von ComfyUI verständlich. Am häufigsten: zu wenig Speicher.</summary>
     public static string Explain(ComfyError error)
     {

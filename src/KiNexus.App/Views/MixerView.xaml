@@ -1,0 +1,49 @@
+<UserControl x:Class="KiNexus.App.Views.MixerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:app="clr-namespace:KiNexus.App"
+             xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
+             xmlns:views="clr-namespace:KiNexus.App.Views"
+             xmlns:conv="clr-namespace:KiNexus.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:MixerViewModel}">
+
+    <!-- Mixer: oben Stimmen | Musik, darunter die gewählte Ansicht. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <conv:EnumEqualsConverter x:Key="EnumEquals" />
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="24,14,0,0">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="mixerMode" AutomationProperties.AutomationId="MixerVoices"
+                             IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:MixerMode.Voices}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Microphone}" />
+                        <TextBlock Text="Stimmen" Margin="8,0,0,0" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="mixerMode" AutomationProperties.AutomationId="MixerMusic"
+                             IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:MixerMode.Music}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Music}" />
+                        <TextBlock Text="Musik" Margin="8,0,0,0" />
+                    </StackPanel>
+                </RadioButton>
+            </StackPanel>
+        </Border>
+
+        <views:VoicesView Grid.Row="1" DataContext="{Binding Voices}"
+                          Visibility="{Binding DataContext.IsVoices, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+        <views:MusicView Grid.Row="1" DataContext="{Binding Music}"
+                         Visibility="{Binding DataContext.IsMusic, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+    </Grid>
+</UserControl>

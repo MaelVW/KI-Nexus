@@ -265,6 +265,40 @@ public static class ComfyWorkflowBuilder
         workflow.FirstOrDefault(node => Title(node.Value) == title).Key
         ?? throw new InvalidOperationException($"Die Vorlage hat keinen Knoten {title}.");
 
+    public const string MusicTemplate = "ace-step15-musik.json";
+
+    /// <summary>Musik mit ACE-Step 1.5 (Vorlage wie „Text to Audio (ACE-Step 1.5)“ aus ComfyUI, mit dem 1.7B-Planer).</summary>
+    public static JsonObject BuildMusic(MusicRequest request, MusicModelSet models, string filenamePrefix)
+    {
+        if (request.Problem() is { } problem)
+        {
+            throw new ArgumentException(problem, nameof(request));
+        }
+
+        var workflow = LoadTemplate(MusicTemplate);
+        Inputs(workflow, "KN_Model")["unet_name"] = models.Model;
+        var encoder = Inputs(workflow, "KN_TextEncoder");
+        encoder["clip_name1"] = models.TextEncoder;
+        encoder["clip_name2"] = models.PlannerModel;
+        Inputs(workflow, "KN_Vae")["vae_name"] = models.Vae;
+        var prompt = Inputs(workflow, "KN_Prompt");
+        prompt["tags"] = request.Tags.Trim();
+        prompt["lyrics"] = request.EffectiveLyrics;
+        prompt["seed"] = request.Seed;
+        prompt["bpm"] = request.Bpm;
+        prompt["duration"] = request.Seconds;
+        prompt["timesignature"] = request.TimeSignature;
+        prompt["language"] = request.Language;
+        prompt["keyscale"] = request.KeyScale;
+        Inputs(workflow, "KN_Latent")["seconds"] = request.Seconds;
+        Inputs(workflow, "KN_Shift")["shift"] = models.Shift;
+        var denoise = Inputs(workflow, "KN_Denoise");
+        denoise["seed"] = request.Seed;
+        denoise["steps"] = models.Steps;
+        Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        return workflow;
+    }
+
     internal static JsonObject LoadTemplate(string name)
     {
         using var stream = typeof(ComfyWorkflowBuilder).Assembly.GetManifestResourceStream("KiNexus.Video." + name)

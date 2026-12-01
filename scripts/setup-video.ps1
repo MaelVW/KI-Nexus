@@ -11,6 +11,7 @@
     4. Nur mit -Models: lädt das offizielle LTX-2.3 (distilled, Q4_K_M) mit Text-Encoder und VAEs, zusammen ca. 24 GB.
        Nur mit -Companions: nur Text-Encoder, Projektion und VAEs (ca. 11 GB), z.B. für ein Videomodell von Hugging Face.
        Nur mit -Images: lädt das Bildmodell (Bauplan Bild) mit Text-Encoder und VAE nach models\image.
+       Nur mit -Music: lädt ACE-Step 1.5 Turbo (Musik, Mixer-Tab) mit Planer 1.7B, Text-Encoder und VAE nach models\music (ca. 10 GB).
        Jede Datei wird mit ihrer SHA-256-Prüfsumme geprüft. Abgebrochene Downloads gehen beim nächsten Mal weiter.
     5. Prüft, ob PyTorch die Grafikkarte findet.
     Nichts wird systemweit installiert. engines\comfyui\ und models\video\ kann man jederzeit löschen.
@@ -23,11 +24,14 @@
     .\scripts\setup-video.ps1 -Companions
 .EXAMPLE
     .\scripts\setup-video.ps1 -Images
+.EXAMPLE
+    .\scripts\setup-video.ps1 -Music
 #>
 param(
     [switch]$Models,
     [switch]$Companions,
-    [switch]$Images
+    [switch]$Images,
+    [switch]$Music
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
@@ -44,6 +48,7 @@ $ComfyDir = Join-Path $Root "engines\comfyui"
 $VideoDir = Join-Path $Root "python\video"
 $ModelsDir = Join-Path $Root "models\video"
 $ImageDir = Join-Path $Root "models\image"
+$MusicDir = Join-Path $Root "models\music"
 $Marker = Join-Path $ComfyDir "version.txt"
 $Wanted = "ComfyUI $ComfyVersion, ComfyUI-GGUF $GgufCommit"
 
@@ -152,14 +157,32 @@ if ($Images) {
     # Nur -Images: nur das Bildmodell. Zusammen mit -Models oder -Companions: beides.
     $files = @($(if ($Models -or $Companions) { $files }) + $imageFiles)
 }
+
+# Musik (Bauplan Musik und Stimmen, gemessen in M-0): ACE-Step 1.5 Turbo (Apache 2.0) mit dem Planer Qwen 1.7B.
+$acestep = "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files"
+$musicFiles = @(
+    @{ Folder = "diffusion_models"; Name = "acestep_v1.5_turbo.safetensors"; Url = "$acestep/diffusion_models/acestep_v1.5_turbo.safetensors"; Gb = 4.8; Sha = "3f6e0797fad420a39bd33979eb6e840e30989e34a3794e843d23b60ec6e422d7" },
+    @{ Folder = "text_encoders"; Name = "qwen_0.6b_ace15.safetensors"; Url = "$acestep/text_encoders/qwen_0.6b_ace15.safetensors"; Gb = 1.2; Sha = "fd4590c82153b8ddb67e15a2e7aaa8afa8b83a858c8a9b82a4831063156aa7a7" },
+    @{ Folder = "text_encoders"; Name = "qwen_1.7b_ace15.safetensors"; Url = "$acestep/text_encoders/qwen_1.7b_ace15.safetensors"; Gb = 3.7; Sha = "ed63e9247d1f55f3ace04fa11e95b085fc82d459c82c5626f0b2e37b91ebd710" },
+    @{ Folder = "vae"; Name = "ace_1.5_vae.safetensors"; Url = "$acestep/vae/ace_1.5_vae.safetensors"; Gb = 0.3; Sha = "6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb" }
+)
+foreach ($folder in @("diffusion_models", "text_encoders", "vae")) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $MusicDir $folder) | Out-Null
+}
+foreach ($file in $musicFiles) { $file.Dir = $MusicDir }
+if ($Music) {
+    # Nur -Music: nur die Musik. Zusammen mit anderen Schaltern: alles Gewählte.
+    $files = @($(if ($Models -or $Companions -or $Images) { $files }) + $musicFiles)
+}
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path (Join-Path $_.Dir $_.Folder) $_.Name)) })
 
-if ($Images -and -not ($Models -or $Companions)) { Write-Host "4/5  Bildmodell (FLUX.2 klein 4B, Qwen3 4B, VAE) ..." }
+if ($Music -and -not ($Models -or $Companions -or $Images)) { Write-Host "4/5  Musikmodell (ACE-Step 1.5 Turbo, Planer 1.7B, VAE) ..." }
+elseif ($Images -and -not ($Models -or $Companions)) { Write-Host "4/5  Bildmodell (FLUX.2 klein 4B, Qwen3 4B, VAE) ..." }
 else { Write-Host "4/5  Modelle (LTX-2.3 distilled, Gemma 3 12B, VAEs) ..." }
 if ($missing.Count -eq 0) {
     Write-Host "  Alle Modelldateien sind da."
 }
-elseif (-not $Models -and -not $Companions -and -not $Images) {
+elseif (-not $Models -and -not $Companions -and -not $Images -and -not $Music) {
     $gb = ($missing | Measure-Object -Property Gb -Sum).Sum
     Write-Host ("  Es fehlen {0} Dateien (ca. {1:N1} GB). Laden mit: .\scripts\setup-video.ps1 -Models" -f $missing.Count, $gb)
 }

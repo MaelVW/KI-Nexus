@@ -1,6 +1,6 @@
 # Stimmen
 
-Der Tab **Stimmen** (`Strg + 7`) lässt Text sprechen, legt eigene Stimmen an (Klonen) und gibt einer KI eine Stimme.
+Im Tab **Mixer** (`Strg + 7`) → **Stimmen**: Text sprechen lassen, eigene Stimmen anlegen (Klonen) und einer KI eine Stimme geben. Musik: [17-Musik.md](17-Musik.md).
 Bauplan: [Bauplan-Musik-und-Stimmen.md](Bauplan-Musik-und-Stimmen.md).
 
 ## Einrichten

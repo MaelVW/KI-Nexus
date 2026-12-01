@@ -67,6 +67,17 @@ Dazu: Der Stil **Gespräch** ist wieder im Chat-Tab neben Terminal und Simpel, g
 | S-2 | gebaut: Stimmen-Tab (Strg + 7) mit Aufnahme, Datei, Zustimmung, Hörprobe, „Einer KI geben“, Grafikkarte an/aus |
 | S-3 | gebaut: Tool Sprechen, eigene Stimmen im Gespräch-Stil und im Fun-Tab, Auswahl in den Feineinstellungen |
 
+Mael (1. Dezember 2026): Stimmen und Musik in **einen Tab „Mixer“** (Symbol Kopfhörer um ein Mikrofon). Gespräch-Stil hat noch Fehler, kommt später.
+
+## Stand Musik
+
+| Etappe | Stand |
+|---|---|
+| M-0 | erledigt: ComfyUI 0.43 kann ACE-Step 1.5 schon; Turbo + Planer 1.7B (statt 4B, wegen 8 GB): 45 s Lied in 14 s, 30 s Instrumental in 10 s (`docs/17-Musik.md`) |
+| M-1 | gebaut: `MusicRequest`, `MusicModelSet`, Vorlage `ace-step15-musik.json`, `GenerateMusicAsync`, `setup-video.ps1 -Music` mit Prüfsummen |
+| M-2 | gebaut: Mixer → Musik mit „Lied schreiben lassen“ (Kopf-KI), Bibliothek `data/musik`, Übernehmen, Player |
+| M-3 | gebaut: Tool Musik, Lied als Audio im Chat |
+
 ## Ursprünglich offene Entscheide (beantwortet)
 
 1. **Musikmodell:** ACE-Step 1.5 über das vorhandene ComfyUI (Vorschlag) – oder ein anderes?

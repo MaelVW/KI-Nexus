@@ -46,4 +46,5 @@ public static class Glyphs
     public const string Download = "\uE896";
     public const string Globe = "\uE774";
     public const string Tool = "\uE90F";
+    public const string Music = "\uEC4F";
 }
