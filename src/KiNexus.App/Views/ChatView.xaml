@@ -66,6 +66,9 @@
                                   Visibility="{Binding DataContext.IsSimple, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
             <views:TerminalChatView Grid.Row="2" DataContext="{Binding Terminal}"
                                     Visibility="{Binding DataContext.IsTerminal, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+            <!-- Gespräch aus einem Modul (die Ansicht kommt als DataTemplate aus dem Modul). -->
+            <ContentControl Grid.Row="2" Content="{Binding Conversation}" Focusable="False"
+                            Visibility="{Binding IsConversation, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
 
         <!-- Seitenleiste: Umgebung, Tools, Kontext, Komprimieren (W1, C1, C2). Im Terminal-Stil: /kontext, /tools. -->

@@ -1,0 +1,41 @@
+# Stimmen von KI-Nexus (Bauplan Musik und Stimmen, S-0): Chatterbox Multilingual v3 (Resemble AI, MIT).
+# Sprachausgabe in 23 Sprachen (auch Deutsch) und Stimmen klonen aus wenigen Sekunden Aufnahme.
+# Eigene Umgebung in python/stimmen/.venv (nicht in Git). Einrichten: scripts/setup-stimmen.ps1 (oder "uv sync" in diesem Ordner).
+
+[project]
+name = "kinexus-stimmen"
+version = "1.0.0"
+description = "Hilfsprozess für KI-Nexus: Sprachausgabe und Stimmen klonen mit Chatterbox"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Chatterbox vom GitHub-Stand mit v3 (das Paket auf PyPI kennt v3 noch nicht).
+    "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox@ab55923",
+    # PyTorch mit CUDA 13.0 für Blackwell (RTX 50). Chatterbox verlangt 2.6, das kann sm_120 nicht.
+    # torchaudio gibt es mit CUDA 13.0 nur bis 2.11, darum torch 2.11.
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
+    "soundfile>=0.13",
+]
+
+[tool.uv]
+package = false
+# Nur Versionen, die mindestens zwei Wochen alt sind (frische Releases haben öfter Fehler).
+exclude-newer = "2026-11-17T00:00:00Z"
+# Feste Versionen von Chatterbox ersetzen; Weboberfläche (gradio) und Chinesisch/Japanisch braucht KI-Nexus nicht.
+override-dependencies = [
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
+    "numpy>=2.0",
+    "gradio; sys_platform == 'never'",
+    "spacy-pkuseg; sys_platform == 'never'",
+    "pykakasi; sys_platform == 'never'",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchaudio = { index = "pytorch-cu130" }

@@ -45,6 +45,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         SystemPromptViewModel systemPrompt,
         OpenWebUiViewModel openWebUi,
         VideoViewModel video,
+        VoicesViewModel voices,
         IServiceProvider services,
         ILogger<MainViewModel> logger)
     {
@@ -58,7 +59,8 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         _logger = logger;
         _ui = SynchronizationContext.Current ?? new SynchronizationContext();
 
-        Chat = new ChatTabViewModel(settings.Current.DefaultChatStyle, session, chatList, new TerminalViewModel(session, this));
+        var conversation = Modules.AppModules.Loaded.Select(module => module.CreateChatConversation(services, session)).FirstOrDefault(c => c is not null);
+        Chat = new ChatTabViewModel(settings.Current.DefaultChatStyle, session, chatList, new TerminalViewModel(session, this), conversation);
         Tabs =
         [
             Chat,
@@ -67,6 +69,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
             systemPrompt,
             createHub,
             video,
+            voices,
             .. Modules.AppModules.Loaded.SelectMany(module => module.CreateTabs(services, this)),
         ];
         createHub.Shell = this;
@@ -74,6 +77,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         video.Shell = this;
         Training = training;
         Video = video;
+        Voices = voices;
         _selectedTab = Tabs.FirstOrDefault(tab => tab.Id == settings.Current.Window.LastTab) ?? Chat;
         if (_selectedTab == createHub)
         {
@@ -118,6 +122,8 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
     public TrainingViewModel Training { get; }
 
     public VideoViewModel Video { get; }
+
+    public VoicesViewModel Voices { get; }
 
     /// <summary>Knopf "Alternate Launch" (Open WebUI) in der Kopfleiste.</summary>
     public OpenWebUiViewModel OpenWebUi { get; }
@@ -247,6 +253,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
                 await module.UnloadAsync();
             }
 
+            await Voices.UnloadAsync();
             await _engines.UnloadAsync(CancellationToken.None);
         }
         catch (InferenceException ex)
@@ -282,6 +289,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         await OpenWebUi.DisposeAsync();
         await Training.DisposeAsync();
         await Video.DisposeAsync();
+        await Voices.DisposeAsync();
         await _engines.DisposeAsync();
     }
 

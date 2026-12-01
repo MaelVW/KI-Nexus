@@ -68,6 +68,7 @@ public static class ServiceRegistration
         services.AddSingleton(provider => new KiNexus.Core.Training.CustomTrainingModels(Path.Combine(paths.DataDirectory, "training", "eigene-modelle.json"),
             provider.GetRequiredService<ILogger<KiNexus.Core.Training.CustomTrainingModels>>()));
         services.AddSingleton<VideoViewModel>();
+        services.AddSingleton<VoicesViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<SettingsViewModel>();
@@ -119,6 +120,14 @@ public static class ServiceRegistration
         // Sprache (M4): Python-Worker für Mikrofon, Whisper und Piper, Wiedergabe mit NAudio.
         services.AddSingleton<VoiceWorker>();
         services.AddSingleton<PcmPlayer>();
+        // Stimmen (Bauplan Musik und Stimmen): Chatterbox im eigenen Worker, eigene Stimmen in data/stimmen.
+        services.AddSingleton<StimmenWorker>();
+        services.AddSingleton(_ => new KiNexus.Core.Voice.VoiceLibrary(Path.Combine(paths.DataDirectory, "stimmen")));
+        services.AddSingleton(provider => new SpeechRouter(provider.GetRequiredService<VoiceWorker>(), provider.GetRequiredService<StimmenWorker>(),
+            provider.GetRequiredService<KiNexus.Core.Voice.VoiceLibrary>(),
+            () => StimmenInstallation.For(paths, paths.Resolve(Settings(provider).Paths.Models)),
+            () => Settings(provider).Voice.CloneDevice == ComputeDevice.Cpu ? "cpu" : "cuda",
+            provider.GetRequiredService<ILogger<SpeechRouter>>()));
 
         // Training (M8): Python-Worker mit PyTorch, Log in data/logs/training.log.
         services.AddSingleton(provider => new TrainingWorker(
@@ -256,6 +265,13 @@ public static class ServiceRegistration
                     Path.Combine(paths.Root, "python", "video", "szenen_zusammen.py"), clips, output, ct),
                 Path.Combine(paths.DataDirectory, "videos", "chat-szenen"));
         });
+        services.AddSingleton<ISpeechFiles>(provider => new SpeechFiles(
+            () => VoiceInstallation.For(paths, paths.Resolve(Settings(provider).Paths.Models)),
+            () => StimmenInstallation.For(paths, paths.Resolve(Settings(provider).Paths.Models)),
+            () => Settings(provider).Voice.CloneDevice == ComputeDevice.Cpu ? "cpu" : "cuda",
+            provider.GetRequiredService<StimmenWorker>(), provider.GetRequiredService<KiNexus.Core.Voice.VoiceLibrary>()));
+        services.AddSingleton<ITool>(provider => new SpeakTool(provider.GetRequiredService<ISpeechFiles>(), provider.GetRequiredService<AttachmentStore>(),
+            provider.GetRequiredService<EngineManager>(), () => Settings(provider).Voice.Voice));
         services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
         services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));

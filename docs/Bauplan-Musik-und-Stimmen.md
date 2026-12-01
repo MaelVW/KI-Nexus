@@ -1,6 +1,6 @@
 # Bauplan: Musik- und Stimmen-Tab
 
-Stand: 1. Dezember 2026. Wunsch von Mael: nach den Tools ein **Musik-Tab** und ein **Stimmen-Tab**. Noch nichts gebaut. Zuerst entscheidet Mael die offenen Punkte unten.
+Stand: 1. Dezember 2026. Wunsch von Mael: nach den Tools ein **Musik-Tab** und ein **Stimmen-Tab**. Entscheide siehe unten, Stimmen S-0 bis S-3 gebaut (Abnahme offen), Musik als Nächstes.
 
 Reihenfolge-Vorschlag: **M-0 → M-2** (Musik), dann **S-0 → S-2** (Stimmen), dann die Tools **musik** und **sprechen** im Chat. Nach jeder Etappe gelten die bekannten Regeln: Build ohne Warnungen, Unit-Tests, Abnahme in der App erst nach Maels OK für ein Testfenster, dann Doku und Commit.
 
@@ -53,7 +53,21 @@ Vorschlag: **Chatterbox Multilingual** als zweite Engine neben Piper, im bestehe
 | S-2 | Tab **Stimmen**: Sprechen lassen, Stimme anlegen (Aufnahme oder Datei), Liste mit Hörprobe, „Dieser KI zuweisen“ |
 | S-3 | Tool **sprechen** im Chat: Die KI liest einen Text mit einer gewählten Stimme vor, Audio-Karte im Chat |
 
-## Offene Entscheide (Mael)
+## Entscheide von Mael (1. Dezember 2026)
+
+Alle Vorschläge angenommen: ACE-Step 1.5 über ComfyUI, Chatterbox mit Klonen zusätzlich zu Piper, Downloads OK, eigene Stimmen auch im Fun-Modul, **zuerst Stimmen, dann Musik**.
+Dazu: Der Stil **Gespräch** ist wieder im Chat-Tab neben Terminal und Simpel, geliefert vom privaten Fun-Modul (nur bei Mael), ohne Avatar. Der Avatar bleibt im Fun-Tab.
+
+## Stand Stimmen
+
+| Etappe | Stand |
+|---|---|
+| S-0 | erledigt: läuft auf der RTX 5070 mit PyTorch 2.11 cu130, 3.8 GB VRAM, etwa Echtzeit nach dem ersten Satz (Messung in `docs/16-Stimmen.md`) |
+| S-1 | gebaut: `python/stimmen/worker.py`, `StimmenWorker`, `SpeechRouter`, `VoiceLibrary`, `scripts/setup-stimmen.ps1` (KN-530) |
+| S-2 | gebaut: Stimmen-Tab (Strg + 7) mit Aufnahme, Datei, Zustimmung, Hörprobe, „Einer KI geben“, Grafikkarte an/aus |
+| S-3 | gebaut: Tool Sprechen, eigene Stimmen im Gespräch-Stil und im Fun-Tab, Auswahl in den Feineinstellungen |
+
+## Ursprünglich offene Entscheide (beantwortet)
 
 1. **Musikmodell:** ACE-Step 1.5 über das vorhandene ComfyUI (Vorschlag) – oder ein anderes?
 2. **Stimmen:** Chatterbox Multilingual als zweite Engine neben Piper (Vorschlag) – oder nur Piper-Stimmen verwalten, ohne Klonen?

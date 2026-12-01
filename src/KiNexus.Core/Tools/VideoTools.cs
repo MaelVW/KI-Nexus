@@ -54,7 +54,7 @@ public static class VideoToolShared
     public static string? StartImage(string choice, ToolInvocation invocation) => choice switch
     {
         "angehaengtes_bild" => invocation.UserImages.FirstOrDefault(File.Exists),
-        "letztes_bild" => invocation.ChatMedia.LastOrDefault(p => !AttachmentStore.IsVideo(p) && File.Exists(p)),
+        "letztes_bild" => invocation.ChatMedia.LastOrDefault(p => !AttachmentStore.IsVideo(p) && !AttachmentStore.IsAudio(p) && File.Exists(p)),
         "letztes_video" => invocation.ChatMedia.Where(AttachmentStore.IsVideo).Select(AttachmentStore.LastFrameFor).LastOrDefault(File.Exists),
         _ => null,
     };
@@ -67,7 +67,7 @@ public static class VideoToolShared
             text.Append("- angehaengtes_bild: das Bild, das der Benutzer an die Frage gehängt hat.\n");
         }
 
-        if (invocation.ChatMedia.Any(p => !AttachmentStore.IsVideo(p)))
+        if (invocation.ChatMedia.Any(p => !AttachmentStore.IsVideo(p) && !AttachmentStore.IsAudio(p)))
         {
             text.Append("- letztes_bild: das letzte Bild im Chat (z.B. vom Tool Bild), für „mach daraus ein Video“.\n");
         }

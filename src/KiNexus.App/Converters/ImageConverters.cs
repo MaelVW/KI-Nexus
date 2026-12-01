@@ -55,13 +55,22 @@ public sealed class PathToThumbnailConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-/// <summary>True, wenn der Pfad ein Video ist (für das ▶ auf der Vorschau).</summary>
+/// <summary>Sichtbar, wenn der Pfad ein Video oder Audio ist (für das ▶ auf der Vorschau).</summary>
 public sealed class IsVideoConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is string path && KiNexus.Core.Chats.AttachmentStore.IsVideo(path)
+        value is string path && (KiNexus.Core.Chats.AttachmentStore.IsVideo(path) || KiNexus.Core.Chats.AttachmentStore.IsAudio(path))
             ? System.Windows.Visibility.Visible
             : System.Windows.Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>Sichtbar, wenn der Pfad eine Audiodatei ist.</summary>
+public sealed class IsAudioConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string path && KiNexus.Core.Chats.AttachmentStore.IsAudio(path) ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

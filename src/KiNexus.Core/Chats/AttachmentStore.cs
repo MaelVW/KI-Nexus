@@ -46,6 +46,24 @@ public sealed class AttachmentStore(string attachmentsDirectory)
         return target;
     }
 
+    /// <summary>Audio aus Tools (Sprechen, später Musik). Geht nie ans Modell, nur in die Anzeige.</summary>
+    public static bool IsAudio(string path) => Path.GetExtension(path).ToLowerInvariant() is ".wav" or ".mp3" or ".flac" or ".ogg";
+
+    /// <summary>Kopiert eine Audiodatei in den Ordner des Chats. Gibt den neuen Pfad zurück.</summary>
+    public string StoreAudio(long chatId, string audioPath)
+    {
+        if (!File.Exists(audioPath))
+        {
+            throw new FileNotFoundException($"Die Audiodatei gibt es nicht: {audioPath}");
+        }
+
+        var chatFolder = FolderFor(chatId);
+        Directory.CreateDirectory(chatFolder);
+        var target = Path.Combine(chatFolder, $"{Guid.NewGuid():N}{Path.GetExtension(audioPath).ToLowerInvariant()}");
+        File.Copy(audioPath, target);
+        return target;
+    }
+
     /// <summary>Videos aus Tools (Video, Szenen). Gehen nie ans Modell, nur in die Anzeige.</summary>
     public static bool IsVideo(string path) => Path.GetExtension(path).Equals(".mp4", StringComparison.OrdinalIgnoreCase);
 

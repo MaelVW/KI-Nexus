@@ -37,14 +37,21 @@ public sealed class PlaceholderTabViewModel(string id, string title, string icon
 /// </summary>
 public sealed partial class ChatTabViewModel : TabViewModel
 {
-    public ChatTabViewModel(ChatStyle initialStyle, ChatSessionViewModel session, ChatListViewModel chatList, TerminalViewModel terminal)
+    public ChatTabViewModel(ChatStyle initialStyle, ChatSessionViewModel session, ChatListViewModel chatList, TerminalViewModel terminal,
+        object? conversation = null)
         : base("chat", "Chat", Glyphs.Chat)
     {
-        _style = initialStyle == ChatStyle.Conversation ? ChatStyle.Simple : initialStyle;
+        Conversation = conversation;
+        _style = initialStyle == ChatStyle.Conversation && conversation is null ? ChatStyle.Simple : initialStyle;
         Session = session;
         ChatList = chatList;
         Terminal = terminal;
     }
+
+    /// <summary>Der Stil „Gespräch“ aus einem Modul (privat). Null = nur Terminal und Simpel.</summary>
+    public object? Conversation { get; }
+
+    public bool HasConversation => Conversation is not null;
 
     public ChatSessionViewModel Session { get; }
     public ChatListViewModel ChatList { get; }
@@ -53,7 +60,10 @@ public sealed partial class ChatTabViewModel : TabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSimple))]
     [NotifyPropertyChangedFor(nameof(IsTerminal))]
+    [NotifyPropertyChangedFor(nameof(IsConversation))]
     private ChatStyle _style;
+
+    public bool IsConversation => Style == ChatStyle.Conversation && HasConversation;
 
     public bool IsSimple => Style == ChatStyle.Simple;
     public bool IsTerminal => Style == ChatStyle.Terminal;

@@ -18,6 +18,7 @@
         <conv:FractionToWidthConverter x:Key="FractionToWidth" />
         <conv:InverseBoolConverter x:Key="InverseBool" />
         <conv:IsVideoConverter x:Key="VideoVisibility" />
+        <conv:IsAudioConverter x:Key="AudioVisibility" />
 
         <!-- Nur-Lese-Text ohne Rahmen (eigene Nachrichten): markieren und kopieren geht. -->
         <Style x:Key="PlainText" TargetType="TextBox">
@@ -67,6 +68,10 @@
                                 <Ellipse Fill="#99000000" />
                                 <TextBlock Style="{StaticResource Text.Icon}" FontSize="22" Text="{x:Static app:Glyphs.Play}" Foreground="White" Margin="4,0,0,0" />
                             </Grid>
+                            <!-- Audio (Tool Sprechen): kein Bild, nur ein Hinweis unter dem ▶. -->
+                            <TextBlock Text="Aufnahme anhören" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6"
+                                       Style="{StaticResource Text.Muted}" FontSize="11" IsHitTestVisible="False"
+                                       Visibility="{Binding Converter={StaticResource AudioVisibility}}" />
                         </Grid>
                     </ControlTemplate>
                 </Button.Template>

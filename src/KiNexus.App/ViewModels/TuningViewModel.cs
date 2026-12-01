@@ -70,6 +70,7 @@ public sealed partial class TuningViewModel : KiEditorTabViewModel
     private readonly IResourceMonitor _resources;
     private readonly EngineManager _engines;
     private readonly VoiceInstallation _voices;
+    private readonly KiNexus.Core.Voice.VoiceLibrary _ownVoices;
     private readonly Dictionary<string, ModelFacts> _factsCache = [];
     private ModelFacts _facts = ModelFacts.Unknown;
     private string _factsKey = "";
@@ -83,6 +84,7 @@ public sealed partial class TuningViewModel : KiEditorTabViewModel
         : base("tuning", "Feineinstellungen", Glyphs.Tuning, services, logger)
     {
         _voices = VoiceInstallation.For(paths, paths.Resolve(services.Settings.Current.Paths.Models));
+        _ownVoices = new KiNexus.Core.Voice.VoiceLibrary(System.IO.Path.Combine(paths.DataDirectory, "stimmen"));
         _factsProvider = factsProvider;
         _resources = resources;
         _engines = engines;
@@ -184,6 +186,9 @@ public sealed partial class TuningViewModel : KiEditorTabViewModel
         var global = _voices.ChooseVoice(SettingsService.Current.Voice.Voice);
         var choices = new List<VoiceChoice> { new(null, $"Wie in den Einstellungen ({VoiceInstallation.DisplayName(global)})") };
         choices.AddRange(_voices.Voices().Select(v => new VoiceChoice(v, VoiceInstallation.DisplayName(v))));
+        // Eigene Stimmen und Chatterbox (Stimmen-Tab). Brauchen ca. 4 GB Grafikspeicher zusätzlich.
+        choices.Add(new VoiceChoice(KiNexus.Core.Voice.VoiceRefs.ChatterboxDefault, "Chatterbox (eingebaut)"));
+        choices.AddRange(_ownVoices.List().Select(v => new VoiceChoice(KiNexus.Core.Voice.VoiceRefs.ForClone(v.Id), v.Name + " (eigene Stimme)")));
         if (current is { Length: > 0 } && choices.All(c => c.Id != current))
         {
             choices.Add(new VoiceChoice(current, current + " (fehlt)"));

@@ -197,3 +197,39 @@ public class ToolEngineTests
             throw new HttpRequestException("Es wurde trotzdem gesendet: " + request.RequestUri);
     }
 }
+
+/// <summary>Stimmen-Worker: Protokoll.</summary>
+public class StimmenProtocolTests
+{
+    [Fact]
+    public void Parse_FileDone_AndFallsBackToVoiceEvents()
+    {
+        var file = Assert.IsType<KiNexus.Engines.Voice.SpeechFileDone>(
+            KiNexus.Engines.Voice.StimmenProtocol.Parse("""{"type":"file_done","id":4,"path":"C:/a.wav","seconds":3.5}"""));
+        Assert.Equal(4, file.Id);
+        Assert.Equal("C:/a.wav", file.Path);
+        Assert.Equal(3.5, file.Seconds);
+
+        Assert.IsType<KiNexus.Engines.Voice.VoiceReady>(KiNexus.Engines.Voice.StimmenProtocol.Parse("""{"type":"ready","sampleRate":24000,"device":"cuda","loadMs":9800}"""));
+        Assert.Null(KiNexus.Engines.Voice.StimmenProtocol.Parse(" "));
+    }
+
+    [Fact]
+    public void Commands_HaveTheRightShape()
+    {
+        var speak = KiNexus.Engines.Voice.StimmenProtocol.Speak(2, "Hallo", 22050);
+        Assert.Equal("speak", speak["type"]!.GetValue<string>());
+        Assert.Equal(22050, speak["sampleRate"]!.GetValue<int>());
+
+        var voice = KiNexus.Engines.Voice.StimmenProtocol.Voice(null, "de", 0.5, 0.4);
+        Assert.Null(voice["reference"]);
+        Assert.Equal(0.4, voice["cfg"]!.GetValue<double>());
+    }
+
+    [Fact]
+    public void Installation_ReportsMissingParts()
+    {
+        var missing = new KiNexus.Engines.Voice.StimmenInstallation(@"C:\gibtsnicht\python.exe", "w.py", @"C:\gibtsnicht", "log.txt");
+        Assert.Contains("setup-stimmen.ps1", missing.Problem(), StringComparison.Ordinal);
+    }
+}

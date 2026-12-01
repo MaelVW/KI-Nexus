@@ -1,0 +1,261 @@
+<UserControl x:Class="KiNexus.App.Views.VoicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:app="clr-namespace:KiNexus.App"
+             xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
+             xmlns:voice="clr-namespace:KiNexus.Core.Voice;assembly=KiNexus.Core"
+             xmlns:conv="clr-namespace:KiNexus.App.Converters"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:VoicesViewModel}">
+
+    <!-- Stimmen-Tab (Bauplan Musik und Stimmen, S-2): links sprechen lassen und die fertigen Dateien,
+         rechts eigene Stimme anlegen, eigene Stimmen und „Einer KI geben“. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <conv:FractionToWidthConverter x:Key="FractionToWidth" />
+        <Style x:Key="StepCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+        <Style x:Key="StepTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.SectionTitle}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Einrichtung fehlt -->
+        <Border Margin="24,12,24,0" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}" Background="{StaticResource Brush.Surface}"
+                BorderBrush="{StaticResource Brush.Warning}" BorderThickness="1" Visibility="{Binding HasSetupProblem, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="{Binding SetupProblem}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Warning}" />
+                <TextBlock Style="{StaticResource Text.Hint}" Text="Piper-Stimmen gehen trotzdem. Eigene Stimmen und Chatterbox brauchen die Einrichtung." />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="24,16,24,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===================== Links: Sprechen lassen ===================== -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel>
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="Sprechen lassen" Style="{StaticResource StepTitle}" />
+                            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="260"
+                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Text zum Sprechen" />
+
+                            <TextBlock Text="Stimme" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
+                            <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedVoice}" AutomationProperties.Name="Stimme" />
+
+                            <Grid Margin="0,12,0,0" Visibility="{Binding ShowsFeeling, Converter={StaticResource BoolToVisibility}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Gefühl" Style="{StaticResource Text.Label}" VerticalAlignment="Center"
+                                           ToolTip="Links ruhig und sachlich, rechts lebhaft und ausdrucksstark." />
+                                <Slider Grid.Column="1" Minimum="0.25" Maximum="1" Value="{Binding Feeling}" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        AutomationProperties.Name="Gefühl" />
+                                <TextBlock Grid.Row="1" Text="Tempo" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,8,0,0"
+                                           ToolTip="Links langsamer und bedächtig, rechts flüssiger. Bei viel Gefühl hilft langsamer." />
+                                <Slider Grid.Row="1" Grid.Column="1" Minimum="0.2" Maximum="0.8" Value="{Binding Pace}" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                        Margin="0,8,0,0" AutomationProperties.Name="Tempo" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button Style="{StaticResource Button.Primary}" Padding="16,6" Command="{Binding SpeakCommand}" AutomationProperties.Name="Sprechen">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Play}" />
+                                        <TextBlock Text="Sprechen" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Abbrechen" Style="{StaticResource Button.Ghost}" Margin="8,0,0,0" Command="{Binding CancelCommand}"
+                                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                <CheckBox Style="{StaticResource ToggleSwitch}" Content="Chatterbox auf der Grafikkarte" IsChecked="{Binding OnGpu}" Margin="18,0,0,0"
+                                          VerticalAlignment="Center"
+                                          ToolTip="An: schnell (etwa Echtzeit), braucht ca. 4 GB Grafikspeicher. Aus: auf dem Prozessor, deutlich langsamer, der Grafikspeicher bleibt frei." />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Fertige Dateien" Style="{StaticResource StepTitle}" />
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Folder}"
+                                        ToolTip="Ordner öffnen" Command="{Binding ShowInFolderCommand}" CommandParameter="{Binding Outputs[0].Path}" />
+                            </Grid>
+                            <TextBlock Text="Noch nichts gesprochen.">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Hint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Outputs.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Outputs}" AutomationProperties.AutomationId="VoiceOutputs">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:VoiceOutput}">
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Play}" ToolTip="Abspielen / anhalten"
+                                                    Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Path}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0" />
+                                            <TextBlock Grid.Column="2" Text="{Binding When}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <Button Grid.Column="3" Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" ToolTip="Löschen"
+                                                    Command="{Binding DataContext.DeleteOutputCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Path}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===================== Rechts: eigene Stimmen ===================== -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel>
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="Eigene Stimme anlegen" Style="{StaticResource StepTitle}" />
+                            <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap"
+                                       Text="10 bis 20 Sekunden ruhig und deutlich sprechen (oder eine Aufnahme wählen). Chatterbox lernt daraus die Stimme." />
+                            <TextBlock Text="{x:Static vm:VoicesViewModel.ReadAloudText}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" FontStyle="Italic"
+                                       Margin="0,6,0,10" FontSize="12" />
+
+                            <TextBlock Text="Name" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" AutomationProperties.Name="Name der Stimme" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Padding="12,5" Command="{Binding ToggleRecordingCommand}" AutomationProperties.Name="Aufnehmen">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Microphone}" />
+                                        <TextBlock Margin="8,0,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Aufnehmen" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                            <Setter Property="Text" Value="Aufnahme beenden" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Datei wählen …" Padding="12,5" Margin="8,0,0,0" Command="{Binding PickSourceCommand}" />
+                                <Button Content="Anhören" Style="{StaticResource Button.Ghost}" Padding="10,5" Margin="8,0,0,0" Command="{Binding PlaySourceCommand}"
+                                        Visibility="{Binding HasNewSource, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <Grid Height="4" Margin="0,8,0,0" Width="260" HorizontalAlignment="Left" Visibility="{Binding IsRecording, Converter={StaticResource BoolToVisibility}}">
+                                <Border Background="{StaticResource Brush.Border}" CornerRadius="2" />
+                                <Border Background="{DynamicResource Brush.Accent}" CornerRadius="2" HorizontalAlignment="Left"
+                                        Width="{Binding RecordLevel, Converter={StaticResource FractionToWidth}, ConverterParameter=260}" />
+                            </Grid>
+                            <TextBlock Text="{Binding RecordText}" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding NewSource}" Style="{StaticResource Text.Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
+
+                            <CheckBox IsChecked="{Binding Consent}" Margin="0,12,0,0" AutomationProperties.Name="Erlaubnis bestätigen">
+                                <TextBlock TextWrapping="Wrap" Text="Das ist meine eigene Stimme, oder die Person hat zugestimmt, dass ich ihre Stimme so verwende." />
+                            </CheckBox>
+                            <Button Content="Stimme anlegen" Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Padding="14,6" Margin="0,12,0,0"
+                                    Command="{Binding CreateVoiceCommand}" AutomationProperties.Name="Stimme anlegen" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="Deine Stimmen" Style="{StaticResource StepTitle}" />
+                            <TextBlock Text="Noch keine eigene Stimme.">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Hint}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OwnVoices.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding OwnVoices}" AutomationProperties.AutomationId="OwnVoices">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type voice:ClonedVoice}">
+                                        <Grid Margin="0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Button Content="Vorlage" Style="{StaticResource Button.Ghost}" Padding="8,2" ToolTip="Die Aufnahme anhören"
+                                                        Command="{Binding DataContext.PlayReferenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Content="Hörprobe" Style="{StaticResource Button.Ghost}" Padding="8,2" ToolTip="Einen Beispielsatz mit dieser Stimme sprechen"
+                                                        Command="{Binding DataContext.PreviewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" ToolTip="Stimme löschen"
+                                                        Command="{Binding DataContext.DeleteVoiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StepCard}">
+                        <StackPanel>
+                            <TextBlock Text="Einer KI geben" Style="{StaticResource StepTitle}" />
+                            <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Die links gewählte Stimme spricht dann im Gespräch, im Fun-Tab und beim Tool Sprechen. Ändern geht auch in den Feineinstellungen der KI." />
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox Width="240" ItemsSource="{Binding Kis}" SelectedItem="{Binding AssignKi}" DisplayMemberPath="DisplayName" AutomationProperties.Name="KI" />
+                                <Button Content="Stimme geben" Padding="12,5" Margin="8,0,0,0" Command="{Binding AssignCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Meldung -->
+        <TextBlock Grid.Row="2" Margin="24,0,24,12" Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="VoicesStatus"
+                   Visibility="{Binding HasStatus, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Error}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

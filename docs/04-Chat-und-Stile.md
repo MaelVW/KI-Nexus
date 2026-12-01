@@ -107,6 +107,7 @@ Die KI kann Tools aufrufen, wenn sie im Chat eingeschaltet sind: im Simpel-Stil 
 | Bild | schreibt den Prompt, erzeugt das Bild über das Studio, zeigt es im Chat | entlädt die Chat-KI; braucht NVIDIA und ein Bildmodell; Feedback ändert das letzte Bild |
 | Video | schreibt den Prompt für LTX-2.3, erzeugt ein Video (2–10 s, mit Ton), zeigt es im Chat (▶, Klick spielt ab) | Startbild: angehängtes Bild, letztes Bild im Chat oder letztes Bild des letzten Videos („mach weiter“); ca. 1 Minute pro Sekunde |
 | Szenen | plant 2–6 Szenen, jede startet mit dem letzten Bild der vorherigen, setzt sie zu einem Video zusammen | wie im Studio (Modus Szenen), aber das Video kommt in den Chat |
+| Sprechen | liest einen Text mit der Stimme der KI (oder einer gewählten, auch eigenen) vor, Aufnahme im Chat | eigene Stimmen und Chatterbox entladen vorher die Chat-KI (Grafikspeicher); Piper nicht. Siehe [16-Stimmen.md](16-Stimmen.md) |
 | Rechner | rechnet Formeln, Prozent, Zinsen und Datum genau | ganz lokal, kein Code, nur Zahlen und Funktionen |
 | Gedächtnis | merkt sich Dinge über alle Chats (`data\gedaechtnis.md`) und findet sie wieder | Datei lässt sich von Hand ändern; Vergessen fragt nach |
 

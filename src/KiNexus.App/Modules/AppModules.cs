@@ -23,6 +23,12 @@ public interface IAppModule
     /// <summary>Die Tabs des Moduls, ganz rechts in der Tab-Leiste.</summary>
     IEnumerable<TabViewModel> CreateTabs(IServiceProvider services, IChatShell shell);
 
+    /// <summary>
+    /// Der Stil „Gespräch“ im Chat-Tab (neben Terminal und Simpel), z.B. aus dem Fun-Modul. Ein ViewModel, dessen Ansicht
+    /// in <see cref="CreateResources"/> als DataTemplate steht. Null = das Modul bringt keinen Gesprächsstil mit.
+    /// </summary>
+    object? CreateChatConversation(IServiceProvider services, ChatSessionViewModel session) => null;
+
     /// <summary>Knopf "Entladen": Speicher freigeben (z.B. Sprache).</summary>
     Task UnloadAsync();
 

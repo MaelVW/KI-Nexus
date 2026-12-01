@@ -38,6 +38,9 @@ public interface IDialogService
 
     /// <summary>Lässt ein VRM-Modell wählen. Null, wenn abgebrochen.</summary>
     string? PickAvatarFile();
+
+    /// <summary>Lässt eine Audiodatei wählen (Vorlage für eine eigene Stimme). Null, wenn abgebrochen.</summary>
+    string? PickAudioFile() => null;
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -95,6 +98,16 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         {
             Title = "Datensatz importieren",
             Filter = "Datensätze (*.jsonl;*.json)|*.jsonl;*.json|Alle Dateien (*.*)|*.*",
+        };
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
+    }
+
+    public string? PickAudioFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Aufnahme der Stimme wählen (5 bis 30 Sekunden)",
+            Filter = "Audio (*.wav;*.mp3;*.flac;*.ogg;*.m4a)|*.wav;*.mp3;*.flac;*.ogg;*.m4a",
         };
         return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
     }

@@ -22,6 +22,7 @@ TestResults/
 __pycache__/
 *.pyc
 /python/training/.venv/
+/python/stimmen/.venv/
 
 # Privates Modul (Fun-Tab: Gespräch und Avatar), nur auf Maels PC, mit eigenem lokalem git
 /privat/

@@ -99,6 +99,9 @@ public sealed class ChatSettings
 
 public sealed class VoiceSettings
 {
+    /// <summary>Wo Chatterbox (eigene Stimmen) rechnet. Grafikkarte: schnell, braucht ca. 4 GB VRAM. Prozessor: langsam, VRAM bleibt frei.</summary>
+    public ComputeDevice CloneDevice { get; set; } = ComputeDevice.Gpu;
+
     /// <summary>Name des Mikrofons. Null = Windows-Standard.</summary>
     public string? Microphone { get; set; }
 

@@ -170,6 +170,14 @@ Häufig: Internet weg (Python-Pakete, Whisper- und Piper-Modelle werden geladen)
 - „Prüfsumme stimmt nicht“ oder Download abgebrochen: nochmals starten, es geht dort weiter.
 - Speicherplatz prüfen: Video braucht viel Platz.
 
+## KN-530
+
+**Einrichtung der Stimmen fehlgeschlagen** (`scripts\setup-stimmen.ps1`, ca. 6 GB).
+
+- „Das Modell konnte nicht geladen werden“: Internet prüfen und nochmals starten, der Download geht dort weiter (Hugging Face bricht manchmal ab).
+- „uv sync ist fehlgeschlagen“: Speicherplatz prüfen (PyTorch ist gross), nochmals starten.
+- Keine NVIDIA-Karte: Das ist kein Fehler. Chatterbox läuft dann auf dem Prozessor (Schalter im Stimmen-Tab ausschalten).
+
 ## KN-900
 
 **Unerwarteter Fehler.** Etwas ist schiefgegangen, für das es noch keinen eigenen Code gibt.

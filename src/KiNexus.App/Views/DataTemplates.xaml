@@ -75,6 +75,10 @@
         <views:VideoView />
     </DataTemplate>
 
+    <DataTemplate DataType="{x:Type vm:VoicesViewModel}">
+        <views:VoicesView />
+    </DataTemplate>
+
     <!-- Create-Hub (M3). -->
     <DataTemplate DataType="{x:Type vm:CreateHubViewModel}">
         <views:CreateHubView />

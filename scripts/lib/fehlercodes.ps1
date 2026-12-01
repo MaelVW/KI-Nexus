@@ -38,6 +38,7 @@ $script:KnCodes = [ordered]@{
     "KN-500" = "Einrichtung der Sprache fehlgeschlagen"
     "KN-510" = "Einrichtung des Trainings fehlgeschlagen"
     "KN-520" = "Einrichtung von Video/Bild fehlgeschlagen"
+    "KN-530" = "Einrichtung der Stimmen fehlgeschlagen"
     "KN-900" = "Unerwarteter Fehler"
 }
 

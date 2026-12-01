@@ -30,6 +30,8 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 | Training 2 T1 | Weitertrainieren mit Versionen (v1, v2, …), zurück zu einer älteren, Warnung bei Auswendiglernen, siehe `docs/06-Training.md` | ✅ fertig (v1.12.0) |
 | Installieren und Updates | Ein Befehl zum Installieren, „Nach Updates suchen“ in den Einstellungen (nur auf Klick), Releases mit `scripts/release.ps1`, siehe `docs/12-Updates.md` | ✅ fertig (v1.13.0) |
 | Komfort 1 | Privatordner im Studio, eigene Vorlagen für den System-Prompt, eigene Grundmodelle fürs Training (bis 5B) | ✅ fertig (v1.14.0) |
+| Tools W1, C1, C2 | Tools im Chat (Websuche, Dateien, Bild, Video, Szenen, Rechner, Gedächtnis, Sprechen), Seitenleiste mit Kontext und Komprimieren | 🔧 gebaut, unveröffentlicht |
+| Stimmen S-0–S-3 | Stimmen-Tab mit Chatterbox, eigene Stimmen klonen, Tool Sprechen. Details: [16-Stimmen.md](16-Stimmen.md) | 🔧 gebaut, Abnahme offen |
 | Fun-Tab (privat) | Gesprächsmodus und Avatar (E3) als privates Modul in `privat\`, nicht im Repository. Doku dort: `privat\docs\Avatar.md` | 🔧 gebaut, Abnahme offen |
 | Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (v1.15.0) |
 | Kompatibilität K0–K4 | Hardware-Erkennung (NVIDIA, AMD, Intel), passender llama.cpp-Build (CUDA, Vulkan, CPU), Ampel mit Gründen, safetensors umwandeln, Text-Encoder/VAE automatisch. Siehe `docs/Bauplan-Kompatibilitaet-und-Tools.md` | ✅ fertig (v1.15.0) |
@@ -90,6 +92,7 @@ Beim Start passiert der Reihe nach:
 | KIs und Modelle verwalten | Create-Hub-Tab: Übersicht, Neue KI, Importieren, Hugging Face. Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md) |
 | Eigene KI trainieren (LoRA) | Training-Tab (`Strg + 3`). Einmal `scripts\setup-training.ps1` ausführen. Details: [06-Training.md](06-Training.md) |
 | Systemprompt ändern, testen, alte Fassung zurückholen | System-Prompt-Tab (`Strg + 4`). Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md#system-prompt-tab) |
+| Text sprechen lassen, eigene Stimme anlegen | Stimmen-Tab (`Strg + 7`). Einmal `scripts\setup-stimmen.ps1` ausführen. Details: [16-Stimmen.md](16-Stimmen.md) |
 | Temperatur, Kontextlänge, GPU-Layer, Draft … | Feineinstellungen-Tab (`Strg + 2`), mit Speicher-Warnung. Details: [03-Modelle-und-KIs.md](03-Modelle-und-KIs.md#feineinstellungen-tab) |
 
 | Taste | Wirkung |

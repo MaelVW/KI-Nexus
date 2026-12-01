@@ -65,6 +65,7 @@
         <KeyBinding Gesture="Ctrl+D4" Command="{Binding SelectTabCommand}" CommandParameter="4" />
         <KeyBinding Gesture="Ctrl+D5" Command="{Binding SelectTabCommand}" CommandParameter="5" />
         <KeyBinding Gesture="Ctrl+D6" Command="{Binding SelectTabCommand}" CommandParameter="6" />
+        <KeyBinding Gesture="Ctrl+D7" Command="{Binding SelectTabCommand}" CommandParameter="7" />
         <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
         <KeyBinding Gesture="Ctrl+N" Command="{Binding Chat.ChatList.NewChatCommand}" />
     </Window.InputBindings>
@@ -156,6 +157,10 @@
                                  IsChecked="{Binding Chat.Style, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:ChatStyle.Terminal}}" />
                     <RadioButton Style="{StaticResource SegmentButton}" Content="Simpel" AutomationProperties.AutomationId="Style_Simple"
                                  IsChecked="{Binding Chat.Style, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:ChatStyle.Simple}}" />
+                    <!-- Gespräch: nur mit einem Modul, das ihn mitbringt (privat). -->
+                    <RadioButton Style="{StaticResource SegmentButton}" Content="Gespräch" AutomationProperties.AutomationId="Style_Conversation"
+                                 Visibility="{Binding Chat.HasConversation, Converter={StaticResource BoolToVisibility}}"
+                                 IsChecked="{Binding Chat.Style, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static settings:ChatStyle.Conversation}}" />
                 </StackPanel>
             </Border>
 
