@@ -25,6 +25,11 @@ public sealed partial class ChatSessionViewModel
 
     public bool HasTools => Tools.Count > 0;
 
+    /// <summary>Die Tools in Gruppen fürs +-Menü.</summary>
+    public IReadOnlyList<ToolCategoryViewModel> ToolCategories { get; private set; } = [];
+
+    [ObservableProperty] private ToolCategoryViewModel? _selectedToolCategory;
+
     [ObservableProperty] private bool _isSidePanelOpen;
 
     [ObservableProperty]
@@ -48,7 +53,10 @@ public sealed partial class ChatSessionViewModel
             Tools.Add(new ToolToggleViewModel(tool, OnToolToggled));
         }
 
+        ToolCategories = ToolCategoryViewModel.Build(Tools);
+        SelectedToolCategory = ToolCategories.FirstOrDefault();
         OnPropertyChanged(nameof(HasTools));
+        OnPropertyChanged(nameof(ToolCategories));
     }
 
     private void SyncToolsFromChat(ChatRecord chat)

@@ -402,7 +402,7 @@
                                 <Popup x:Name="PlusPopup" PlacementTarget="{Binding ElementName=PlusButton}" Placement="Top" VerticalOffset="-6"
                                        StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                                        IsOpen="{Binding IsChecked, ElementName=PlusButton, Mode=TwoWay}">
-                                    <Border Width="340" Padding="8" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
+                                    <Border Width="560" Padding="8" Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
                                             BorderThickness="1" CornerRadius="{StaticResource Radius.Normal}">
                                         <StackPanel>
                                             <Button Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Left" Padding="8,6" Click="OnPlusItemClick"
@@ -417,7 +417,25 @@
                                             <TextBlock Text="Tools" Style="{StaticResource Text.Muted}" FontSize="11" FontWeight="SemiBold" Margin="8,2,0,4" />
                                             <TextBlock Text="{Binding ToolsProblem}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" FontSize="11.5"
                                                        Margin="8,0,8,6" Visibility="{Binding HasToolsProblem, Converter={StaticResource BoolToVisibility}}" />
-                                            <ItemsControl ItemsSource="{Binding Tools}" AutomationProperties.AutomationId="ToolToggles">
+                                            <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <!-- Links die Gruppen, rechts klappen ihre Tools aus. -->
+                                            <ListBox ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedToolCategory}" BorderThickness="0"
+                                                     Background="Transparent" AutomationProperties.Name="Tool-Gruppen">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ToolCategoryViewModel}">
+                                                        <StackPanel Margin="2,4">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" FontSize="11" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <ScrollViewer Grid.Column="1" MaxHeight="360" VerticalScrollBarVisibility="Auto" Margin="8,0,0,0" Focusable="False">
+                                            <ItemsControl ItemsSource="{Binding SelectedToolCategory.Tools}" AutomationProperties.AutomationId="ToolToggles">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:ToolToggleViewModel}">
                                                         <Grid Margin="8,4,8,6" ToolTip="{Binding ToolTipText}" Background="Transparent">
@@ -446,6 +464,8 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                            </ScrollViewer>
+                                            </Grid>
                                         </StackPanel>
                                     </Border>
                                 </Popup>

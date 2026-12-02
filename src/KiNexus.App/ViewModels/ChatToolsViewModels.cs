@@ -45,6 +45,27 @@ public sealed partial class ToolToggleViewModel(ITool tool, Action<ToolToggleVie
     }
 }
 
+/// <summary>Eine Gruppe im +-Menü (Wunsch von Mael): links die Gruppen, rechts klappen ihre Tools aus.</summary>
+public sealed record ToolCategoryViewModel(string Name, string Hint, IReadOnlyList<ToolToggleViewModel> Tools)
+{
+    /// <summary>Gruppe pro Tool. Unbekannte Tools (z.B. neue) landen in „Recherche“.</summary>
+    public static readonly IReadOnlyList<(string Name, string Hint, string[] Tools)> Groups =
+    [
+        ("Sinne und Medien", "Bild, Video, Szenen, Musik, Sprechen", ["bild", "video", "szenen", "musik", "sprechen"]),
+        ("Recherche", "Websuche, Browser, Rechner", ["websuche", "browser", "rechner"]),
+        ("Gedächtnis", "Gedächtnis, Dateien", ["gedaechtnis", "dateien"]),
+    ];
+
+    public static IReadOnlyList<ToolCategoryViewModel> Build(IReadOnlyList<ToolToggleViewModel> tools) =>
+    [
+        .. Groups.Select(g => new ToolCategoryViewModel(g.Name, g.Hint,
+            [.. tools.Where(t => g.Tools.Contains(t.Name) || (g.Name == "Recherche" && !Groups.Any(x => x.Tools.Contains(t.Name))))]))
+            .Where(c => c.Tools.Count > 0),
+    ];
+
+    public override string ToString() => Name;
+}
+
 /// <summary>Eine Tool-Karte in einer Antwort. Standard: zugeklappt (Entscheid W1).</summary>
 public sealed partial class ToolRunViewModel : ObservableObject
 {
