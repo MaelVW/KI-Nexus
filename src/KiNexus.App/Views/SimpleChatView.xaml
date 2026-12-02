@@ -417,24 +417,43 @@
                                             <TextBlock Text="Tools" Style="{StaticResource Text.Muted}" FontSize="11" FontWeight="SemiBold" Margin="8,2,0,4" />
                                             <TextBlock Text="{Binding ToolsProblem}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" FontSize="11.5"
                                                        Margin="8,0,8,6" Visibility="{Binding HasToolsProblem, Converter={StaticResource BoolToVisibility}}" />
-                                            <Grid>
+                                            <Grid Height="336">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="170" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <!-- Links die Gruppen, rechts klappen ihre Tools aus. -->
-                                            <ListBox ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedToolCategory}" BorderThickness="0"
-                                                     Background="Transparent" AutomationProperties.Name="Tool-Gruppen">
-                                                <ListBox.ItemTemplate>
+                                            <!-- Stabile Kategorieauswahl links; rechts scrollt nur die jeweilige Tool-Liste. -->
+                                            <ItemsControl ItemsSource="{Binding ToolCategories}" AutomationProperties.Name="Tool-Gruppen">
+                                                <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:ToolCategoryViewModel}">
-                                                        <StackPanel Margin="2,4">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                            <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" FontSize="11" TextWrapping="Wrap" />
-                                                        </StackPanel>
+                                                        <Button HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,0,0,4"
+                                                                Command="{Binding DataContext.SelectToolCategoryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                            <Setter Property="Background" Value="{StaticResource Brush.AccentSoft}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <StackPanel>
+                                                                <TextBlock x:Name="categoryName" Text="{Binding Name}" Foreground="{StaticResource Brush.Text}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Hint}" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="categoryName" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
                                                     </DataTemplate>
-                                                </ListBox.ItemTemplate>
-                                            </ListBox>
-                                            <ScrollViewer Grid.Column="1" MaxHeight="360" VerticalScrollBarVisibility="Auto" Margin="8,0,0,0" Focusable="False">
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Border Grid.Column="1" Margin="8,0,0,0" Padding="8" Background="{StaticResource Brush.SurfaceLight}"
+                                                    BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="{StaticResource Radius.Small}">
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                                             <ItemsControl ItemsSource="{Binding SelectedToolCategory.Tools}" AutomationProperties.AutomationId="ToolToggles">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type vm:ToolToggleViewModel}">
@@ -444,7 +463,7 @@
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel>
-                                                                <TextBlock Text="{Binding DisplayName}" />
+                                                                <TextBlock Text="{Binding DisplayName}" Foreground="{StaticResource Brush.Text}" FontWeight="SemiBold" />
                                                                 <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" FontSize="11.5" TextWrapping="Wrap" />
                                                                 <TextBlock Text="{Binding Problem}" Foreground="{StaticResource Brush.Warning}" FontSize="11.5" TextWrapping="Wrap">
                                                                     <TextBlock.Style>
@@ -465,6 +484,7 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             </ScrollViewer>
+                                            </Border>
                                             </Grid>
                                         </StackPanel>
                                     </Border>

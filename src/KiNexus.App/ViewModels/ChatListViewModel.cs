@@ -136,6 +136,11 @@ public sealed partial class ChatListViewModel : ObservableObject
         {
             _session.Chat = updated;
         }
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            await ReloadAsync();
+        }
     }
 
     [RelayCommand]
@@ -333,6 +338,12 @@ public sealed partial class ChatListViewModel : ObservableObject
     {
         if (SelectedProjectFilter is { IsAll: false } filter && chat.ProjectId != filter.ProjectId)
         {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            _ = ReloadAsync();
             return;
         }
 

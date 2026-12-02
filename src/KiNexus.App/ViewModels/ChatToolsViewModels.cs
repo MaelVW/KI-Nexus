@@ -45,9 +45,15 @@ public sealed partial class ToolToggleViewModel(ITool tool, Action<ToolToggleVie
     }
 }
 
-/// <summary>Eine Gruppe im +-Menü (Wunsch von Mael): links die Gruppen, rechts klappen ihre Tools aus.</summary>
-public sealed record ToolCategoryViewModel(string Name, string Hint, IReadOnlyList<ToolToggleViewModel> Tools)
+/// <summary>Eine Gruppe im +-Menü: links die Gruppen, rechts erscheinen ihre Tools.</summary>
+public sealed partial class ToolCategoryViewModel(string name, string hint, IReadOnlyList<ToolToggleViewModel> tools) : ObservableObject
 {
+    public string Name { get; } = name;
+    public string Hint { get; } = hint;
+    public IReadOnlyList<ToolToggleViewModel> Tools { get; } = tools;
+
+    [ObservableProperty] private bool _isSelected;
+
     /// <summary>Gruppe pro Tool. Unbekannte Tools (z.B. neue) landen in „Recherche“.</summary>
     public static readonly IReadOnlyList<(string Name, string Hint, string[] Tools)> Groups =
     [

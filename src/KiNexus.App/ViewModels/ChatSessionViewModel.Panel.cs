@@ -30,6 +30,9 @@ public sealed partial class ChatSessionViewModel
 
     [ObservableProperty] private ToolCategoryViewModel? _selectedToolCategory;
 
+    [RelayCommand]
+    private void SelectToolCategory(ToolCategoryViewModel? category) => SelectedToolCategory = category;
+
     [ObservableProperty] private bool _isSidePanelOpen;
 
     [ObservableProperty]
@@ -57,6 +60,14 @@ public sealed partial class ChatSessionViewModel
         SelectedToolCategory = ToolCategories.FirstOrDefault();
         OnPropertyChanged(nameof(HasTools));
         OnPropertyChanged(nameof(ToolCategories));
+    }
+
+    partial void OnSelectedToolCategoryChanged(ToolCategoryViewModel? value)
+    {
+        foreach (var category in ToolCategories)
+        {
+            category.IsSelected = ReferenceEquals(category, value);
+        }
     }
 
     private void SyncToolsFromChat(ChatRecord chat)
