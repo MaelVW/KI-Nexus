@@ -87,4 +87,4 @@ Was sich pro Version geändert hat, steht im [CHANGELOG.md](CHANGELOG.md).
 ## Daten
 
 Chats (`data/chats.db`), angehängte Bilder, Einstellungen und Logs liegen in `data/`. Modelle liegen in `models/`, Engines in `engines/`.
-Diese drei Ordner sind **nicht** in Git, weil sie gross oder persönlich sind. Deine KIs in `kis/` sind in Git und damit gesichert.
+Diese drei Ordner sind **nicht** in Git, weil sie gross oder persönlich sind. Auch deine KIs in `kis/` sind nicht in Git, sichere sie bei Bedarf selbst.
