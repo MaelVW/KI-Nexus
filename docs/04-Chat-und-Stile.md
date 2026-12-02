@@ -12,7 +12,7 @@ Alle Chats liegen in `data/chats.db`. Den Gespräch-Stil (mit Stimme) beschreibt
 |---|---|
 | Stil wechseln | Kopfleiste: Terminal / Simpel / Gespräch. Im Terminal auch `/style simpel`. |
 | Chats | Seitenleiste links: neu (`Strg + N`), umbenennen (Stift oder `F2`), löschen (Papierkorb oder `Entf`, mit Rückfrage), suchen. Einklappbar. |
-| Projekte | Projektfilter in der Seitenleiste: Projekte erstellen, umbenennen und löschen. Mit „Hierher“ den ausgewählten Chat einem Projekt oder „Ohne Projekt“ zuordnen; beim Löschen bleiben Chats erhalten. |
+| Projekte | Projekte und Chats sind in der Seitenleiste gruppiert. Chats lassen sich per Drag-and-drop auf eine Projektgruppe ziehen. Über `+` an der Gruppe startet ein neuer Chat direkt im Projekt. Beim Löschen eines Projekts bleiben Chats unter „Ohne Projekt“ erhalten. |
 | Suche | findet den Titel und den Text aller Nachrichten |
 | Thinking | pro Chat ein- und ausschaltbar (Schalter unten, im Terminal `/think on` / `/think off`) |
 | Gedanken anzeigen | für alle Chats (Schalter unten, im Terminal `/think show` / `/think hide`) |

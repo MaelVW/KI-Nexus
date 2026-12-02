@@ -33,11 +33,8 @@
             </StackPanel>
 
             <!-- Offen -->
-            <Grid Width="260" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
+            <Grid Width="280" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}" PreviewKeyDown="OnListKeyDown">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -46,36 +43,16 @@
                 <Grid Margin="12,10,10,6">
                     <TextBlock Text="Chats" VerticalAlignment="Center" FontFamily="{StaticResource Font.UiDisplay}" FontWeight="SemiBold" Margin="4,0,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Folder}" Command="{Binding CreateProjectCommand}"
+                                ToolTip="Projekt erstellen" AutomationProperties.Name="Projekt erstellen" />
                         <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Add}" Command="{Binding NewChatCommand}"
-                                ToolTip="Neuer Chat; im ausgewählten Projekt, wenn ein Projekt gefiltert ist" AutomationProperties.Name="Neuer Chat" />
+                                ToolTip="Neuer Chat ohne Projekt" AutomationProperties.Name="Neuer Chat ohne Projekt" />
                         <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Sidebar}" Command="{Binding ToggleSidebarCommand}"
                                 ToolTip="Seitenleiste einklappen" AutomationProperties.Name="Seitenleiste einklappen" />
                     </StackPanel>
                 </Grid>
 
-                <ComboBox Grid.Row="1" Margin="12,0,12,6" ItemsSource="{Binding ProjectFilters}" SelectedItem="{Binding SelectedProjectFilter}"
-                          DisplayMemberPath="Name" AutomationProperties.Name="Projektfilter" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,8,6">
-                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Add}" Command="{Binding CreateProjectCommand}"
-                            ToolTip="Projekt erstellen" AutomationProperties.Name="Projekt erstellen" />
-                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Rename}" Command="{Binding RenameProjectCommand}"
-                            ToolTip="Projekt umbenennen" AutomationProperties.Name="Projekt umbenennen" />
-                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" Command="{Binding DeleteProjectCommand}"
-                            ToolTip="Projekt löschen; Chats bleiben erhalten" AutomationProperties.Name="Projekt löschen" />
-                </StackPanel>
-                <Grid Grid.Row="3" Margin="12,0,12,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ComboBox ItemsSource="{Binding ProjectDestinations}" SelectedItem="{Binding SelectedProjectDestination}"
-                              DisplayMemberPath="Name" AutomationProperties.Name="Zielprojekt zum Verschieben" />
-                    <Button Grid.Column="1" Content="Verschieben" Padding="8,4" Margin="6,0,0,0" Command="{Binding MoveSelectedChatCommand}"
-                            ToolTip="Ausgewählten Chat ins Zielprojekt verschieben" AutomationProperties.Name="Chat ins Zielprojekt verschieben" />
-                </Grid>
-
-                <!-- Suche, mit Platzhalter-Text, solange das Feld leer ist. -->
-                <Grid Grid.Row="4" Margin="12,0,12,8">
+                <Grid Grid.Row="1" Margin="12,0,12,8">
                     <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="30,6,8,6"
                              AutomationProperties.Name="Chats suchen" />
                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Text="{x:Static app:Glyphs.Search}" HorizontalAlignment="Left"
@@ -94,52 +71,126 @@
                     </TextBlock>
                 </Grid>
 
-                <ListBox Grid.Row="5" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Card}"
-                         ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Padding="8,0,8,8"
-                         AutomationProperties.Name="Chat-Liste" KeyDown="OnListKeyDown">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:ChatListItem}">
-                            <Grid x:Name="row" Background="Transparent">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock x:Name="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                    <TextBox x:Name="editor" Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" Visibility="Collapsed"
-                                             Padding="4,2" KeyDown="OnRenameKeyDown" LostKeyboardFocus="OnRenameLostFocus"
-                                             IsVisibleChanged="OnRenameVisible" AutomationProperties.Name="Neuer Name" />
-                                    <TextBlock Text="{Binding DateText}" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <StackPanel x:Name="actions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Hidden">
-                                    <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Rename}" FontSize="12"
-                                            Command="{Binding DataContext.StartRenameCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" ToolTip="Umbenennen (F2)" AutomationProperties.Name="Umbenennen" />
-                                    <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Delete}" FontSize="12"
-                                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" ToolTip="Löschen (Entf)" AutomationProperties.Name="Löschen" />
-                                </StackPanel>
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                    <Setter TargetName="actions" Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                    <Setter TargetName="actions" Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
-                                    <Setter TargetName="title" Property="Visibility" Value="Collapsed" />
-                                    <Setter TargetName="editor" Property="Visibility" Value="Visible" />
-                                    <Setter TargetName="actions" Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <TextBlock Grid.Row="5" Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
-                           Text="Keine Chats in dieser Ansicht."
-                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+                <Grid Grid.Row="2">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding ProjectGroups}" AutomationProperties.Name="Projekte und Chats">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ChatProjectGroupViewModel}">
+                                    <StackPanel Margin="8,4,8,2">
+                                        <Border x:Name="groupHeader" Padding="4" CornerRadius="{StaticResource Radius.Small}"
+                                                Background="{StaticResource Brush.SurfaceLight}" AllowDrop="True"
+                                                DragOver="OnProjectDragOver" DragLeave="OnProjectDragLeave" Drop="OnProjectDrop">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ToggleButton Style="{StaticResource ToggleButton.Header}" IsChecked="{Binding IsExpanded}"
+                                                              AutomationProperties.Name="{Binding Name}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Folder}"
+                                                                   Foreground="{DynamicResource Brush.Accent}" Margin="0,0,8,0" />
+                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Brush.Text}" FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                </ToggleButton>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <Button Style="{StaticResource Button.Icon}" Width="26" Height="26" Content="{x:Static app:Glyphs.Add}"
+                                                            Command="{Binding DataContext.NewChatInGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" ToolTip="Neuen Chat in diesem Projekt" AutomationProperties.Name="Neuer Chat in diesem Projekt" />
+                                                    <Button Width="26" Height="26" Content="{x:Static app:Glyphs.Rename}"
+                                                            Command="{Binding DataContext.RenameProjectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" ToolTip="Projekt umbenennen" AutomationProperties.Name="Projekt umbenennen">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+                                                                <Setter Property="Visibility" Value="{Binding IsProject, Converter={StaticResource BoolToVisibility}}" />
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                    <Button Width="26" Height="26" Content="{x:Static app:Glyphs.Delete}"
+                                                            Command="{Binding DataContext.DeleteProjectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" ToolTip="Projekt löschen" AutomationProperties.Name="Projekt löschen">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+                                                                <Setter Property="Visibility" Value="{Binding IsProject, Converter={StaticResource BoolToVisibility}}" />
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <ItemsControl Margin="10,2,0,2" ItemsSource="{Binding Chats}">
+                                            <ItemsControl.Style>
+                                                <Style TargetType="ItemsControl">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ItemsControl.Style>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:ChatListItem}">
+                                                    <Grid Margin="0,1">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <Button x:Name="titleButton" HorizontalContentAlignment="Stretch"
+                                                                    Padding="8,5" Command="{Binding DataContext.SelectChatCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" PreviewMouseLeftButtonDown="OnChatDragStart"
+                                                                    PreviewMouseMove="OnChatDragMove" AutomationProperties.Name="{Binding Title}">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Brush.Text}" />
+                                                                    <TextBlock Text="{Binding DateText}" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                                                </StackPanel>
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Background" Value="{StaticResource Brush.AccentSoft}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                            <TextBox x:Name="editor" Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" Visibility="Collapsed"
+                                                                     Padding="4,2" KeyDown="OnRenameKeyDown" LostKeyboardFocus="OnRenameLostFocus"
+                                                                     IsVisibleChanged="OnRenameVisible" AutomationProperties.Name="Neuer Name" />
+                                                        </StackPanel>
+                                                        <StackPanel x:Name="actions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Rename}" FontSize="12"
+                                                                    Command="{Binding DataContext.StartRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" ToolTip="Umbenennen (F2)" AutomationProperties.Name="Umbenennen" />
+                                                            <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Delete}" FontSize="12"
+                                                                    Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" ToolTip="Löschen (Entf)" AutomationProperties.Name="Löschen" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                            <Setter TargetName="titleButton" Property="Visibility" Value="Collapsed" />
+                                                            <Setter TargetName="editor" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="actions" Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                            <Setter TargetName="groupHeader" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
+                               Text="Noch keine Chats. Stell rechts eine Frage oder erstelle ein Projekt."
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" IsHitTestVisible="False" />
+                </Grid>
             </Grid>
         </Grid>
     </Border>

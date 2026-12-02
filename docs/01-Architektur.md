@@ -192,7 +192,7 @@ Das Hauptfenster gibt dem Create-Hub über `IChatShell.OpenChatWith(ki)` die Mö
 | `AttachmentStore` | Core | Bilder nach `data/attachments/<chat-id>/` kopieren und beim Löschen entfernen. |
 | `ChatSessionViewModel` | App | Der offene Chat. Simpel und Terminal zeigen beide **diesen** einen Chat, darum bleibt der Verlauf beim Stilwechsel gleich. |
 | `MessageViewModel` | App | Eine Nachricht für die Anzeige (Text, Gedanken, Statistik, Bewertung). |
-| `ChatListViewModel` | App | Seitenleiste: Chats suchen und verwalten, nach Projekten filtern und zuordnen. |
+| `ChatListViewModel` | App | Seitenleiste: Chats suchen und verwalten, Projekte gruppieren und Chats zuordnen. |
 | `TerminalViewModel` | App | Terminal-Stil: Befehle, Schreibmaschinen-Effekt, Eingabe-Verlauf. |
 | `KiReadinessViewModel` | App | Hinweis-Balken „Modell fehlt“ / „Ollama läuft nicht“ mit Import aus Ollama. |
 | `MarkdownRenderer`, `MarkdownView` | App | Markdown (Markdig) → WPF-Dokument. Zwei Varianten: Blase und Terminal. |

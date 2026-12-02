@@ -15,6 +15,7 @@ public partial class ChatSidebarView : UserControl
     }
 
     private ChatListViewModel? ViewModel => DataContext as ChatListViewModel;
+    private Point _dragStart;
 
     private void OnListKeyDown(object sender, KeyEventArgs e)
     {
@@ -74,5 +75,69 @@ public partial class ChatSidebarView : UserControl
                 box.SelectAll();
             });
         }
+    }
+
+    private void OnChatDragStart(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = e.GetPosition(this);
+    }
+
+    private void OnChatDragMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed
+            || sender is not FrameworkElement { DataContext: ChatListItem item } element)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(this);
+        if (Math.Abs(current.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(current.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        DragDrop.DoDragDrop(element, item, DragDropEffects.Move);
+    }
+
+    private void OnProjectDragOver(object sender, DragEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ChatProjectGroupViewModel target })
+        {
+            return;
+        }
+
+        var dragged = e.Data.GetData(typeof(ChatListItem)) as ChatListItem;
+        foreach (var group in ViewModel?.ProjectGroups ?? [])
+        {
+            group.IsDropTarget = dragged is not null
+                                 && group == target
+                                 && dragged.Chat.ProjectId != target.ProjectId;
+        }
+
+        e.Effects = dragged is not null && dragged.Chat.ProjectId != target.ProjectId
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnProjectDragLeave(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ChatProjectGroupViewModel target })
+        {
+            target.IsDropTarget = false;
+        }
+    }
+
+    private async void OnProjectDrop(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ChatProjectGroupViewModel target }
+            && e.Data.GetData(typeof(ChatListItem)) is ChatListItem item
+            && ViewModel is { } viewModel)
+        {
+            await viewModel.MoveChatToProjectAsync(item, target);
+        }
+
+        e.Handled = true;
     }
 }

@@ -21,6 +21,7 @@ public sealed partial class ChatListItem(ChatRecord chat) : ObservableObject
 
     [ObservableProperty] private bool _isEditing;
     [ObservableProperty] private string _editTitle = "";
+    [ObservableProperty] private bool _isSelected;
 
     public string Title => Chat.Title;
 
@@ -40,7 +41,16 @@ public sealed partial class ChatListItem(ChatRecord chat) : ObservableObject
     }
 }
 
-public sealed record ChatProjectFilter(long? ProjectId, string Name, bool IsAll = false, bool IsPrompt = false);
+public sealed partial class ChatProjectGroupViewModel(long? projectId, string name, bool isProject) : ObservableObject
+{
+    public long? ProjectId { get; } = projectId;
+    public string Name { get; } = name;
+    public bool IsProject { get; } = isProject;
+    public ObservableCollection<ChatListItem> Chats { get; } = [];
+
+    [ObservableProperty] private bool _isExpanded = true;
+    [ObservableProperty] private bool _isDropTarget;
+}
 
 /// <summary>
 /// Die einklappbare Seitenleiste mit allen Chats: neu, umbenennen, löschen, suchen (Bauplan 8.2).
@@ -64,24 +74,19 @@ public sealed partial class ChatListViewModel : ObservableObject
         _session.ChatSaved += (_, chat) => OnChatSaved(chat);
     }
 
-    public ObservableCollection<ChatListItem> Items { get; } = [];
-    public ObservableCollection<ChatProjectFilter> ProjectFilters { get; } = [];
-    public ObservableCollection<ChatProjectFilter> ProjectDestinations { get; } = [];
+    public ObservableCollection<ChatProjectGroupViewModel> ProjectGroups { get; } = [];
 
     [ObservableProperty] private ChatListItem? _selectedItem;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isOpen;
-    [ObservableProperty] private ChatProjectFilter? _selectedProjectFilter;
-    [ObservableProperty] private ChatProjectFilter? _selectedProjectDestination;
 
-    public bool IsEmpty => Items.Count == 0;
+    public bool IsEmpty => ProjectGroups.All(group => group.Chats.Count == 0);
 
     /// <summary>Beim Start: Liste laden und den zuletzt offenen Chat öffnen.</summary>
     public async Task InitializeAsync()
     {
-        await ReloadProjectFiltersAsync();
         await ReloadAsync();
-        var last = Items.FirstOrDefault(i => i.Id == _settings.Current.Chat.LastChatId);
+        var last = ProjectGroups.SelectMany(group => group.Chats).FirstOrDefault(i => i.Id == _settings.Current.Chat.LastChatId);
         if (last is not null)
         {
             SelectedItem = last;
@@ -98,8 +103,20 @@ public sealed partial class ChatListViewModel : ObservableObject
         _selectingFromSession = true;
         SelectedItem = null;
         _selectingFromSession = false;
-        _session.StartNewChat(SelectedProjectFilter is { IsAll: false } filter ? filter.ProjectId : null);
+        _session.StartNewChat();
     }
+
+    [RelayCommand]
+    private void NewChatInGroup(ChatProjectGroupViewModel? group)
+    {
+        _selectingFromSession = true;
+        SelectedItem = null;
+        _selectingFromSession = false;
+        _session.StartNewChat(group?.ProjectId);
+    }
+
+    [RelayCommand]
+    private void SelectChat(ChatListItem? item) => SelectedItem = item;
 
     [RelayCommand]
     private void ToggleSidebar() => IsOpen = !IsOpen;
@@ -107,7 +124,7 @@ public sealed partial class ChatListViewModel : ObservableObject
     [RelayCommand]
     private void StartRename(ChatListItem item)
     {
-        foreach (var other in Items)
+        foreach (var other in ProjectGroups.SelectMany(group => group.Chats))
         {
             other.IsEditing = false;
         }
@@ -161,7 +178,11 @@ public sealed partial class ChatListViewModel : ObservableObject
         }
 
         await _chats.DeleteChatAsync(item.Id, CancellationToken.None);
-        Items.Remove(item);
+        foreach (var group in ProjectGroups)
+        {
+            group.Chats.Remove(item);
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
         if (_session.Chat?.Id == item.Id)
         {
@@ -179,58 +200,57 @@ public sealed partial class ChatListViewModel : ObservableObject
         }
 
         var project = await _chats.CreateProjectAsync(name.Trim(), CancellationToken.None);
-        var currentFilter = SelectedProjectFilter;
-        await ReloadProjectFiltersAsync(currentFilter?.ProjectId, preserveFilter: currentFilter is not null);
-        SelectedProjectDestination = ProjectDestinations.First(filter => filter.ProjectId == project.Id);
+        await ReloadAsync();
+        if (ProjectGroups.FirstOrDefault(group => group.ProjectId == project.Id) is { } createdGroup)
+        {
+            createdGroup.IsExpanded = true;
+        }
     }
 
-    [RelayCommand(CanExecute = nameof(CanEditSelectedProject))]
-    private async Task RenameProjectAsync()
+    [RelayCommand]
+    private async Task RenameProjectAsync(ChatProjectGroupViewModel? group)
     {
-        if (SelectedProjectFilter is not { IsAll: false, ProjectId: not null } selected)
+        if (group is not { IsProject: true, ProjectId: not null })
         {
             return;
         }
 
-        var name = _dialogs.AskText("Projekt umbenennen", "Neuer Projektname", selected.Name);
+        var name = _dialogs.AskText("Projekt umbenennen", "Neuer Projektname", group.Name);
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
         }
 
-        await _chats.UpdateProjectAsync(new ChatProject(selected.ProjectId.Value, name.Trim()), CancellationToken.None);
-        await ReloadProjectFiltersAsync(selected.ProjectId);
+        await _chats.UpdateProjectAsync(new ChatProject(group.ProjectId.Value, name.Trim()), CancellationToken.None);
+        await ReloadAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanEditSelectedProject))]
-    private async Task DeleteProjectAsync()
+    [RelayCommand]
+    private async Task DeleteProjectAsync(ChatProjectGroupViewModel? group)
     {
-        if (SelectedProjectFilter is not { IsAll: false, ProjectId: not null } selected
-            || !_dialogs.Confirm("Projekt löschen", $"Das Projekt \"{selected.Name}\" löschen? Die Chats bleiben erhalten und sind danach keinem Projekt zugeordnet.", "Löschen"))
+        if (group is not { IsProject: true, ProjectId: not null }
+            || !_dialogs.Confirm("Projekt löschen", $"Das Projekt \"{group.Name}\" löschen? Die Chats bleiben erhalten und werden unter „Ohne Projekt“ einsortiert.", "Löschen"))
         {
             return;
         }
 
-        await _chats.DeleteProjectAsync(selected.ProjectId.Value, CancellationToken.None);
-        if (_session.Chat is { } chat && chat.ProjectId == selected.ProjectId)
+        await _chats.DeleteProjectAsync(group.ProjectId.Value, CancellationToken.None);
+        if (_session.Chat is { } chat && chat.ProjectId == group.ProjectId)
         {
             _session.Chat = chat with { ProjectId = null };
         }
 
-        await ReloadProjectFiltersAsync();
         await ReloadAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanMoveSelectedChat))]
-    private async Task MoveSelectedChatAsync()
+    public async Task MoveChatToProjectAsync(ChatListItem item, ChatProjectGroupViewModel group)
     {
-        if (SelectedItem is not { } item || SelectedProjectDestination is not { IsPrompt: false } destination)
+        if (item.Chat.ProjectId == group.ProjectId)
         {
             return;
         }
 
-        var chatId = item.Id;
-        var updated = await _chats.UpdateChatAsync(item.Chat with { ProjectId = destination.ProjectId }, CancellationToken.None);
+        var updated = await _chats.UpdateChatAsync(item.Chat with { ProjectId = group.ProjectId }, CancellationToken.None);
         item.Chat = updated;
         if (_session.Chat?.Id == updated.Id)
         {
@@ -238,57 +258,17 @@ public sealed partial class ChatListViewModel : ObservableObject
         }
 
         await ReloadAsync();
-        SelectedItem = Items.FirstOrDefault(i => i.Id == chatId);
-    }
-
-    private bool CanEditSelectedProject() => SelectedProjectFilter is { IsAll: false, ProjectId: not null };
-
-    private bool CanMoveSelectedChat() =>
-        SelectedItem is { } item
-        && SelectedProjectDestination is { IsPrompt: false } destination
-        && item.Chat.ProjectId != destination.ProjectId;
-
-    private async Task ReloadProjectFiltersAsync(long? selectProjectId = null, bool preserveFilter = false)
-    {
-        var projects = await _chats.ListProjectsAsync(CancellationToken.None);
-        var oldFilter = SelectedProjectFilter;
-        var selectedDestinationId = SelectedProjectDestination?.ProjectId;
-        var hadDestination = SelectedProjectDestination is { IsPrompt: false };
-        ProjectFilters.Clear();
-        ProjectFilters.Add(new ChatProjectFilter(null, "Alle Projekte", IsAll: true));
-        ProjectFilters.Add(new ChatProjectFilter(null, "Ohne Projekt"));
-        foreach (var project in projects)
-        {
-            ProjectFilters.Add(new ChatProjectFilter(project.Id, project.Name));
-        }
-
-        ProjectDestinations.Clear();
-        var prompt = new ChatProjectFilter(null, "Zielprojekt wählen …", IsPrompt: true);
-        ProjectDestinations.Add(prompt);
-        ProjectDestinations.Add(new ChatProjectFilter(null, "Ohne Projekt"));
-        foreach (var project in projects)
-        {
-            ProjectDestinations.Add(new ChatProjectFilter(project.Id, project.Name));
-        }
-
-        SelectedProjectDestination = hadDestination
-            ? ProjectDestinations.FirstOrDefault(filter => !filter.IsPrompt && filter.ProjectId == selectedDestinationId) ?? prompt
-            : prompt;
-        SelectedProjectFilter = preserveFilter && oldFilter is not null
-            ? ProjectFilters.FirstOrDefault(filter => filter.ProjectId == oldFilter.ProjectId && filter.IsAll == oldFilter.IsAll)
-            : selectProjectId is not null
-                ? ProjectFilters.FirstOrDefault(filter => filter.ProjectId == selectProjectId)
-                : ProjectFilters.FirstOrDefault(filter => filter.IsAll);
     }
 
     partial void OnSelectedItemChanged(ChatListItem? value)
     {
-        MoveSelectedChatCommand.NotifyCanExecuteChanged();
-        RenameProjectCommand.NotifyCanExecuteChanged();
-        DeleteProjectCommand.NotifyCanExecuteChanged();
+        foreach (var item in ProjectGroups.SelectMany(group => group.Chats))
+        {
+            item.IsSelected = item == value;
+        }
 
         // Ein angefangenes Umbenennen wird übernommen, sobald man woanders hinklickt.
-        foreach (var editing in Items.Where(i => i.IsEditing && i != value).ToList())
+        foreach (var editing in ProjectGroups.SelectMany(group => group.Chats).Where(i => i.IsEditing && i != value).ToList())
         {
             _ = CommitRenameAsync(editing);
         }
@@ -306,16 +286,6 @@ public sealed partial class ChatListViewModel : ObservableObject
         _searchDelay = new CancellationTokenSource();
         _ = SearchAfterDelayAsync(_searchDelay.Token);
     }
-
-    partial void OnSelectedProjectFilterChanged(ChatProjectFilter? value)
-    {
-        RenameProjectCommand.NotifyCanExecuteChanged();
-        DeleteProjectCommand.NotifyCanExecuteChanged();
-        _ = ReloadAsync();
-    }
-
-    partial void OnSelectedProjectDestinationChanged(ChatProjectFilter? value) =>
-        MoveSelectedChatCommand.NotifyCanExecuteChanged();
 
     partial void OnIsOpenChanged(bool value)
     {
@@ -340,61 +310,43 @@ public sealed partial class ChatListViewModel : ObservableObject
     private async Task ReloadAsync()
     {
         var chats = await _chats.ListChatsAsync(SearchText, CancellationToken.None);
-        if (SelectedProjectFilter is { IsAll: false } filter)
+        var projects = await _chats.ListProjectsAsync(CancellationToken.None);
+        var selectedId = SelectedItem?.Id ?? _session.Chat?.Id;
+        var expandedProjects = ProjectGroups
+            .Where(group => group.ProjectId is not null)
+            .ToDictionary(group => group.ProjectId!.Value, group => group.IsExpanded);
+        var unassignedExpanded = ProjectGroups.FirstOrDefault(group => group.ProjectId is null)?.IsExpanded ?? true;
+        _selectingFromSession = true;
+        ProjectGroups.Clear();
+
+        var unassigned = new ChatProjectGroupViewModel(null, "Ohne Projekt", isProject: false)
         {
-            chats = chats.Where(chat => chat.ProjectId == filter.ProjectId).ToList();
+            IsExpanded = unassignedExpanded,
+        };
+        ProjectGroups.Add(unassigned);
+
+        foreach (var project in projects)
+        {
+            var group = new ChatProjectGroupViewModel(project.Id, project.Name, isProject: true)
+            {
+                IsExpanded = expandedProjects.GetValueOrDefault(project.Id, true),
+            };
+            ProjectGroups.Add(group);
         }
 
-        var selectedId = SelectedItem?.Id ?? _session.Chat?.Id;
-        _selectingFromSession = true;
-        Items.Clear();
         foreach (var chat in chats)
         {
-            Items.Add(new ChatListItem(chat));
+            var group = chat.ProjectId is { } projectId
+                ? ProjectGroups.FirstOrDefault(candidate => candidate.ProjectId == projectId)
+                : unassigned;
+            (group ?? unassigned).Chats.Add(new ChatListItem(chat));
         }
 
-        SelectedItem = Items.FirstOrDefault(i => i.Id == selectedId);
+        SelectedItem = ProjectGroups.SelectMany(group => group.Chats).FirstOrDefault(i => i.Id == selectedId);
         _selectingFromSession = false;
         OnPropertyChanged(nameof(IsEmpty));
     }
 
     /// <summary>Ein Chat wurde neu angelegt oder hat einen Titel bekommen: nach oben und markieren.</summary>
-    private void OnChatSaved(ChatRecord chat)
-    {
-        if (SelectedProjectFilter is { IsAll: false } filter && chat.ProjectId != filter.ProjectId)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(SearchText))
-        {
-            _ = ReloadAsync();
-            return;
-        }
-
-        _selectingFromSession = true;
-        var item = Items.FirstOrDefault(i => i.Id == chat.Id);
-        if (item is null)
-        {
-            item = new ChatListItem(chat);
-            Items.Insert(0, item);
-        }
-        else
-        {
-            item.Chat = chat;
-            var index = Items.IndexOf(item);
-            if (index > 0)
-            {
-                Items.Move(index, 0);
-            }
-        }
-
-        if (_session.Chat?.Id == chat.Id)
-        {
-            SelectedItem = item;
-        }
-
-        _selectingFromSession = false;
-        OnPropertyChanged(nameof(IsEmpty));
-    }
+    private void OnChatSaved(ChatRecord chat) => _ = ReloadAsync();
 }
