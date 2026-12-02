@@ -6,6 +6,17 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ## [Unveröffentlicht]
 
+## [1.16.1] – 2026-12-02 – Projekte und Tool-Gruppen
+
+### Neu
+
+- **Projekte in der Chat-Liste:** Chats lassen sich in Projekten gruppieren (anlegen, umbenennen, löschen). Chats per Drag-and-drop in eine Projektgruppe ziehen, mit `+` an der Gruppe einen neuen Chat direkt im Projekt starten. Beim Löschen eines Projekts bleiben die Chats unter „Ohne Projekt“.
+- **Tools im +-Menü in drei Gruppen:** Sinne und Medien (Bild, Video, Szenen, Musik, Sprechen), Recherche (Websuche, Browser, Rechner), Gedächtnis (Gedächtnis, Dateien). Nichts wird mehr abgeschnitten.
+
+### Getestet
+
+- Unit-Tests: 732 grün, 2 übersprungen.
+
 ## [1.16.0] – 2026-12-01 – Tools im Chat, Mixer mit Stimmen und Musik, KI-Browser
 
 ### Neu
