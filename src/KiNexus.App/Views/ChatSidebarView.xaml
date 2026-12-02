@@ -39,6 +39,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -46,7 +47,7 @@
                     <TextBlock Text="Chats" VerticalAlignment="Center" FontFamily="{StaticResource Font.UiDisplay}" FontWeight="SemiBold" Margin="4,0,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Add}" Command="{Binding NewChatCommand}"
-                                ToolTip="Neuer Chat (Strg + N)" AutomationProperties.Name="Neuer Chat" />
+                                ToolTip="Neuer Chat; im ausgewählten Projekt, wenn ein Projekt gefiltert ist" AutomationProperties.Name="Neuer Chat" />
                         <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Sidebar}" Command="{Binding ToggleSidebarCommand}"
                                 ToolTip="Seitenleiste einklappen" AutomationProperties.Name="Seitenleiste einklappen" />
                     </StackPanel>
@@ -61,12 +62,20 @@
                             ToolTip="Projekt umbenennen" AutomationProperties.Name="Projekt umbenennen" />
                     <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" Command="{Binding DeleteProjectCommand}"
                             ToolTip="Projekt löschen; Chats bleiben erhalten" AutomationProperties.Name="Projekt löschen" />
-                    <Button Content="Hierher" Padding="8,4" Margin="4,0,0,0" Command="{Binding AssignSelectedChatToProjectCommand}"
-                            ToolTip="Ausgewählten Chat in dieses Projekt verschieben" AutomationProperties.Name="Chat hierher verschieben" />
                 </StackPanel>
+                <Grid Grid.Row="3" Margin="12,0,12,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox ItemsSource="{Binding ProjectDestinations}" SelectedItem="{Binding SelectedProjectDestination}"
+                              DisplayMemberPath="Name" AutomationProperties.Name="Zielprojekt zum Verschieben" />
+                    <Button Grid.Column="1" Content="Verschieben" Padding="8,4" Margin="6,0,0,0" Command="{Binding MoveSelectedChatCommand}"
+                            ToolTip="Ausgewählten Chat ins Zielprojekt verschieben" AutomationProperties.Name="Chat ins Zielprojekt verschieben" />
+                </Grid>
 
                 <!-- Suche, mit Platzhalter-Text, solange das Feld leer ist. -->
-                <Grid Grid.Row="3" Margin="12,0,12,8">
+                <Grid Grid.Row="4" Margin="12,0,12,8">
                     <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="30,6,8,6"
                              AutomationProperties.Name="Chats suchen" />
                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Text="{x:Static app:Glyphs.Search}" HorizontalAlignment="Left"
@@ -85,7 +94,7 @@
                     </TextBlock>
                 </Grid>
 
-                <ListBox Grid.Row="4" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Card}"
+                <ListBox Grid.Row="5" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Card}"
                          ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Padding="8,0,8,8"
                          AutomationProperties.Name="Chat-Liste" KeyDown="OnListKeyDown">
                     <ListBox.ItemTemplate>
@@ -128,7 +137,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Grid.Row="4" Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
+                <TextBlock Grid.Row="5" Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
                            Text="Keine Chats in dieser Ansicht."
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
             </Grid>

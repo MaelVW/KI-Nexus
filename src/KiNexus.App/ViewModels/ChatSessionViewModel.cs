@@ -29,6 +29,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
     private readonly ILogger<ChatSessionViewModel> _logger;
     private CancellationTokenSource? _turn;
     private CancellationTokenSource? _titleGeneration;
+    private long? _pendingProjectId;
 
     public ChatSessionViewModel(
         ChatService chats, EngineManager engines, ISettingsService settings, IDialogService dialogs,
@@ -114,9 +115,10 @@ public sealed partial class ChatSessionViewModel : ObservableObject
 
     // ------------------------------------------------------------------ Chat öffnen
 
-    public void StartNewChat()
+    public void StartNewChat(long? projectId = null)
     {
         CancelTitleGeneration();
+        _pendingProjectId = projectId;
         Chat = null;
         Messages.Clear();
         ResetTransientState();
@@ -135,6 +137,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         }
 
         CancelTitleGeneration();
+        _pendingProjectId = null;
         var chat = await _chats.GetChatAsync(chatId, CancellationToken.None);
         if (chat is null)
         {
@@ -467,6 +470,13 @@ public sealed partial class ChatSessionViewModel : ObservableObject
                 Chat = await _chats.UpdateChatAsync(Chat with { VoiceMode = mode.ToString() }, CancellationToken.None);
                 _pendingVoiceMode = null;
             }
+
+            if (_pendingProjectId is { } projectId)
+            {
+                Chat = await _chats.UpdateChatAsync(Chat with { ProjectId = projectId }, CancellationToken.None);
+            }
+
+            _pendingProjectId = null;
 
             if (SelectedToolNames().Count > 0)
             {

@@ -40,7 +40,7 @@ public sealed partial class ChatListItem(ChatRecord chat) : ObservableObject
     }
 }
 
-public sealed record ChatProjectFilter(long? ProjectId, string Name, bool IsAll = false);
+public sealed record ChatProjectFilter(long? ProjectId, string Name, bool IsAll = false, bool IsPrompt = false);
 
 /// <summary>
 /// Die einklappbare Seitenleiste mit allen Chats: neu, umbenennen, löschen, suchen (Bauplan 8.2).
@@ -66,11 +66,13 @@ public sealed partial class ChatListViewModel : ObservableObject
 
     public ObservableCollection<ChatListItem> Items { get; } = [];
     public ObservableCollection<ChatProjectFilter> ProjectFilters { get; } = [];
+    public ObservableCollection<ChatProjectFilter> ProjectDestinations { get; } = [];
 
     [ObservableProperty] private ChatListItem? _selectedItem;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private ChatProjectFilter? _selectedProjectFilter;
+    [ObservableProperty] private ChatProjectFilter? _selectedProjectDestination;
 
     public bool IsEmpty => Items.Count == 0;
 
@@ -93,11 +95,10 @@ public sealed partial class ChatListViewModel : ObservableObject
     [RelayCommand]
     private void NewChat()
     {
-        SelectedProjectFilter = ProjectFilters.FirstOrDefault(f => f.IsAll);
         _selectingFromSession = true;
         SelectedItem = null;
         _selectingFromSession = false;
-        _session.StartNewChat();
+        _session.StartNewChat(SelectedProjectFilter is { IsAll: false } filter ? filter.ProjectId : null);
     }
 
     [RelayCommand]
@@ -178,7 +179,9 @@ public sealed partial class ChatListViewModel : ObservableObject
         }
 
         var project = await _chats.CreateProjectAsync(name.Trim(), CancellationToken.None);
-        await ReloadProjectFiltersAsync(project.Id);
+        var currentFilter = SelectedProjectFilter;
+        await ReloadProjectFiltersAsync(currentFilter?.ProjectId, preserveFilter: currentFilter is not null);
+        SelectedProjectDestination = ProjectDestinations.First(filter => filter.ProjectId == project.Id);
     }
 
     [RelayCommand(CanExecute = nameof(CanEditSelectedProject))]
@@ -218,16 +221,16 @@ public sealed partial class ChatListViewModel : ObservableObject
         await ReloadAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanAssignSelectedChatToProject))]
-    private async Task AssignSelectedChatToProjectAsync()
+    [RelayCommand(CanExecute = nameof(CanMoveSelectedChat))]
+    private async Task MoveSelectedChatAsync()
     {
-        if (SelectedItem is not { } item || SelectedProjectFilter is not { IsAll: false } filter)
+        if (SelectedItem is not { } item || SelectedProjectDestination is not { IsPrompt: false } destination)
         {
             return;
         }
 
         var chatId = item.Id;
-        var updated = await _chats.UpdateChatAsync(item.Chat with { ProjectId = filter.ProjectId }, CancellationToken.None);
+        var updated = await _chats.UpdateChatAsync(item.Chat with { ProjectId = destination.ProjectId }, CancellationToken.None);
         item.Chat = updated;
         if (_session.Chat?.Id == updated.Id)
         {
@@ -240,11 +243,17 @@ public sealed partial class ChatListViewModel : ObservableObject
 
     private bool CanEditSelectedProject() => SelectedProjectFilter is { IsAll: false, ProjectId: not null };
 
-    private bool CanAssignSelectedChatToProject() => SelectedItem is not null && SelectedProjectFilter is { IsAll: false };
+    private bool CanMoveSelectedChat() =>
+        SelectedItem is { } item
+        && SelectedProjectDestination is { IsPrompt: false } destination
+        && item.Chat.ProjectId != destination.ProjectId;
 
-    private async Task ReloadProjectFiltersAsync(long? selectProjectId = null)
+    private async Task ReloadProjectFiltersAsync(long? selectProjectId = null, bool preserveFilter = false)
     {
         var projects = await _chats.ListProjectsAsync(CancellationToken.None);
+        var oldFilter = SelectedProjectFilter;
+        var selectedDestinationId = SelectedProjectDestination?.ProjectId;
+        var hadDestination = SelectedProjectDestination is { IsPrompt: false };
         ProjectFilters.Clear();
         ProjectFilters.Add(new ChatProjectFilter(null, "Alle Projekte", IsAll: true));
         ProjectFilters.Add(new ChatProjectFilter(null, "Ohne Projekt"));
@@ -253,14 +262,28 @@ public sealed partial class ChatListViewModel : ObservableObject
             ProjectFilters.Add(new ChatProjectFilter(project.Id, project.Name));
         }
 
-        SelectedProjectFilter = selectProjectId is not null
-            ? ProjectFilters.FirstOrDefault(filter => filter.ProjectId == selectProjectId)
-            : ProjectFilters.FirstOrDefault(filter => filter.IsAll);
+        ProjectDestinations.Clear();
+        var prompt = new ChatProjectFilter(null, "Zielprojekt wählen …", IsPrompt: true);
+        ProjectDestinations.Add(prompt);
+        ProjectDestinations.Add(new ChatProjectFilter(null, "Ohne Projekt"));
+        foreach (var project in projects)
+        {
+            ProjectDestinations.Add(new ChatProjectFilter(project.Id, project.Name));
+        }
+
+        SelectedProjectDestination = hadDestination
+            ? ProjectDestinations.FirstOrDefault(filter => !filter.IsPrompt && filter.ProjectId == selectedDestinationId) ?? prompt
+            : prompt;
+        SelectedProjectFilter = preserveFilter && oldFilter is not null
+            ? ProjectFilters.FirstOrDefault(filter => filter.ProjectId == oldFilter.ProjectId && filter.IsAll == oldFilter.IsAll)
+            : selectProjectId is not null
+                ? ProjectFilters.FirstOrDefault(filter => filter.ProjectId == selectProjectId)
+                : ProjectFilters.FirstOrDefault(filter => filter.IsAll);
     }
 
     partial void OnSelectedItemChanged(ChatListItem? value)
     {
-        AssignSelectedChatToProjectCommand.NotifyCanExecuteChanged();
+        MoveSelectedChatCommand.NotifyCanExecuteChanged();
         RenameProjectCommand.NotifyCanExecuteChanged();
         DeleteProjectCommand.NotifyCanExecuteChanged();
 
@@ -288,9 +311,11 @@ public sealed partial class ChatListViewModel : ObservableObject
     {
         RenameProjectCommand.NotifyCanExecuteChanged();
         DeleteProjectCommand.NotifyCanExecuteChanged();
-        AssignSelectedChatToProjectCommand.NotifyCanExecuteChanged();
         _ = ReloadAsync();
     }
+
+    partial void OnSelectedProjectDestinationChanged(ChatProjectFilter? value) =>
+        MoveSelectedChatCommand.NotifyCanExecuteChanged();
 
     partial void OnIsOpenChanged(bool value)
     {
