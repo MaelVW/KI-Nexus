@@ -78,6 +78,8 @@ Für 8 GB VRAM kommen kleine bis mittlere Bildmodelle als GGUF in Frage. Grösse
 
 ### 2.2 Trainingsdaten mit einer KI erzeugen (T2)
 
+> **Nie gebaut. Ersetzt durch Etappe N6 in [Bauplan-Module.md](Bauplan-Module.md)** (dort ausführlicher, auch mit Wissen als Quelle). Der Text hier bleibt nur zur Geschichte.
+
 Gleiches Prinzip wie „Prompt verbessern“ beim Video: Eine KI aus der Kopfleiste (am besten eine grosse, z.B. Mael-KI mit Gemma 4) schreibt Beispiele.
 
 - **Aus einer Beschreibung:** z.B. „Sie heisst Nexi, antwortet freundlich auf Schweizerdeutsch und endet mit ‚Gruss, Nexi.‘“. Daraus macht die KI 10–50 Frage-Antwort-Paare.

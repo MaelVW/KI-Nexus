@@ -35,6 +35,9 @@ Stand: 2. Dezember 2026. Mael hat Reihenfolge und Auswahl festgelegt.
 | **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 📝 als Nächstes |
 | **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 📝 |
 | **N5** | Texterkennung | Fotos, Scans, Handschrift zu Text, auch für Wissen | 📝 |
+| **N6** | Trainingsset mit KI | Im Training-Tab lässt eine KI Beispiele erzeugen, mit Vorschau | 📝 (Wunsch von Mael, 2.12.2026) |
+
+Wer baut: N3 macht zuerst eine andere KI (oder später Claude). Die Reihenfolge N3 → N4 → N5 → N6 gilt weiter. Will Mael N6 früher, geht das: N6 hängt von nichts anderem ab.
 
 ### N1 – Wissen (RAG) 🔧
 
@@ -111,6 +114,35 @@ Ursprünglicher Plan:
 
 **Tests:** OCR-Schnittstelle mit Fake, gescanntes PDF im Wissen (Fake-OCR), Belegfelder. Echter Lauf mit einem Testbild (`KINEXUS_OCR_TEST=1`).
 **Prüfliste:** Foto eines Belegs, eine Handschrift-Notiz, ein gescanntes PDF in einem Wissensordner, danach Frage im Chat.
+
+### N6 – Trainingsset mit einer KI erzeugen 📝
+
+**Ziel:** Im Training-Tab schreibt eine KI die Trainingsbeispiele (Frage-Antwort-Paare), statt dass man alle von Hand tippt. Grundlage ist der nie gebaute Plan T2 in [Bauplan-Bild-und-Szenen.md](Bauplan-Bild-und-Szenen.md), Kapitel 2.2. Diese Etappe ersetzt ihn.
+
+**Ausgangslage (heute):** `src/KiNexus.App/ViewModels/TrainingViewModel.cs` und `Views/TrainingView.xaml` haben eine Liste von Beispielen, gespeichert in `data/training/datensatz.jsonl`. Import von JSONL über `Core/Training/TrainingDataset.cs` (`ParseLine` liest viele Formate tolerant). Training über `python/training/train.py`, Versionen über `TrainingHistory` ([06-Training.md](06-Training.md)).
+
+**Bauen:**
+- **Knopf „Mit KI erzeugen …“** im Training-Tab neben „JSONL importieren“. Öffnet einen Bereich (kein verschachteltes Popup, siehe Regeln) mit:
+  - **Schreibende KI:** Auswahl aus den KIs (Standard: die grösste geladene oder die Kopf-KI). Hinweis, dass grössere KIs bessere Beispiele schreiben.
+  - **Quelle**, eine von vier:
+    1. *Beschreibung:* z.B. „Sie heisst Nexi, antwortet freundlich auf Schweizerdeutsch und endet mit ‚Gruss, Nexi.‘“
+    2. *Text einfügen:* Unterlagen, aus denen Fragen und Antworten werden (z.B. Schulstoff).
+    3. *Aus Wissen (N1):* einen Wissensordner oder einzelne Dateien wählen. Die Stücke aus `data/wissen.db` werden der Reihe nach als Text-Quelle benutzt, die Quelle (Datei, Seite) wird beim Beispiel gemerkt.
+    4. *Bestehende verbessern:* die gewählten Beispiele besser schreiben oder dieselbe Frage auf mehrere Arten stellen (mehr Abwechslung).
+  - **Anzahl** (10–200), **Sprache/Stil** (frei, z.B. „Schweizerdeutsch, kurz“), optional ein **Systemprompt**, der mit ins Beispiel kommt (`messages` mit system/user/assistant).
+- **Erzeugen:** `Core/Training/TrainingDataGenerator.cs`:
+  - In Teilen zu je 10 Beispielen. Pro Teil eine Anfrage an die gewählte KI mit **JSON-Schema** (`ChatRequest.ResponseSchema`, llama.cpp `json_schema`): `{"beispiele":[{"frage":…,"antwort":…}]}`. Ohne Schema (Ollama alt) tolerant lesen mit `TrainingDataset.ParseLine`.
+  - Die bisher erzeugten Fragen gehen gekürzt in die nächste Anfrage („diese gibt es schon, mach andere“), damit es nicht doppelt wird. Doppelte und fast gleiche (gleiche Frage nach Normalisieren) fallen weg.
+  - Fortschritt („Teil 3 von 5“), Abbrechen jederzeit, Fehler eines Teils überspringen und melden.
+  - Vorbild für das Laden und Entladen der KI: `Core/Video/VideoPromptWriter.cs`. Vor dem Training wird das Chat-Modell wie heute entladen.
+- **Vorschau ist Pflicht:** Die erzeugten Beispiele kommen in eine eigene Liste, nicht direkt in den Datensatz. Pro Beispiel: behalten (Häkchen, Standard an), ändern (Textfelder), verwerfen. Knöpfe „Alle behalten“, „Ausgewählte übernehmen“. Erst dann in `datensatz.jsonl`.
+- **Qualität sichtbar machen:** Pro Teil kurz anzeigen, wie viele doppelt oder leer waren. Warnung, wenn die schreibende KI dieselbe ist wie die, die trainiert wird (sie lernt dann nur, was sie schon kann).
+- Speichern der Einstellungen des Generators (letzte KI, Anzahl, Stil) in `AppSettings` (neue Klasse `TrainingSettings`).
+
+**Ehrliche Grenze (in die Doku):** Die Beispiele sind nur so gut wie die schreibende KI. Ein falsches Beispiel lernt die neue KI mit. Darum die Vorschau. Neues Wissen lernt ein LoRA mit wenigen Beispielen kaum (siehe [06-Training.md](06-Training.md)), für Wissen ist N1 besser.
+
+**Tests:** Generator mit `FakeBackend` (Antworten in Teilen, kaputtes JSON, Doppelte, Abbrechen), Quelle „Aus Wissen“ mit Fake-Wissen, Übernahme nur der behaltenen Beispiele.
+**Prüfliste für Mael:** Training-Tab → „Mit KI erzeugen“ → Beschreibung „Sie heisst Nexi …“, 20 Beispiele mit seiner grössten KI. Vorschau: 5 verwerfen, 1 ändern, übernehmen. Damit eine neue KI trainieren und im Chat fragen „Wie heisst du?“. Dazu einmal „Aus Wissen“ mit einem PDF. Kontrast und Klicks in der Vorschau-Liste prüfen.
 
 ---
 
