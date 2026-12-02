@@ -95,6 +95,26 @@ public class ChatRepositoryTests
     }
 
     [Fact]
+    public async Task Projects_CanBeAssignedRenamedAndDeletedWithoutDeletingChats()
+    {
+        using var temp = new TempDirectory();
+        var repo = await CreateInitializedAsync(temp);
+        var chat = await repo.CreateChatAsync(null, false, Ct);
+        var project = await repo.CreateProjectAsync("Arbeit", Ct);
+
+        await repo.UpdateChatAsync(chat with { ProjectId = project.Id }, Ct);
+        Assert.Equal(project.Id, (await repo.GetChatAsync(chat.Id, Ct))!.ProjectId);
+
+        await repo.UpdateProjectAsync(project with { Name = "Privat" }, Ct);
+        Assert.Equal("Privat", Assert.Single(await repo.ListProjectsAsync(Ct)).Name);
+
+        await repo.DeleteProjectAsync(project.Id, Ct);
+        Assert.Empty(await repo.ListProjectsAsync(Ct));
+        Assert.Null((await repo.GetChatAsync(chat.Id, Ct))!.ProjectId);
+        SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
     public async Task DeleteMessagesFrom_KeepsEarlierMessages()
     {
         using var temp = new TempDirectory();

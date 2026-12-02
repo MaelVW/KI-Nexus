@@ -184,7 +184,7 @@ Das Hauptfenster gibt dem Create-Hub über `IChatShell.OpenChatWith(ki)` die Mö
 
 | Klasse | Projekt | Aufgabe |
 |---|---|---|
-| `ChatRepository` | Core | Speichert Chats und Nachrichten in `data/chats.db` (SQLite), mit Migrationen. |
+| `ChatRepository` | Core | Speichert Chats, Nachrichten und Projekte in `data/chats.db` (SQLite), mit Migrationen. |
 | `ChatService` | Core | Steuert eine Frage: speichern, Kontext prüfen, streamen, Antwort speichern. Neu erzeugen, bearbeiten, Titel. |
 | `ContextBudget` | Core | Passt den Verlauf in den Kontext. Die ältesten Nachrichten fallen weg, Systemprompt bleibt. |
 | `ChatTitles` | Core | Titel aus den ersten Wörtern oder vom Modell (aufgeräumt, „ß“ → „ss“). |
@@ -192,7 +192,7 @@ Das Hauptfenster gibt dem Create-Hub über `IChatShell.OpenChatWith(ki)` die Mö
 | `AttachmentStore` | Core | Bilder nach `data/attachments/<chat-id>/` kopieren und beim Löschen entfernen. |
 | `ChatSessionViewModel` | App | Der offene Chat. Simpel und Terminal zeigen beide **diesen** einen Chat, darum bleibt der Verlauf beim Stilwechsel gleich. |
 | `MessageViewModel` | App | Eine Nachricht für die Anzeige (Text, Gedanken, Statistik, Bewertung). |
-| `ChatListViewModel` | App | Seitenleiste: Chats laden, suchen, neu, umbenennen, löschen. |
+| `ChatListViewModel` | App | Seitenleiste: Chats suchen und verwalten, nach Projekten filtern und zuordnen. |
 | `TerminalViewModel` | App | Terminal-Stil: Befehle, Schreibmaschinen-Effekt, Eingabe-Verlauf. |
 | `KiReadinessViewModel` | App | Hinweis-Balken „Modell fehlt“ / „Ollama läuft nicht“ mit Import aus Ollama. |
 | `MarkdownRenderer`, `MarkdownView` | App | Markdown (Markdig) → WPF-Dokument. Zwei Varianten: Blase und Terminal. |

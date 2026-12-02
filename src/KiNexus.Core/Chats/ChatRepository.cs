@@ -15,6 +15,10 @@ public interface IChatRepository
     Task<IReadOnlyList<ChatRecord>> ListChatsAsync(string? search, CancellationToken ct);
     Task UpdateChatAsync(ChatRecord chat, CancellationToken ct);
     Task DeleteChatAsync(long chatId, CancellationToken ct);
+    Task<IReadOnlyList<ChatProject>> ListProjectsAsync(CancellationToken ct);
+    Task<ChatProject> CreateProjectAsync(string name, CancellationToken ct);
+    Task UpdateProjectAsync(ChatProject project, CancellationToken ct);
+    Task DeleteProjectAsync(long projectId, CancellationToken ct);
     Task<IReadOnlyList<MessageRecord>> GetMessagesAsync(long chatId, CancellationToken ct);
     Task<MessageRecord> AddMessageAsync(MessageRecord message, CancellationToken ct);
     Task SetRatingAsync(long messageId, int? rating, CancellationToken ct);
@@ -95,6 +99,15 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         ALTER TABLE chats ADD COLUMN summary TEXT NOT NULL DEFAULT '';
         ALTER TABLE chats ADD COLUMN summary_until INTEGER NOT NULL DEFAULT 0;
         """,
+        // Version 4: Chats lassen sich in benannte Projekte einteilen.
+        """
+        CREATE TABLE chat_projects (
+            id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL
+        );
+        ALTER TABLE chats ADD COLUMN project_id INTEGER REFERENCES chat_projects(id) ON DELETE SET NULL;
+        CREATE INDEX ix_chats_project ON chats(project_id);
+        """,
     ];
 
     private readonly string _connectionString = new SqliteConnectionStringBuilder
@@ -150,7 +163,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until FROM chats WHERE id = $id;";
+        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until, project_id FROM chats WHERE id = $id;";
         command.Parameters.AddWithValue("$id", chatId);
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadChat(reader) : null;
@@ -161,7 +174,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until FROM chats";
+        command.CommandText = "SELECT id, title, ki_id, created_at, updated_at, think_enabled, voice_mode, tools, summary, summary_until, project_id FROM chats";
         if (!string.IsNullOrWhiteSpace(search))
         {
             command.CommandText += """
@@ -188,12 +201,13 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         await using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE chats SET title = $title, ki_id = $ki, updated_at = $updated, think_enabled = $think, voice_mode = $voice, tools = $tools,
-                summary = $summary, summary_until = $summaryUntil
+                summary = $summary, summary_until = $summaryUntil, project_id = $project
             WHERE id = $id;
             """;
         command.Parameters.AddWithValue("$tools", string.Join(',', chat.Tools));
         command.Parameters.AddWithValue("$summary", chat.Summary);
         command.Parameters.AddWithValue("$summaryUntil", chat.SummaryUntil);
+        command.Parameters.AddWithValue("$project", Db(chat.ProjectId));
         command.Parameters.AddWithValue("$id", chat.Id);
         command.Parameters.AddWithValue("$title", chat.Title);
         command.Parameters.AddWithValue("$ki", (object?)chat.KiId ?? DBNull.Value);
@@ -210,6 +224,50 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         // Die Nachrichten löscht SQLite mit (ON DELETE CASCADE).
         command.CommandText = "DELETE FROM chats WHERE id = $id;";
         command.Parameters.AddWithValue("$id", chatId);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ChatProject>> ListProjectsAsync(CancellationToken ct)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, name FROM chat_projects ORDER BY name COLLATE NOCASE, id;";
+        var projects = new List<ChatProject>();
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            projects.Add(new ChatProject(reader.GetInt64(0), reader.GetString(1)));
+        }
+
+        return projects;
+    }
+
+    public async Task<ChatProject> CreateProjectAsync(string name, CancellationToken ct)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO chat_projects (name) VALUES ($name); SELECT last_insert_rowid();";
+        command.Parameters.AddWithValue("$name", name);
+        var id = (long)(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
+        return new ChatProject(id, name);
+    }
+
+    public async Task UpdateProjectAsync(ChatProject project, CancellationToken ct)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE chat_projects SET name = $name WHERE id = $id;";
+        command.Parameters.AddWithValue("$name", project.Name);
+        command.Parameters.AddWithValue("$id", project.Id);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task DeleteProjectAsync(long projectId, CancellationToken ct)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM chat_projects WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", projectId);
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -398,6 +456,7 @@ public sealed class ChatRepository(string databasePath, ILogger<ChatRepository> 
         Tools = r.GetString(7).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         Summary = r.GetString(8),
         SummaryUntil = r.GetInt64(9),
+        ProjectId = r.IsDBNull(10) ? null : r.GetInt64(10),
     };
 
     private static MessageRecord ReadMessage(SqliteDataReader r) => new()

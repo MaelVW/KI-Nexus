@@ -37,6 +37,8 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -50,8 +52,21 @@
                     </StackPanel>
                 </Grid>
 
+                <ComboBox Grid.Row="1" Margin="12,0,12,6" ItemsSource="{Binding ProjectFilters}" SelectedItem="{Binding SelectedProjectFilter}"
+                          DisplayMemberPath="Name" AutomationProperties.Name="Projektfilter" />
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,8,6">
+                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Add}" Command="{Binding CreateProjectCommand}"
+                            ToolTip="Projekt erstellen" AutomationProperties.Name="Projekt erstellen" />
+                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Rename}" Command="{Binding RenameProjectCommand}"
+                            ToolTip="Projekt umbenennen" AutomationProperties.Name="Projekt umbenennen" />
+                    <Button Style="{StaticResource Button.Icon}" Content="{x:Static app:Glyphs.Delete}" Command="{Binding DeleteProjectCommand}"
+                            ToolTip="Projekt löschen; Chats bleiben erhalten" AutomationProperties.Name="Projekt löschen" />
+                    <Button Content="Hierher" Padding="8,4" Margin="4,0,0,0" Command="{Binding AssignSelectedChatToProjectCommand}"
+                            ToolTip="Ausgewählten Chat in dieses Projekt verschieben" AutomationProperties.Name="Chat hierher verschieben" />
+                </StackPanel>
+
                 <!-- Suche, mit Platzhalter-Text, solange das Feld leer ist. -->
-                <Grid Grid.Row="1" Margin="12,0,12,8">
+                <Grid Grid.Row="3" Margin="12,0,12,8">
                     <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="30,6,8,6"
                              AutomationProperties.Name="Chats suchen" />
                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Text="{x:Static app:Glyphs.Search}" HorizontalAlignment="Left"
@@ -70,7 +85,7 @@
                     </TextBlock>
                 </Grid>
 
-                <ListBox Grid.Row="2" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Card}"
+                <ListBox Grid.Row="4" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Card}"
                          ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Padding="8,0,8,8"
                          AutomationProperties.Name="Chat-Liste" KeyDown="OnListKeyDown">
                     <ListBox.ItemTemplate>
@@ -113,8 +128,8 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Grid.Row="2" Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
-                           Text="Noch keine Chats. Stell rechts eine Frage, dann erscheint der Chat hier."
+                <TextBlock Grid.Row="4" Margin="20" TextWrapping="Wrap" Style="{StaticResource Text.Hint}" TextAlignment="Center"
+                           Text="Keine Chats in dieser Ansicht."
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
         </Grid>

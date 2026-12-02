@@ -23,10 +23,14 @@ public sealed record ChatRecord(
     /// <summary>Nachrichten bis zu dieser Id stecken in <see cref="Summary"/> und gehen nicht mehr ans Modell (bleiben aber sichtbar).</summary>
     public long SummaryUntil { get; init; }
 
+    public long? ProjectId { get; init; }
+
     public bool IsCompacted => SummaryUntil > 0 && Summary.Length > 0;
 
     public bool HasDefaultTitle => Title == DefaultTitle;
 }
+
+public sealed record ChatProject(long Id, string Name);
 
 /// <summary>Eine Nachricht in einem Chat (Tabelle "messages").</summary>
 public sealed record MessageRecord

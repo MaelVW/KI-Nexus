@@ -63,6 +63,14 @@ public sealed class ChatService(
 
     public Task<IReadOnlyList<MessageRecord>> GetMessagesAsync(long chatId, CancellationToken ct) => repository.GetMessagesAsync(chatId, ct);
 
+    public Task<IReadOnlyList<ChatProject>> ListProjectsAsync(CancellationToken ct) => repository.ListProjectsAsync(ct);
+
+    public Task<ChatProject> CreateProjectAsync(string name, CancellationToken ct) => repository.CreateProjectAsync(name, ct);
+
+    public Task UpdateProjectAsync(ChatProject project, CancellationToken ct) => repository.UpdateProjectAsync(project, ct);
+
+    public Task DeleteProjectAsync(long projectId, CancellationToken ct) => repository.DeleteProjectAsync(projectId, ct);
+
     public Task SetRatingAsync(long messageId, int? rating, CancellationToken ct) => repository.SetRatingAsync(messageId, rating, ct);
 
     public async Task<ChatRecord> UpdateChatAsync(ChatRecord chat, CancellationToken ct)

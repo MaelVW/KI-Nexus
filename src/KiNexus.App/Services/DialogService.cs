@@ -27,6 +27,9 @@ public interface IDialogService
     /// <summary>Fragt nach, z.B. vor dem Löschen. True = bestätigt.</summary>
     bool Confirm(string title, string message, string confirmText);
 
+    /// <summary>Fragt nach einer kurzen Texteingabe. Null, wenn abgebrochen.</summary>
+    string? AskText(string title, string prompt, string initialValue);
+
     /// <summary>Lässt GGUF-Dateien wählen (Modell und optional mmproj). Leer, wenn abgebrochen.</summary>
     IReadOnlyList<string> PickGgufFiles();
 
@@ -79,6 +82,12 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
     {
         var dialog = new ConfirmDialog(title, message, confirmText) { Owner = Application.Current.MainWindow };
         return dialog.ShowDialog() == true;
+    }
+
+    public string? AskText(string title, string prompt, string initialValue)
+    {
+        var dialog = new TextInputDialog(title, prompt, initialValue) { Owner = Application.Current.MainWindow };
+        return dialog.ShowDialog() == true ? dialog.InputText : null;
     }
 
     public IReadOnlyList<string> PickGgufFiles()

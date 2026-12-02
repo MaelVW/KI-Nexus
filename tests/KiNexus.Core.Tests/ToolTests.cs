@@ -492,16 +492,17 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Migration_FromVersion2_AddsSummary_AndKeepsChats()
+    public async Task Migration_FromVersion2_AddsSummaryAndProjects_AndKeepsChats()
     {
-        // Maels chats.db war schon auf Version 2 (Tools), bevor es die Zusammenfassung gab.
+        // Simulate the released version-2 schema before summary and project migrations.
         await _repository.InitializeAsync(Ct);
         var chat = await _repository.CreateChatAsync("test", false, Ct);
         await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_temp.Combine("chats.db")}"))
         {
             await connection.OpenAsync(Ct);
             await using var command = connection.CreateCommand();
-            command.CommandText = "ALTER TABLE chats DROP COLUMN summary_until; ALTER TABLE chats DROP COLUMN summary; PRAGMA user_version = 2;";
+            command.CommandText = "DROP INDEX ix_chats_project; ALTER TABLE chats DROP COLUMN project_id; DROP TABLE chat_projects; "
+                                  + "ALTER TABLE chats DROP COLUMN summary_until; ALTER TABLE chats DROP COLUMN summary; PRAGMA user_version = 2;";
             await command.ExecuteNonQueryAsync(Ct);
         }
 
@@ -512,6 +513,12 @@ public sealed class ToolTests : IDisposable
         var chats = await reopened.ListChatsAsync(null, Ct);
         Assert.Equal(chat.Id, Assert.Single(chats).Id);
         Assert.False(chats[0].IsCompacted);
+        await using var verify = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_temp.Combine("chats.db")}");
+        await verify.OpenAsync(Ct);
+        await using var versionCommand = verify.CreateCommand();
+        versionCommand.CommandText = "PRAGMA user_version;";
+        Assert.Equal((long)ChatRepository.LatestVersion, await versionCommand.ExecuteScalarAsync(Ct));
+        Assert.Empty(await reopened.ListProjectsAsync(Ct));
     }
 
     [Fact]
