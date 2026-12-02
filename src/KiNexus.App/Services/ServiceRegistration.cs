@@ -7,6 +7,7 @@ using KiNexus.Core.Chats;
 using KiNexus.Core.Inference;
 using KiNexus.Core.IO;
 using KiNexus.Core.Kis;
+using KiNexus.Core.Knowledge;
 using KiNexus.Core.Models;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Processes;
@@ -16,6 +17,7 @@ using KiNexus.Core.Tools;
 using KiNexus.Core.Video;
 using KiNexus.Engines;
 using KiNexus.Engines.HuggingFace;
+using KiNexus.Engines.Knowledge;
 using KiNexus.Engines.LlamaCpp;
 using KiNexus.Engines.Ollama;
 using KiNexus.Engines.OpenWebUi;
@@ -288,6 +290,17 @@ public static class ServiceRegistration
             return new BrowserTool(provider.GetRequiredService<IBrowserSession>(), ki => engines.SupportsImagesAsync(ki, CancellationToken.None),
                 () => Settings(provider).Tools.MaxSteps, () => DateTime.Now);
         });
+        // Wissen (Bauplan Module N1): eigene Dokumente durchsuchen, Index in data\wissen.db.
+        services.AddSingleton(provider => new LlamaEmbeddingService(() => new EmbeddingOptions(
+                ServerExe: Path.Combine(paths.Resolve(Settings(provider).Paths.Engines), "llama.cpp", "llama-server.exe"),
+                ModelFolder: Path.Combine(paths.Resolve(Settings(provider).Paths.Models), "wissen"),
+                EmbeddingPort: Settings(provider).Ports.KnowledgeEmbedding,
+                RerankPort: Settings(provider).Ports.KnowledgeRerank,
+                LogFolder: paths.LogsDirectory),
+            provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<LlamaEmbeddingService>>()));
+        services.AddSingleton(provider => new KnowledgeBase(new KnowledgeStore(Path.Combine(paths.DataDirectory, "wissen.db")),
+            provider.GetRequiredService<LlamaEmbeddingService>(), () => Settings(provider).Tools.KnowledgeFolders));
+        services.AddSingleton<ITool>(provider => new KnowledgeTool(provider.GetRequiredService<KnowledgeBase>(), () => Settings(provider).Tools.MaxSteps));
         services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
         services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));

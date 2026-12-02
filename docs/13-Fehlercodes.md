@@ -13,7 +13,7 @@ Jeder Fehler steht auch in `data\logs\installation.log` (Datum, Code, Details; b
 | Installation und Update | KN-200 bis KN-204 |
 | llama.cpp (die KI-Engine) | KN-300 bis KN-310 |
 | uv (Python-Werkzeug) | KN-400 |
-| Zusatzfunktionen (Sprache, Training, Video) | KN-500 bis KN-520 |
+| Zusatzfunktionen (Sprache, Training, Video, Stimmen, Wissen) | KN-500 bis KN-540 |
 | Sonstiges | KN-900 |
 
 Für Skripte und KI-Assistenten: Der Exit-Code ist die Zahl aus dem Fehlercode (KN-101 → 101). Mit `-NoPopup` oder `KINEXUS_NOPOPUP=1` erscheint keine Meldung, nur Text.
@@ -177,6 +177,13 @@ Häufig: Internet weg (Python-Pakete, Whisper- und Piper-Modelle werden geladen)
 - „Das Modell konnte nicht geladen werden“: Internet prüfen und nochmals starten, der Download geht dort weiter (Hugging Face bricht manchmal ab).
 - „uv sync ist fehlgeschlagen“: Speicherplatz prüfen (PyTorch ist gross), nochmals starten.
 - Keine NVIDIA-Karte: Das ist kein Fehler. Chatterbox läuft dann auf dem Prozessor (Schalter im Stimmen-Tab ausschalten).
+
+## KN-540
+
+**Einrichtung von Wissen fehlgeschlagen** (`scripts\setup-wissen.ps1`, ca. 1.3 GB).
+
+- „Das Modell konnte nicht geladen werden“: Internet prüfen und nochmals starten.
+- „Prüfsumme stimmt nicht“: Download war unvollständig. Nochmals starten.
 
 ## KN-900
 

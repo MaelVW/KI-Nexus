@@ -16,7 +16,7 @@ Reihenfolge:
 
 | Etappe | Modul | Was es kann | Womit (vorläufig) | Status |
 |---|---|---|---|---|
-| **N1** | Wissen (RAG) | Ordner mit PDFs, Notizen und Code einlesen. Die KI antwortet mit Quellen daraus. Als Tool „wissen“ im Chat und als Wissensordner pro KI | Kleines Embedding-Modell (z.B. Qwen3-Embedding 0.6B oder bge-m3, als GGUF über llama.cpp `--embedding`), Reranker, Index in SQLite | geplant |
+| **N1** | Wissen (RAG) | Ordner mit PDFs, Notizen und Code einlesen. Die KI antwortet mit Quellen daraus. Als Tool „wissen“ im Chat und als Wissensordner pro KI | Kleines Embedding-Modell (z.B. Qwen3-Embedding 0.6B oder bge-m3, als GGUF über llama.cpp `--embedding`), Reranker, Index in SQLite | 🔧 gebaut, Abnahme offen ([19-Wissen.md](19-Wissen.md)) |
 | **N2** | Code ausführen | Die KI rechnet, wertet Tabellen (CSV, Excel) aus und zeichnet Diagramme mit echtem Python. Ergebnis und Bilder kommen in den Chat | Eigene uv-Umgebung `python/code`, Sandbox: nur Arbeitsordner, kein Netz, Zeitlimit, Prozess wird danach beendet | geplant |
 | **N3** | Bildbearbeitung | Hintergrund entfernen, hochskalieren, Stellen ersetzen (Inpainting). Im Studio (Bild) und als Tool im Chat | BiRefNet/RMBG, Real-ESRGAN, Inpainting über das vorhandene ComfyUI | geplant |
 | **N4** | Protokoll | Aufnahme oder Datei mitschreiben, nach Sprecher trennen, zusammenfassen, Aufgaben herausziehen | Whisper (vorhanden), pyannote für Sprecher, Kopf-KI für die Zusammenfassung | geplant |
@@ -29,7 +29,7 @@ Erst danach, falls gewünscht: Spuren trennen (Demucs) für den Mixer, Dolmetsch
 - Einstellungen → Tools: Wissensordner freigeben (wie bei „Dateien“). Pro KI ein Standard-Ordner möglich.
 - Einlesen im Hintergrund: Text aus txt, md, pdf (mit Textebene), docx, Code. In Stücke teilen (etwa 500 Token mit Überlappung), Embeddings rechnen, in `data/wissen.db` speichern. Geänderte Dateien werden neu eingelesen (Zeitstempel und Hash).
 - Tool „wissen“: sucht die passenden Stücke (Vektor- und Wortsuche, dann Reranker) und antwortet im Unter-Chat mit Quellen (Datei, Seite).
-- Seitenleiste: Wissensordner, Anzahl Dateien und Stücke, „Neu einlesen“.
+- Stand und „Jetzt einlesen“: in Einstellungen → Tools → Wissen (statt in der Seitenleiste, dort ist es nur einmal nötig). Pro-KI-Ordner: später, falls gewünscht.
 - Das Embedding-Modell lädt nur kurz und entlädt sich danach, damit der Chat seinen VRAM behält.
 
 ## Kategorie 2: für grössere Systeme, Server und Freunde

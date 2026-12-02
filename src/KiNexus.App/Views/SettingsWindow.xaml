@@ -348,6 +348,31 @@
                         <Button Content="Ordner freigeben …" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="12,4" Command="{Binding AddAllowedFolderCommand}"
                                 AutomationProperties.Name="Ordner freigeben" />
 
+                        <TextBlock Text="Wissen: Ordner zum Durchsuchen" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Das Tool Wissen liest PDF (mit Text), Word, Text- und Code-Dateien in diesen Ordnern und antwortet mit Quellen. Es liest nur, es ändert nichts. Neue und geänderte Dateien liest es vor jeder Suche selbst nach." />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{DynamicResource Brush.Warning}"
+                                   Text="{Binding KnowledgeModelHint}" Visibility="{Binding HasKnowledgeModelHint, Converter={StaticResource BoolToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding KnowledgeFolders}" AutomationProperties.AutomationId="KnowledgeFolders">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2">
+                                        <TextBlock Text="{Binding}" FontFamily="{StaticResource Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+                                        <Button Content="Entfernen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0"
+                                                Command="{Binding DataContext.RemoveKnowledgeFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" AutomationProperties.Name="Wissensordner entfernen" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="Ordner hinzufügen …" Padding="12,4" Command="{Binding AddKnowledgeFolderCommand}"
+                                    AutomationProperties.Name="Wissensordner hinzufügen" />
+                            <Button Content="Jetzt einlesen" Padding="12,4" Margin="8,0,0,0" Command="{Binding IndexKnowledgeCommand}"
+                                    AutomationProperties.Name="Wissen jetzt einlesen" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding KnowledgeStatus}" />
+
                         <TextBlock Text="Schritte pro Tool-Lauf" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <ComboBox Width="240" HorizontalAlignment="Left" Margin="0,4,0,0" ItemsSource="{Binding ToolStepChoices}" DisplayMemberPath="Name"
                                   SelectedValuePath="Value" SelectedValue="{Binding ToolMaxSteps}" AutomationProperties.Name="Schritte pro Tool-Lauf" />

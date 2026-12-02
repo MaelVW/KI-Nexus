@@ -42,6 +42,9 @@ public sealed class ToolSettings
     /// <summary>Weitere Ordner, in denen das Tool „Dateien“ lesen und schreiben darf (zusätzlich zu data\arbeitsordner).</summary>
     public List<string> AllowedFolders { get; set; } = [];
 
+    /// <summary>Ordner, die das Tool „Wissen“ einliest (Bauplan Module N1). Nur lesen, nie schreiben.</summary>
+    public List<string> KnowledgeFolders { get; set; } = [];
+
     /// <summary>So viele Werkzeug-Schritte höchstens pro Tool-Lauf.</summary>
     public int MaxSteps { get; set; } = 8;
 }
@@ -82,6 +85,11 @@ public sealed class PortSettings
 
     /// <summary>ComfyUI für Videomodelle (Bauplan Video).</summary>
     public int ComfyUi { get; set; } = DefaultComfyUi;
+
+    /// <summary>Embedding- und Reranker-Server fürs Tool „Wissen“ (Bauplan Module N1).</summary>
+    public int KnowledgeEmbedding { get; set; } = 8094;
+
+    public int KnowledgeRerank { get; set; } = 8095;
 }
 
 /// <summary>Einstellungen der Chat-Ansicht, die sich die App merkt.</summary>

@@ -6,6 +6,15 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Wissen (N1):** neues Tool, durchsucht eigene Dokumente in freigegebenen Ordnern (PDF mit Text, Word, Text, Code) und antwortet mit Quellen („Mietvertrag.pdf, S. 2“). Vektor- und Wortsuche mit Reranker, Index in `data\wissen.db`, neue und geänderte Dateien werden vor jeder Suche nachgelesen. Liest nur, ändert nie etwas. Ordner unter Einstellungen → Tools → Wissen, Tool im **+** unter Gedächtnis. Einrichten: `scripts\setup-wissen.ps1` (ca. 1.3 GB, Fehlercode KN-540). Siehe `docs/19-Wissen.md`.
+
+### Getestet
+
+- Unit-Tests: 750 grün, 3 übersprungen (Stücke, PDF, Word, HTML, Index nachführen, Suche, Tool im Unter-Chat).
+- Echter Lauf mit Qwen3-Embedding und -Reranker (RTX 5070): richtige Datei mit 0.99, Einlesen ca. 40 Stücke pro Sekunde. In der App noch nicht geprüft.
+
 ## [1.16.1] – 2026-12-02 – Projekte und Tool-Gruppen
 
 ### Neu

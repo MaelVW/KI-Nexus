@@ -8,6 +8,7 @@ using KiNexus.App.Services;
 using KiNexus.Core;
 using KiNexus.Core.Hardware;
 using KiNexus.Core.Kis;
+using KiNexus.Core.Knowledge;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Settings;
 using KiNexus.Engines.Updates;
@@ -39,10 +40,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IShellService _shell;
     private readonly AppPaths _paths;
     private readonly ILogger<SettingsViewModel> _logger;
+    private readonly KnowledgeBase _knowledge;
 
     public SettingsViewModel(ISettingsService settings, IDialogService dialogs, IShellService shell, AppPaths paths, IKiRegistry kis, IHardwareDetector hardware,
-        ILogger<SettingsViewModel> logger)
+        KnowledgeBase knowledge, ILogger<SettingsViewModel> logger)
     {
+        _knowledge = knowledge;
         Hardware = hardware.Current;
         HardwareFeatures = Hardware.Features();
         EngineBuildText = LlamaBuild.Describe(LlamaBuild.Read(paths.Resolve(settings.Current.Paths.Engines)), Hardware);
@@ -57,7 +60,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         WhisperChoices = [.. _voice.WhisperModels().Select(m => new SettingChoice(m, WhisperLabel(m)))];
         LoadFrom(settings.Current);
         VoiceSetupHint = _voice.Problem(settings.Current.Voice) ?? "";
+        KnowledgeModelHint = knowledge.ModelProblem() ?? "";
         _ = LoadMicrophonesAsync();
+        _ = RefreshKnowledgeStatusAsync();
     }
 
     /// <summary>Wird nach erfolgreichem Speichern ausgelöst. Dann geht der Dialog zu.</summary>
@@ -226,6 +231,77 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void RemoveAllowedFolder(string folder) => AllowedFolders.Remove(folder);
+
+    // ----------------------------------------------------------- Wissen (Bauplan Module N1)
+
+    /// <summary>Ordner, die das Tool „Wissen“ einliest (nur lesen).</summary>
+    public ObservableCollection<string> KnowledgeFolders { get; } = [];
+
+    /// <summary>Was fehlt (z.B. das Embedding-Modell). Leer = alles da.</summary>
+    public string KnowledgeModelHint { get; }
+
+    public bool HasKnowledgeModelHint => KnowledgeModelHint.Length > 0;
+
+    [ObservableProperty] private string _knowledgeStatus = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(IndexKnowledgeCommand))]
+    private bool _isIndexing;
+
+    [RelayCommand]
+    private void AddKnowledgeFolder()
+    {
+        var picked = _dialogs.PickFolder("Ordner für das Tool Wissen freigeben", null);
+        if (picked is not null && !KnowledgeFolders.Contains(picked, StringComparer.OrdinalIgnoreCase))
+        {
+            KnowledgeFolders.Add(picked);
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveKnowledgeFolder(string folder) => KnowledgeFolders.Remove(folder);
+
+    private bool CanIndexKnowledge() => !IsIndexing && !HasKnowledgeModelHint;
+
+    /// <summary>Liest die Ordner jetzt ein (sonst passiert das beim nächsten Gebrauch des Tools).</summary>
+    [RelayCommand(CanExecute = nameof(CanIndexKnowledge))]
+    private async Task IndexKnowledgeAsync()
+    {
+        IsIndexing = true;
+        try
+        {
+            var progress = new Progress<string>(text => KnowledgeStatus = text);
+            var update = await Task.Run(() => _knowledge.UpdateAsync(progress, CancellationToken.None, [.. KnowledgeFolders])).ConfigureAwait(true);
+            await RefreshKnowledgeStatusAsync().ConfigureAwait(true);
+            KnowledgeStatus = $"Fertig: {update}. {KnowledgeStatus}"
+                + (update.Errors.Count > 0 ? $"{Environment.NewLine}Nicht lesbar:{string.Join("; ", update.Errors.Take(3))}{(update.Errors.Count > 3 ? " …" : "")}" : "");
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Wissen einlesen fehlgeschlagen");
+            KnowledgeStatus = $"Einlesen ging nicht: {e.Message}";
+        }
+        finally
+        {
+            IsIndexing = false;
+        }
+    }
+
+    private async Task RefreshKnowledgeStatusAsync()
+    {
+        try
+        {
+            var status = await _knowledge.GetStatusAsync(CancellationToken.None).ConfigureAwait(true);
+            KnowledgeStatus = status.Files == 0 && status.Failed == 0
+                ? "Noch nichts eingelesen."
+                : $"Eingelesen: {status.Files} Dateien, {status.Chunks} Stellen{(status.Failed > 0 ? $", {status.Failed} nicht lesbar" : "")}.";
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Stand des Wissens nicht lesbar");
+            KnowledgeStatus = "Stand nicht lesbar.";
+        }
+    }
 
     [RelayCommand]
     private void OpenWorkspace()
@@ -411,6 +487,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             AllowedFolders.Add(folder);
         }
 
+        KnowledgeFolders.Clear();
+        foreach (var folder in settings.Tools.KnowledgeFolders)
+        {
+            KnowledgeFolders.Add(folder);
+        }
+
         ToolMaxSteps = ToolStepChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.MaxSteps))?.Value ?? "8";
 
         var voice = settings.Voice;
@@ -448,6 +530,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.OpenWebUi.StopOnExit = StopOpenWebUiOnExit;
         settings.OpenWebUi.PinnedVersion = string.IsNullOrWhiteSpace(OpenWebUiVersion) ? null : OpenWebUiVersion.Trim();
         settings.Tools.AllowedFolders = [.. AllowedFolders];
+        settings.Tools.KnowledgeFolders = [.. KnowledgeFolders];
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
         settings.Tools.SearchProvider = "duckduckgo";
 
