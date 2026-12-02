@@ -1,0 +1,21 @@
+# Code ausführen (Bauplan Module N2): Python für Rechnungen, Tabellen und Diagramme.
+# Eigene Umgebung in python/code/.venv (nicht in Git). Einrichten: scripts/setup-code.ps1 (oder "uv sync" in diesem Ordner).
+
+[project]
+name = "kinexus-code"
+version = "1.0.0"
+description = "Hilfsprozess für KI-Nexus: Python-Code der KI ausführen"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+    "openpyxl>=3.1",
+    "scipy>=1.14",
+    "sympy>=1.13",
+]
+
+[tool.uv]
+package = false
+# Nur Versionen, die mindestens zwei Wochen alt sind (frische Releases haben öfter Fehler).
+exclude-newer = "2026-11-18T00:00:00Z"

@@ -373,6 +373,18 @@
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding KnowledgeStatus}" />
 
+                        <TextBlock Text="Code ausführen" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Python in einem eigenen Prozess, ohne Internet, mit Zeit- und Speichergrenze (2 GB). Jeder Chat hat seinen eigenen Ordner." />
+                        <CheckBox Style="{StaticResource ToggleSwitch}" Content="Vor jedem Lauf nachfragen und den Code zeigen"
+                                  IsChecked="{Binding CodeAskBeforeRun}" AutomationProperties.Name="Vor jedem Code-Lauf nachfragen" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <ComboBox Width="200" ItemsSource="{Binding CodeTimeoutChoices}" DisplayMemberPath="Name" SelectedValuePath="Value"
+                                      SelectedValue="{Binding CodeTimeout}" AutomationProperties.Name="Zeitlimit pro Code-Lauf" />
+                            <Button Content="Code-Ordner öffnen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0"
+                                    Command="{Binding OpenCodeFolderCommand}" />
+                        </StackPanel>
+
                         <TextBlock Text="Schritte pro Tool-Lauf" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <ComboBox Width="240" HorizontalAlignment="Left" Margin="0,4,0,0" ItemsSource="{Binding ToolStepChoices}" DisplayMemberPath="Name"
                                   SelectedValuePath="Value" SelectedValue="{Binding ToolMaxSteps}" AutomationProperties.Name="Schritte pro Tool-Lauf" />

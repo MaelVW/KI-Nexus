@@ -45,6 +45,12 @@ public sealed class ToolSettings
     /// <summary>Ordner, die das Tool „Wissen“ einliest (Bauplan Module N1). Nur lesen, nie schreiben.</summary>
     public List<string> KnowledgeFolders { get; set; } = [];
 
+    /// <summary>Code ausführen (N2): so viele Sekunden höchstens pro Lauf.</summary>
+    public int CodeTimeoutSeconds { get; set; } = 60;
+
+    /// <summary>Code ausführen (N2): vor jedem Lauf nachfragen und den Code zeigen.</summary>
+    public bool CodeAskBeforeRun { get; set; } = true;
+
     /// <summary>So viele Werkzeug-Schritte höchstens pro Tool-Lauf.</summary>
     public int MaxSteps { get; set; } = 8;
 }

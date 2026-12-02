@@ -31,8 +31,8 @@ Stand: 2. Dezember 2026. Mael hat Reihenfolge und Auswahl festgelegt.
 | Etappe | Modul | Kurz | Status |
 |---|---|---|---|
 | **N1** | Wissen (RAG) | Eigene Dokumente durchsuchen, Antwort mit Quellen | 🔧 gebaut (97b2dc5), Abnahme offen, Doku [19-Wissen.md](19-Wissen.md) |
-| **N2** | Code ausführen | Python rechnet, wertet Tabellen aus, zeichnet Diagramme | 📝 als Nächstes |
-| **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 📝 |
+| **N2** | Code ausführen | Python rechnet, wertet Tabellen aus, zeichnet Diagramme | 🔧 gebaut, Abnahme offen, Doku [20-Code.md](20-Code.md) |
+| **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 📝 als Nächstes |
 | **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 📝 |
 | **N5** | Texterkennung | Fotos, Scans, Handschrift zu Text, auch für Wissen | 📝 |
 
@@ -41,7 +41,11 @@ Stand: 2. Dezember 2026. Mael hat Reihenfolge und Auswahl festgelegt.
 Gebaut, siehe [19-Wissen.md](19-Wissen.md). Kurz: `Core/Knowledge/` (Text lesen, Stücke, `KnowledgeStore` in `data\wissen.db` mit Vektoren und FTS5, `KnowledgeBase` mit Reciprocal Rank Fusion und Reranker), `Engines/Knowledge/LlamaEmbeddingService.cs` (zwei llama-server, Ports 8094/8095, beenden sich nach 3 min), Tool `Core/Tools/KnowledgeTool.cs` („wissen“, Gruppe Gedächtnis), Einstellungen → Tools → Wissen, `scripts\setup-wissen.ps1` (KN-540).
 Offen nach der Abnahme: Wissensordner pro KI (Feineinstellungen), Hinweis im Chat, wenn ein Ordner fehlt. N5 hängt sich hier ein (gescannte PDFs).
 
-### N2 – Code ausführen 📝
+### N2 – Code ausführen 🔧
+
+Gebaut, siehe [20-Code.md](20-Code.md). Umgesetzt wie unten beschrieben, mit diesen Abweichungen: Sperren direkt in `runner.py` statt `sitecustomize.py`; Speichergrenze für den ganzen Lauf (Job Object, 2 GB); das Tool liest auch aus den Wissensordnern. Offen nach der Abnahme: Excel-Ausgabe als Anhang im Chat (heute nur im Code-Ordner).
+
+Ursprünglicher Plan:
 
 **Ziel:** Die KI schreibt Python, führt es aus und gibt Ergebnis, Tabellen und Diagramme in den Chat. Für Rechnungen, CSV/Excel auswerten, Diagramme, Umrechnungen, kleine Simulationen.
 

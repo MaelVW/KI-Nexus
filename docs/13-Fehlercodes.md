@@ -13,7 +13,7 @@ Jeder Fehler steht auch in `data\logs\installation.log` (Datum, Code, Details; b
 | Installation und Update | KN-200 bis KN-204 |
 | llama.cpp (die KI-Engine) | KN-300 bis KN-310 |
 | uv (Python-Werkzeug) | KN-400 |
-| Zusatzfunktionen (Sprache, Training, Video, Stimmen, Wissen) | KN-500 bis KN-540 |
+| Zusatzfunktionen (Sprache, Training, Video, Stimmen, Wissen, Code) | KN-500 bis KN-550 |
 | Sonstiges | KN-900 |
 
 Für Skripte und KI-Assistenten: Der Exit-Code ist die Zahl aus dem Fehlercode (KN-101 → 101). Mit `-NoPopup` oder `KINEXUS_NOPOPUP=1` erscheint keine Meldung, nur Text.
@@ -184,6 +184,13 @@ Häufig: Internet weg (Python-Pakete, Whisper- und Piper-Modelle werden geladen)
 
 - „Das Modell konnte nicht geladen werden“: Internet prüfen und nochmals starten.
 - „Prüfsumme stimmt nicht“: Download war unvollständig. Nochmals starten.
+
+## KN-550
+
+**Einrichtung von „Code ausführen“ fehlgeschlagen** (`scripts\setup-code.ps1`, ca. 300 MB).
+
+- „uv sync ist fehlgeschlagen“: Internet und Speicherplatz prüfen, nochmals starten.
+- „Die Bibliotheken lassen sich nicht laden“: Ordner `python\code\.venv` löschen und das Skript nochmals starten.
 
 ## KN-900
 

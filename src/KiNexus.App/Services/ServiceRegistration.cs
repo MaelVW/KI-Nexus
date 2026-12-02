@@ -301,6 +301,14 @@ public static class ServiceRegistration
         services.AddSingleton(provider => new KnowledgeBase(new KnowledgeStore(Path.Combine(paths.DataDirectory, "wissen.db")),
             provider.GetRequiredService<LlamaEmbeddingService>(), () => Settings(provider).Tools.KnowledgeFolders));
         services.AddSingleton<ITool>(provider => new KnowledgeTool(provider.GetRequiredService<KnowledgeBase>(), () => Settings(provider).Tools.MaxSteps));
+        // Code ausführen (Bauplan Module N2): Python in python\code\.venv, ein Prozess pro Lauf, Ordner pro Chat in data\code.
+        services.AddSingleton<ICodeRunner>(provider => new PythonCodeRunner(Path.Combine(paths.Root, "python", "code"),
+            provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<PythonCodeRunner>>()));
+        services.AddSingleton<ITool>(provider => new CodeTool(provider.GetRequiredService<ICodeRunner>(), provider.GetRequiredService<AttachmentStore>(),
+            Path.Combine(paths.DataDirectory, "code"),
+            () => [Path.Combine(paths.DataDirectory, "arbeitsordner"), .. Settings(provider).Tools.AllowedFolders, .. Settings(provider).Tools.KnowledgeFolders],
+            () => new CodeToolOptions(Math.Clamp(Settings(provider).Tools.CodeTimeoutSeconds, 5, 600), Settings(provider).Tools.CodeAskBeforeRun),
+            () => Settings(provider).Tools.MaxSteps));
         services.AddSingleton<ITool>(_ => new CalculatorTool(() => DateTime.Now));
         services.AddSingleton<ITool>(_ => new MemoryTool(Path.Combine(paths.DataDirectory, "gedaechtnis.md"), () => DateTime.Now));
         services.AddSingleton(provider => new ToolRegistry(provider.GetServices<ITool>()));

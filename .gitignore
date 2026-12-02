@@ -29,3 +29,5 @@ __pycache__/
 
 # Eigene KIs bleiben lokal (persönlich)
 kis/*.json
+
+/python/code/.venv/

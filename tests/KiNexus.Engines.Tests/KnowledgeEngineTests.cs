@@ -99,3 +99,61 @@ public sealed class KnowledgeEngineTests
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     }
 }
+
+/// <summary>Bauplan Module N2: Antwort des Python-Runners und ein echter Lauf.</summary>
+public sealed class CodeRunnerTests
+{
+    [Fact]
+    public void Parse_ReadsLastJsonLine()
+    {
+        var result = KiNexus.Engines.Tools.PythonCodeRunner.Parse(
+            """
+            Warnung vorher
+            {"ok": true, "stdout": "42\n", "error": "", "images": ["C:\\a.png"], "files": [], "seconds": 0.3}
+
+            """, "", 0, 1);
+
+        Assert.True(result.Ok);
+        Assert.Equal("42\n", result.Output);
+        Assert.Equal([@"C:\a.png"], result.Images);
+        Assert.Equal(0.3, result.Seconds);
+    }
+
+    [Fact]
+    public void Parse_WithoutJson_ExplainsCrashOrMemory()
+    {
+        Assert.Contains("Speicher", KiNexus.Engines.Tools.PythonCodeRunner.Parse("", "MemoryError", 1, 1).Error, StringComparison.Ordinal);
+        Assert.Contains("abgestürzt", KiNexus.Engines.Tools.PythonCodeRunner.Parse("", "", 3, 1).Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>Echter Lauf mit python\code\.venv. Nur mit KINEXUS_CODE_TEST=1.</summary>
+    [Fact]
+    public async Task RealRun_RunsCodeBlocksNetworkAndStopsAfterTimeout()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("KINEXUS_CODE_TEST") == "1", "Nur mit KINEXUS_CODE_TEST=1.");
+        var ct = TestContext.Current.CancellationToken;
+        var paths = AppPaths.Detect(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(AppPaths.RootEnvironmentVariable));
+        using var temp = new TempDirectory();
+        using var supervisor = new ProcessSupervisor(NullLogger<ProcessSupervisor>.Instance);
+        var runner = new KiNexus.Engines.Tools.PythonCodeRunner(Path.Combine(paths.Root, "python", "code"), supervisor,
+            NullLogger<KiNexus.Engines.Tools.PythonCodeRunner>.Instance);
+
+        var plot = await runner.RunAsync("import numpy as np, matplotlib.pyplot as plt\nx = np.arange(21)\nprint(round(10000 * 1.03 ** 20, 2))\nplt.plot(x, 10000 * 1.03 ** x)",
+            temp.Path, TimeSpan.FromSeconds(60), ct);
+        var network = await runner.RunAsync("import urllib.request\nurllib.request.urlopen('http://example.com')", temp.Path, TimeSpan.FromSeconds(60), ct);
+        var watch = Stopwatch.StartNew();
+        var loop = await runner.RunAsync("while True:\n    pass", temp.Path, TimeSpan.FromSeconds(5), ct);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Diagramm {plot.Seconds:0.00} s, Schleife abgebrochen nach {watch.Elapsed.TotalSeconds:0.0} s");
+
+        Assert.True(plot.Ok, plot.Error);
+        Assert.Equal("18061.11", plot.Output.Trim());
+        Assert.True(File.Exists(Assert.Single(plot.Images)));
+        Assert.False(network.Ok);
+        Assert.Contains("gesperrt", network.Error, StringComparison.Ordinal);
+        Assert.True(loop.TimedOut);
+        var memory = await runner.RunAsync("x = bytearray(3 * 1024 ** 3)\nprint(len(x))", temp.Path, TimeSpan.FromSeconds(60), ct);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Speicher: ok={memory.Ok} {memory.Error[..Math.Min(120, memory.Error.Length)]}");
+        Assert.False(memory.Ok);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15));
+    }
+}

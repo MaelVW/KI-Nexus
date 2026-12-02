@@ -23,12 +23,14 @@ public sealed class JobObject : IDisposable
     private const int MaxListedProcesses = 256;
     private const int JobObjectExtendedLimitInformation = 9;
     private const uint JobObjectLimitKillOnJobClose = 0x2000;
+    private const uint JobObjectLimitJobMemory = 0x200;
 
     private readonly IntPtr _handle;
     private bool _disposed;
 
     /// <param name="killOnClose">True: Schliessen beendet alle Prozesse darin.</param>
-    public JobObject(bool killOnClose = true)
+    /// <param name="memoryLimitBytes">Höchstens so viel Speicher für alle Prozesse zusammen (z.B. für Code der KI, N2). Null = ohne Grenze.</param>
+    public JobObject(bool killOnClose = true, long? memoryLimitBytes = null)
     {
         _handle = CreateJobObject(IntPtr.Zero, null);
         if (_handle == IntPtr.Zero)
@@ -38,7 +40,11 @@ public sealed class JobObject : IDisposable
 
         var info = new JobObjectExtendedLimitInformationData
         {
-            BasicLimitInformation = new JobObjectBasicLimitInformation { LimitFlags = killOnClose ? JobObjectLimitKillOnJobClose : 0 },
+            BasicLimitInformation = new JobObjectBasicLimitInformation
+            {
+                LimitFlags = (killOnClose ? JobObjectLimitKillOnJobClose : 0) | (memoryLimitBytes is > 0 ? JobObjectLimitJobMemory : 0),
+            },
+            JobMemoryLimit = (UIntPtr)(ulong)Math.Max(0, memoryLimitBytes ?? 0),
         };
 
         var size = Marshal.SizeOf<JobObjectExtendedLimitInformationData>();

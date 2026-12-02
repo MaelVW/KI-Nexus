@@ -232,6 +232,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RemoveAllowedFolder(string folder) => AllowedFolders.Remove(folder);
 
+    // ----------------------------------------------------------- Code ausführen (Bauplan Module N2)
+
+    [ObservableProperty] private bool _codeAskBeforeRun = true;
+    [ObservableProperty] private string _codeTimeout = "60";
+
+    public IReadOnlyList<SettingChoice> CodeTimeoutChoices { get; } =
+    [
+        new("30", "30 Sekunden"),
+        new("60", "1 Minute (Standard)"),
+        new("180", "3 Minuten"),
+        new("600", "10 Minuten"),
+    ];
+
+    public string CodeFolder => System.IO.Path.Combine(_paths.DataDirectory, "code");
+
+    [RelayCommand]
+    private void OpenCodeFolder()
+    {
+        System.IO.Directory.CreateDirectory(CodeFolder);
+        _shell.OpenFolder(CodeFolder);
+    }
+
     // ----------------------------------------------------------- Wissen (Bauplan Module N1)
 
     /// <summary>Ordner, die das Tool „Wissen“ einliest (nur lesen).</summary>
@@ -487,6 +509,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             AllowedFolders.Add(folder);
         }
 
+        CodeAskBeforeRun = settings.Tools.CodeAskBeforeRun;
+        CodeTimeout = CodeTimeoutChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.CodeTimeoutSeconds))?.Value ?? "60";
         KnowledgeFolders.Clear();
         foreach (var folder in settings.Tools.KnowledgeFolders)
         {
@@ -531,6 +555,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.OpenWebUi.PinnedVersion = string.IsNullOrWhiteSpace(OpenWebUiVersion) ? null : OpenWebUiVersion.Trim();
         settings.Tools.AllowedFolders = [.. AllowedFolders];
         settings.Tools.KnowledgeFolders = [.. KnowledgeFolders];
+        settings.Tools.CodeAskBeforeRun = CodeAskBeforeRun;
+        settings.Tools.CodeTimeoutSeconds = int.Parse(CodeTimeout.Length == 0 ? "60" : CodeTimeout, CultureInfo.InvariantCulture);
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
         settings.Tools.SearchProvider = "duckduckgo";
 
