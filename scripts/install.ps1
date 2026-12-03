@@ -18,7 +18,8 @@
     3. Ersetzt die Programmteile (src, tests, docs, scripts, python ohne .venv, Dateien im Hauptordner).
        Deine Daten bleiben: data\ (Chats, Einstellungen, Galerie), models\, engines\, die Python-Umgebungen
        und deine KIs in kis\ (neue Beispiel-KIs kommen dazu, bestehende werden nie ueberschrieben).
-    4. Richtet llama.cpp und uv ein (scripts\einrichten.ps1) und startet Start-KI-Nexus.bat: Es baut die App und startet sie.
+    4. Legt bei einer neuen Installation die Verknuepfung "KI-Nexus" auf dem Desktop an.
+    5. Richtet llama.cpp und uv ein (scripts\einrichten.ps1) und startet Start-KI-Nexus.bat: Es baut die App und startet sie.
 
     Selbst installieren muss man nur das .NET 10 SDK. Fehlt es oder geht etwas schief, zeigt eine
     Windows-Meldung den Fehlercode (KN-xxx). Liste mit Loesungen: docs/13-Fehlercodes.md.
@@ -258,6 +259,27 @@ finally {
 
 Write-Host ""
 Write-Host "KI-Nexus $newVersion ist bereit in $Path" -ForegroundColor Green
+
+# Desktop-Verknuepfung: bei einer neuen Installation immer, bei einem Update nur, wenn es sie schon gibt
+# (wer sie geloescht hat, bekommt sie nicht ungefragt zurueck). Sie startet scripts\starten.ps1 ohne Konsolenfenster.
+try {
+    $shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "KI-Nexus.lnk"
+    if (-not $current -or (Test-Path $shortcutPath)) {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $Path 'scripts\starten.ps1')`""
+        $shortcut.WorkingDirectory = $Path
+        $shortcut.IconLocation = (Join-Path $Path "src\KiNexus.App\Assets\KiNexus.ico") + ",0"
+        $shortcut.WindowStyle = 7
+        $shortcut.Description = "KI-Nexus starten"
+        $shortcut.Save()
+        Write-Host "Verknuepfung auf dem Desktop: KI-Nexus"
+    }
+}
+catch {
+    Write-Host "Die Desktop-Verknuepfung liess sich nicht anlegen ($($_.Exception.Message)). Starten geht auch mit Start-KI-Nexus.bat." -ForegroundColor Yellow
+}
 
 # Den Rest (llama.cpp, uv) holt scripts\einrichten.ps1 selbst. Aeltere Versionen haben es noch nicht,
 # dort laedt Start-KI-Nexus.bat llama.cpp beim ersten Start.

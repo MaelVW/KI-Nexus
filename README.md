@@ -27,10 +27,11 @@ Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, richtet
 
 ## Starten
 
-1. Doppelklick auf **`Start-KI-Nexus.bat`**.
-2. Fehlt llama.cpp oder uv noch, lädt das Skript sie selbst (zusammen ca. 600 MB, nur beim ersten Mal). Fehlt .NET 10, kommt eine Meldung mit Fehlercode.
-3. Beim ersten Mal baut das Skript die App. Das dauert etwa eine halbe Minute.
-4. Das Fenster vom Skript schliesst sich von selbst, und KI-Nexus öffnet sich.
+1. Doppelklick auf **KI-Nexus** auf dem Desktop (die Installation legt die Verknüpfung an) oder auf **`Start-KI-Nexus.bat`**.
+2. Ein kleines Startfenster zeigt das Logo, während im Hintergrund alles vorbereitet wird (`scripts\starten.ps1`).
+3. Fehlt llama.cpp oder uv noch, lädt das Skript sie selbst (zusammen ca. 600 MB, nur beim ersten Mal). Fehlt .NET 10, kommt eine Meldung mit Fehlercode.
+4. Beim ersten Mal baut das Skript die App. Das dauert etwa eine halbe Minute.
+5. Sobald KI-Nexus offen ist, schliesst sich das Startfenster.
 5. Fehlt einer KI die Modell-Datei, bietet ein Hinweis über dem Chat „Aus Ollama übernehmen“ an. Das braucht keinen zusätzlichen Speicherplatz (Hardlink).
 6. Neue Modelle und KIs: Tab **Create-Hub** (`Strg + 5`).
 7. **Open WebUI:** Weltkugel in der Kopfleiste → Starten. Der Browser öffnet sich von selbst.

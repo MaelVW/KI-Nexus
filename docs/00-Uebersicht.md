@@ -42,7 +42,7 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 
 | Ordner / Datei | Inhalt | In Git? |
 |---|---|---|
-| `Start-KI-Nexus.bat` | Start per Doppelklick. Prüft .NET 10, lädt fehlende Teile selbst (`scripts\einrichten.ps1`), baut die App bei Bedarf und startet sie. | ja |
+| `Start-KI-Nexus.bat` | Start per Doppelklick (wie die Desktop-Verknüpfung). Startet `scripts\starten.ps1`: Startfenster mit Logo, prüft .NET 10, lädt fehlende Teile selbst (`scripts\einrichten.ps1`), baut die App bei Bedarf und startet sie. | ja |
 | `KI-Nexus.sln` | Die Solution. Öffnen mit Visual Studio oder Rider. | ja |
 | `docs/` | Diese Doku, eine Datei pro System | ja |
 | `kis/` | Deine KIs, eine JSON-Datei pro KI | nein (persönlich) |
