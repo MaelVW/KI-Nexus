@@ -4,6 +4,19 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [1.19.0] – 2026-12-03 – Rezepte, Schnellfenster, 3D aus mehreren Ansichten
+
+### Neu
+- **3D aus mehreren Ansichten:** Im Studio unter „Weitere Ansichten“ Fotos von links, hinten und rechts dazu, dann rechnet Hunyuan3D-2mv (genauer bei echten Gegenständen). Einrichten: `setup-video.ps1 -Model3DMulti` (ca. 4.9 GB).
+- **Agenten-Rezepte:** Tool „Rezepte“ im + (Abläufe aus mehreren Tools). Drei mitgeliefert, eigene unter Einstellungen → Tools → Rezepte.
+- **Schnellfenster (Strg+Alt+K):** kurze Frage, kopierten Text übersetzen, kürzen, umformulieren, auf Wunsch mit Bildschirmfoto.
+- **Welches Modell wo arbeitet:** neue Übersicht im Create-Hub, mit Befehl zum Einrichten, wenn etwas fehlt.
+- **Tipps wegklicken:** Info-Kästen und Erklärtexte haben beim Überfahren ein X. Einstellungen → „Tipps wieder zeigen“.
+
+### Behoben
+- Normale Checkboxen hatten dunklen Text auf dunklem Grund (z.B. Zustimmung im Mixer).
+- Info-Kasten im Studio schnitt rechts Text ab.
+- Bei bearbeiteten Bildern und 3D stand „Vorlage 0.80 · Seed 0“.
 ## [1.18.0] – 2026-12-03 – 3D aus Bild, externe Tools (MCP), Export
 
 ### Neu
