@@ -511,7 +511,8 @@
                                                    Visibility="{Binding IsInpaintMode, Converter={StaticResource BoolToVisibility}}"
                                                    AutomationProperties.Name="Maske malen" AutomationProperties.AutomationId="ImageEditMask">
                                             <InkCanvas.DefaultDrawingAttributes>
-                                                <DrawingAttributes Color="White" Width="{Binding BrushSize}" Height="{Binding BrushSize}" FitToCurve="False" />
+                                                <!-- Pinselgrösse setzt VideoView.xaml.cs: DrawingAttributes ist kein DependencyObject, Binding geht hier nicht. -->
+                                                <DrawingAttributes Color="White" Width="32" Height="32" FitToCurve="False" />
                                             </InkCanvas.DefaultDrawingAttributes>
                                         </InkCanvas>
                                     </Grid>

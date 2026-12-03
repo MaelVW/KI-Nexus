@@ -41,6 +41,20 @@ public partial class VideoView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelChanged;
+            ApplyBrushSize();
+        }
+    }
+
+    /// <summary>Pinselgrösse der Maske aus dem ViewModel (DrawingAttributes kann man nicht binden).</summary>
+    private void ApplyBrushSize()
+    {
+        if (_viewModel is not null)
+        {
+            var size = Math.Clamp(_viewModel.BrushSize, 1, 512);
+            var attributes = EditMaskCanvas.DefaultDrawingAttributes.Clone();
+            attributes.Width = size;
+            attributes.Height = size;
+            EditMaskCanvas.DefaultDrawingAttributes = attributes;
         }
     }
 
@@ -49,6 +63,11 @@ public partial class VideoView : UserControl
         if (e.PropertyName == nameof(VideoViewModel.SelectedVideo) && IsLoaded)
         {
             Open(_viewModel?.SelectedVideo, autoPlay: true);
+        }
+
+        if (e.PropertyName == nameof(VideoViewModel.BrushSize))
+        {
+            ApplyBrushSize();
         }
 
         // Neues Ausgangsbild: Die alte Maske passt nicht mehr dazu.
