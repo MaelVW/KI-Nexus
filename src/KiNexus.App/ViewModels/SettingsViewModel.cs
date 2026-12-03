@@ -254,6 +254,41 @@ public sealed partial class SettingsViewModel : ObservableObject
         _shell.OpenFolder(CodeFolder);
     }
 
+    // ----------------------------------------------------------- Externe Tools (MCP-Anschluss)
+
+    public ObservableCollection<McpServerItemViewModel> McpServers { get; } = [];
+
+    [ObservableProperty] private string _newMcpName = "";
+    [ObservableProperty] private string _newMcpCommand = "";
+    [ObservableProperty] private string _mcpHint = "";
+
+    [RelayCommand]
+    private void AddMcpServer()
+    {
+        var name = NewMcpName.Trim();
+        if (name.Length == 0 || NewMcpCommand.Trim().Length == 0)
+        {
+            McpHint = "Name und Befehl (oder Adresse) angeben.";
+            return;
+        }
+
+        if (McpServers.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            McpHint = $"Den Namen „{name}“ gibt es schon.";
+            return;
+        }
+
+        var item = new McpServerItemViewModel { Name = name, Command = NewMcpCommand.Trim() };
+        McpServers.Add(item);
+        NewMcpName = "";
+        NewMcpCommand = "";
+        McpHint = "";
+        item.TestCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private void RemoveMcpServer(McpServerItemViewModel server) => McpServers.Remove(server);
+
     // ----------------------------------------------------------- Wissen (Bauplan Module N1)
 
     /// <summary>Ordner, die das Tool „Wissen“ einliest (nur lesen).</summary>
@@ -511,6 +546,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         CodeAskBeforeRun = settings.Tools.CodeAskBeforeRun;
         CodeTimeout = CodeTimeoutChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.CodeTimeoutSeconds))?.Value ?? "60";
+        McpServers.Clear();
+        foreach (var server in settings.Tools.McpServers)
+        {
+            McpServers.Add(McpServerItemViewModel.From(server));
+        }
+
         KnowledgeFolders.Clear();
         foreach (var folder in settings.Tools.KnowledgeFolders)
         {
@@ -555,6 +596,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.OpenWebUi.PinnedVersion = string.IsNullOrWhiteSpace(OpenWebUiVersion) ? null : OpenWebUiVersion.Trim();
         settings.Tools.AllowedFolders = [.. AllowedFolders];
         settings.Tools.KnowledgeFolders = [.. KnowledgeFolders];
+        settings.Tools.McpServers = [.. McpServers.Select(s => s.ToConfig()).Where(s => s.Name.Length > 0 && s.Command.Length > 0)];
         settings.Tools.CodeAskBeforeRun = CodeAskBeforeRun;
         settings.Tools.CodeTimeoutSeconds = int.Parse(CodeTimeout.Length == 0 ? "60" : CodeTimeout, CultureInfo.InvariantCulture);
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);

@@ -173,7 +173,7 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | Spuren trennen | Lied in Gesang, Schlagzeug, Bass, Rest | Demucs (MIT) in eigener uv-Umgebung, ca. 2 GB. Mixer → Musik: „Spuren trennen“ für eigene Lieder und Dateien |
 | Dolmetscher | Sprechen → übersetzen → vorlesen, fast live | Whisper (vorhanden) → Kopf-KI übersetzt → Piper oder Chatterbox. Eigener Modus im Gespräch, Sprachen wählbar |
 | Video veredeln | Flüssiger (mehr Bilder pro Sekunde), grösser | RIFE und Upscaler als ComfyUI-Abläufe, Knopf im Studio an jedem Video |
-| MCP-Anschluss 📝 (freigegeben, als Nächstes) | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP), jeder Server wird zu einem `ITool` mit Unter-Chat. Einstellungen: Server hinzufügen, pro Werkzeug erlauben |
+| MCP-Anschluss ✅ ([24-Externe-Tools.md](24-Externe-Tools.md)) | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP). Ein Tool „Externe Tools“ mit allen Servern im Unter-Chat. Einstellungen: Server hinzufügen, testen, nachfragen, nur bestimmte Werkzeuge |
 | 3D aus Bild 🔧 (gebaut 2026-12-03, siehe 21-Bildbearbeitung.md) | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
 | Aufgaben mit Zeitplan | Die KI erledigt etwas zu fester Zeit (z.B. Morgen-Zusammenfassung) | Planer in der App (nur solange sie läuft), Aufgabe = KI + Auftrag + Tools, Ergebnis als neuer Chat. Windows-Aufgabenplanung nur mit Zustimmung |
 | Agenten-Rezepte (Skills) | Abläufe aus mehreren Tools als Knopf speichern | Entspricht W2 in `Bauplan-Kompatibilitaet-und-Tools.md`. Rezept = Markdown mit Schritten, im + wählbar |

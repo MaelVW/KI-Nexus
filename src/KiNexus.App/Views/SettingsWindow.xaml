@@ -373,6 +373,51 @@
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding KnowledgeStatus}" />
 
+                        <TextBlock Text="Externe Tools (MCP-Server)" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Andere Programme stellen ihre Werkzeuge über MCP bereit. Befehl (z.B. npx -y @modelcontextprotocol/server-memory) oder Adresse (http://…). Nur Server einrichten, denen du vertraust: ein Befehl läuft mit deinen Rechten." />
+                        <ItemsControl ItemsSource="{Binding McpServers}" AutomationProperties.AutomationId="McpServers">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,3">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" AutomationProperties.Name="MCP-Server eingeschaltet" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                <Button Content="Testen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0"
+                                                        Command="{Binding TestCommand}" AutomationProperties.Name="MCP-Server testen" />
+                                                <Button Content="Entfernen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="4,0,0,0"
+                                                        Command="{Binding DataContext.RemoveMcpServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="MCP-Server entfernen" />
+                                            </StackPanel>
+                                            <TextBox Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" FontSize="12" Margin="0,4,0,0"
+                                                     AutomationProperties.Name="Befehl oder Adresse des MCP-Servers" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                <CheckBox Content="Vor jedem Aufruf nachfragen" IsChecked="{Binding AskBeforeCall}" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center" />
+                                                <TextBlock Text="Nur diese Werkzeuge:" Style="{StaticResource Text.Hint}" VerticalAlignment="Center" Margin="12,0,4,0" />
+                                                <TextBox Text="{Binding OnlyTools, UpdateSourceTrigger=PropertyChanged}" Width="200" ToolTip="Durch Komma getrennt. Leer = alle."
+                                                         AutomationProperties.Name="Nur diese Werkzeuge" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding NewMcpName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name des neuen MCP-Servers" ToolTip="Name, z.B. notizen" />
+                            <TextBox Grid.Column="1" Text="{Binding NewMcpCommand, UpdateSourceTrigger=PropertyChanged}" Margin="6,0,0,0" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                     AutomationProperties.Name="Befehl oder Adresse des neuen MCP-Servers" ToolTip="Befehl oder http(s)-Adresse" />
+                            <Button Grid.Column="2" Content="Server hinzufügen" Padding="12,4" Margin="6,0,0,0" Command="{Binding AddMcpServerCommand}"
+                                    AutomationProperties.Name="MCP-Server hinzufügen" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Warning}" Text="{Binding McpHint}" />
+
                         <TextBlock Text="Code ausführen" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
                                    Text="Python in einem eigenen Prozess, ohne Internet, mit Zeit- und Speichergrenze (2 GB). Jeder Chat hat seinen eigenen Ordner." />

@@ -58,7 +58,7 @@ public sealed partial class ToolCategoryViewModel(string name, string hint, IRea
     public static readonly IReadOnlyList<(string Name, string Hint, string[] Tools)> Groups =
     [
         ("Sinne und Medien", "Bild, Bildbearbeitung, Texterkennung, Video, Szenen, Musik, Sprechen", ["bild", "bildbearbeitung", "texterkennung", "video", "szenen", "musik", "sprechen"]),
-        ("Recherche", "Websuche, Browser, Rechner, Code", ["websuche", "browser", "rechner", "code"]),
+        ("Recherche", "Websuche, Browser, Rechner, Code, externe Tools", ["websuche", "browser", "rechner", "code", "externe_tools"]),
         ("Gedächtnis", "Gedächtnis, Wissen, Dateien", ["gedaechtnis", "wissen", "protokoll", "dateien"]),
     ];
 

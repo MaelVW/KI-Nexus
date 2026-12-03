@@ -311,6 +311,10 @@ public static class ServiceRegistration
         services.AddSingleton<ITool>(provider => new OcrTool(provider.GetRequiredService<KiNexus.Core.Ocr.IOcrService>(),
             () => [Path.Combine(paths.DataDirectory, "arbeitsordner"), .. Settings(provider).Tools.AllowedFolders, .. Settings(provider).Tools.KnowledgeFolders],
             () => Settings(provider).Tools.MaxSteps));
+        // MCP-Anschluss: Werkzeuge fremder MCP-Server (stdio oder HTTP), Prozesse enden mit der App.
+        services.AddSingleton(provider => new KiNexus.Core.Mcp.McpHub(() => Settings(provider).Tools.McpServers,
+            new HttpClient { Timeout = TimeSpan.FromMinutes(5) }));
+        services.AddSingleton<ITool>(provider => new McpTool(provider.GetRequiredService<KiNexus.Core.Mcp.McpHub>(), () => Settings(provider).Tools.MaxSteps));
         // Protokoll (Bauplan Module N4): Aufnahme → Transkript mit Sprechern → Zusammenfassung, Ablage in data\protokolle.
         services.AddSingleton(new ProtocolStore(Path.Combine(paths.DataDirectory, "protokolle")));
         services.AddSingleton<IProtocolTranscriber>(provider => new WhisperProtocolTranscriber(

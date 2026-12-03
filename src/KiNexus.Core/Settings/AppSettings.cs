@@ -54,6 +54,9 @@ public sealed class ToolSettings
 
     /// <summary>So viele Werkzeug-Schritte höchstens pro Tool-Lauf.</summary>
     public int MaxSteps { get; set; } = 8;
+
+    /// <summary>Fremde Tool-Server (MCP, Bauplan Module). Ihre Werkzeuge nutzt das Tool „Externe Tools“.</summary>
+    public List<KiNexus.Core.Mcp.McpServerConfig> McpServers { get; set; } = [];
 }
 
 /// <summary>Video-Tab (Bauplan Video).</summary>
