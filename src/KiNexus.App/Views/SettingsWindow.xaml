@@ -171,6 +171,9 @@
                             <Border Width="32" Height="32" Margin="8,0,0,0" CornerRadius="{StaticResource Radius.Small}"
                                     Background="{Binding AccentColor, Converter={StaticResource HexToBrush}}"
                                     BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" />
+                            <Button Content="Tipps wieder zeigen" Style="{StaticResource Button.Ghost}" Padding="10,4" Margin="16,0,0,0"
+                                    Command="{Binding ResetTipsCommand}" ToolTip="Alle weggeklickten Tipps in den Tabs wieder einblenden"
+                                    AutomationProperties.Name="Tipps wieder zeigen" />
                         </StackPanel>
 
                         <TextBlock Grid.Row="2" Text="Standard-Stil" Style="{StaticResource Text.Label}" VerticalAlignment="Top" Margin="0,25,0,0" />

@@ -1,6 +1,7 @@
 <UserControl x:Class="KiNexus.App.Views.CreateHubOverviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KiNexus.App.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:app="clr-namespace:KiNexus.App"
@@ -99,7 +100,7 @@
 
             <!-- Grundmodelle -->
             <TextBlock Text="Grundmodelle" Style="{StaticResource SectionHeader}" />
-            <TextBlock Text="Die Ampel ist eine Schätzung: Dateigrösse plus Puffer für 8192 Token Kontext, verglichen mit dem VRAM der Grafikkarte und einem Teil des RAM. Fahre mit der Maus darüber für die Zahlen."
+            <TextBlock controls:Tip.Id="createhuboverview-1" Text="Die Ampel ist eine Schätzung: Dateigrösse plus Puffer für 8192 Token Kontext, verglichen mit dem VRAM der Grafikkarte und einem Teil des RAM. Fahre mit der Maus darüber für die Zahlen."
                        Style="{StaticResource Text.Hint}" Margin="0,-4,0,10" />
             <TextBlock Text="Noch keine Grundmodelle. Importiere eine GGUF-Datei oder lade eine von Hugging Face." Style="{StaticResource Text.Muted}"
                        Visibility="{Binding HasNoModels, Converter={StaticResource BoolToVisibility}}" />

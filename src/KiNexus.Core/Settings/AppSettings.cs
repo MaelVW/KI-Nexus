@@ -176,6 +176,9 @@ public sealed class WindowSettings
     public bool IsMaximized { get; set; }
     public string LastTab { get; set; } = "chat";
 
+    /// <summary>Weggeklickte Tipps (ihre Kennung). Einstellungen → „Tipps wieder zeigen“ leert die Liste.</summary>
+    public List<string> ClosedTips { get; set; } = [];
+
     /// <summary>
     /// Prüft, ob die Titelleiste des Fensters auf dem Bildschirm sichtbar wäre.
     /// Sonst könnte das Fenster nach dem Abstecken eines Monitors unsichtbar sein.

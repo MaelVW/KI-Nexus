@@ -254,6 +254,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _shell.OpenFolder(CodeFolder);
     }
 
+    /// <summary>Alle weggeklickten Tipps wieder einblenden.</summary>
+    [RelayCommand]
+    private Task ResetTipsAsync() => Controls.Tip.ResetAsync();
+
     // ----------------------------------------------------------- Externe Tools (MCP-Anschluss)
 
     public ObservableCollection<McpServerItemViewModel> McpServers { get; } = [];

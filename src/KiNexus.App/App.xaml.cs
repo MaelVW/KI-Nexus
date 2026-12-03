@@ -42,6 +42,7 @@ public partial class App : Application
 
             var settings = await _services.GetRequiredService<ISettingsService>().LoadAsync(CancellationToken.None);
             _services.GetRequiredService<ThemeService>().ApplyAccent(settings.AccentColor);
+            Controls.Tip.Settings = _services.GetRequiredService<ISettingsService>();
             await _services.GetRequiredService<IKiRegistry>().LoadAsync(CancellationToken.None);
             await _services.GetRequiredService<IChatRepository>().InitializeAsync(CancellationToken.None);
 

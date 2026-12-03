@@ -1,6 +1,7 @@
 <UserControl x:Class="KiNexus.App.Views.TuningView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KiNexus.App.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:app="clr-namespace:KiNexus.App"
@@ -174,7 +175,7 @@
                     <Border Style="{StaticResource GroupCard}">
                         <StackPanel>
                             <TextBlock Text="Gespräch" Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,4" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock Style="{StaticResource Text.Hint}" Margin="0,0,0,16"
+                            <TextBlock controls:Tip.Id="tuning-1" Style="{StaticResource Text.Hint}" Margin="0,0,0,16"
                                        Text="Für den Gespräch-Stil im Chat. Schaltest du den Modus im Gesprächsfenster um, merkt sich die App das für diesen Chat." />
 
                             <Grid Margin="0,0,0,14">

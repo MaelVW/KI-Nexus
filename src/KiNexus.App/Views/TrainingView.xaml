@@ -1,6 +1,7 @@
 <UserControl x:Class="KiNexus.App.Views.TrainingView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KiNexus.App.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:app="clr-namespace:KiNexus.App"
@@ -33,7 +34,7 @@
                            AutomationProperties.HeadingLevel="Level2" />
 
                 <!-- Ehrliche Grenzen (Bauplan 8.6) -->
-                <Border Margin="0,10,0,16" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}" BorderThickness="1"
+                <Border controls:Tip.Id="training-info" Margin="0,10,0,16" Padding="14,10" CornerRadius="{StaticResource Radius.Normal}" BorderThickness="1"
                         BorderBrush="{DynamicResource Brush.AccentDim}" Background="{DynamicResource Brush.AccentSoft}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Text.Icon}" Text="{x:Static app:Glyphs.Info}" VerticalAlignment="Top" Margin="0,2,10,0"
@@ -140,7 +141,7 @@
                                 </WrapPanel>
                                 <TextBlock Text="{Binding Status}" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8"
                                            AutomationProperties.AutomationId="TrainingGenerateStatus" />
-                                <TextBlock Text="Die Beispiele sind nur so gut wie die schreibende KI. Ein falsches Beispiel lernt die neue KI mit: Prüf die Vorschau."
+                                <TextBlock controls:Tip.Id="training-1" Text="Die Beispiele sind nur so gut wie die schreibende KI. Ein falsches Beispiel lernt die neue KI mit: Prüf die Vorschau."
                                            Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
 
                                 <!-- Vorschau -->
@@ -230,7 +231,7 @@
                                   IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Start" AutomationProperties.AutomationId="TrainingStartChoice" />
                         <TextBlock Text="{Binding ResumeInfo}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,4,0,12"
                                    AutomationProperties.AutomationId="TrainingResumeInfo" />
-                        <TextBlock Style="{StaticResource Text.Hint}" Margin="0,0,0,10"
+                        <TextBlock controls:Tip.Id="training-2" Style="{StaticResource Text.Hint}" Margin="0,0,0,10"
                                    Text="Training braucht das Originalmodell (safetensors von Hugging Face), nicht die GGUF-Datei. Danach wandelt die App es für llama.cpp nach GGUF um." />
                         <ListBox ItemsSource="{Binding BaseModels}" SelectedItem="{Binding SelectedBaseModel}" Style="{StaticResource ListBox.Plain}"
                                  IsEnabled="{Binding IsNewStart}"
@@ -346,7 +347,7 @@
                             <TextBlock Text="{Binding VersionKiInfo}" Style="{StaticResource Text.Hint}" VerticalAlignment="Center" Margin="12,0,0,0"
                                        AutomationProperties.AutomationId="TrainingVersionKiInfo" />
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                        <TextBlock controls:Tip.Id="training-3" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
                                    Visibility="{Binding HasNoVersionKis, Converter={StaticResource BoolToVisibility}}"
                                    Text="Noch keine KI nutzt diesen Adapter. Speichere nach dem Training eine neue KI, dann kannst du hier zwischen den Versionen wechseln." />
                         <ItemsControl ItemsSource="{Binding Versions}" AutomationProperties.Name="Versionen" AutomationProperties.AutomationId="TrainingVersions">
@@ -380,7 +381,7 @@
                             <Button Content="Jetzt chatten" Command="{Binding OpenChatCommand}" AutomationProperties.AutomationId="TrainingChat"
                                     Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}" />
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource Text.Hint}" Margin="0,8,0,0"
+                        <TextBlock controls:Tip.Id="training-4" Style="{StaticResource Text.Hint}" Margin="0,8,0,0"
                                    Text="Die neue KI nutzt das Grundmodell als GGUF (Q8_0) und lädt den Adapter mit --lora. Sie erscheint auch im Create-Hub." />
                     </StackPanel>
                 </Border>
