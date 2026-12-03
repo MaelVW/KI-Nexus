@@ -75,6 +75,13 @@ def diarize(audio, request: dict) -> tuple[list, str | None]:
     if not segmentation or not embedding or not os.path.exists(segmentation) or not os.path.exists(embedding):
         return [], "Sprecher nicht getrennt: Modelle fehlen (scripts\\setup-protokoll.ps1)."
     try:
+        # Windows hat in System32 ein altes onnxruntime.dll (1.17). sherpa-onnx braucht das aus dem Paket onnxruntime:
+        # zuerst mit vollem Pfad laden, dann nimmt sherpa dieses.
+        import ctypes
+        import onnxruntime
+        capi = os.path.join(os.path.dirname(onnxruntime.__file__), "capi")
+        os.add_dll_directory(capi)
+        ctypes.WinDLL(os.path.join(capi, "onnxruntime.dll"))
         import sherpa_onnx
     except ImportError:
         return [], "Sprecher nicht getrennt: sherpa-onnx fehlt (scripts\\setup-protokoll.ps1)."
@@ -99,14 +106,42 @@ def diarize(audio, request: dict) -> tuple[list, str | None]:
     return [[round(r.start, 2), round(r.end, 2), int(r.speaker)] for r in result], None
 
 
+def diarize_in_child(request: dict) -> tuple[list, str | None]:
+    """Sprecher trennen in einem eigenen Prozess: sherpa-onnx bringt ein neueres onnxruntime mit als faster-whisper,
+    beide im selben Prozess stürzen ab (Zugriffsverletzung)."""
+    import subprocess
+    segmentation, embedding = request.get("segmentation"), request.get("embedding")
+    if not segmentation or not embedding or not os.path.exists(segmentation) or not os.path.exists(embedding):
+        return [], "Sprecher nicht getrennt: Modelle fehlen (scripts\\setup-protokoll.ps1)."
+    child = subprocess.Popen([sys.executable, "-X", "utf8", os.path.abspath(__file__), "--sprecher"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=sys.stderr, text=True, encoding="utf-8")
+    child.stdin.write(json.dumps(request) + "\n")
+    child.stdin.close()
+    turns, note = [], "Sprecher nicht getrennt: Fehler beim Trennen (Details im Log)."
+    for line in child.stdout:
+        if not line.startswith("{"):
+            continue
+        message = json.loads(line)
+        if message.get("type") == "turns":
+            turns, note = message["turns"], message.get("note")
+        else:
+            print(line.strip(), flush=True)  # Fortschritt weitergeben
+    child.wait()
+    return turns, note
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     try:
         request = json.loads(sys.stdin.readline())
         audio = decode(request["audio"])
+        if "--sprecher" in sys.argv:
+            turns, note = diarize(audio, request)
+            send("turns", turns=turns, note=note)
+            return 0
         words = transcribe(audio, request)
-        turns, note = diarize(audio, request)
+        turns, note = diarize_in_child(request)
         send("result", duration=round(len(audio) / SAMPLE_RATE, 2), words=words, turns=turns, note=note)
         return 0
     except Exception as error:  # noqa: BLE001
