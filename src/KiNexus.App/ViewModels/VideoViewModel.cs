@@ -834,11 +834,14 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private string _editPrompt = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasEditSource), nameof(CanGenerateEdit))]
+    [NotifyPropertyChangedFor(nameof(HasEditSource), nameof(HasNoEditSource), nameof(CanGenerateEdit))]
     [NotifyCanExecuteChangedFor(nameof(GenerateEditCommand))]
     private string? _editSourceImagePath;
 
     public bool HasEditSource => EditSourceImagePath is not null;
+
+    /// <summary>Bearbeiten ohne Ausgangsbild: Die linke Fläche zeigt einen Hinweis.</summary>
+    public bool HasNoEditSource => !HasEditSource;
 
     [ObservableProperty] private int _editSourceWidth = 1024;
     [ObservableProperty] private int _editSourceHeight = 1024;
