@@ -103,7 +103,16 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         var source = done.ImagePaths[0];
         var id = UniqueId(VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)));
         var path = Path.Combine(directory, id + ".png");
-        File.Move(source, path);
+        if (request.Operation == ImageEditOperation.To3D)
+        {
+            // 3D: das Modell liegt als id.glb neben einem Vorschaubild (das Ausgangsbild), damit die Galerie es zeigen kann.
+            File.Move(source, Path.Combine(directory, id + ".glb"));
+            File.Copy(request.SourceImage, path);
+        }
+        else
+        {
+            File.Move(source, path);
+        }
 
         var sourceName = id + "_vorlage" + Path.GetExtension(request.SourceImage).ToLowerInvariant();
         File.Copy(request.SourceImage, Path.Combine(directory, sourceName));
@@ -113,6 +122,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
             ImageEditOperation.Upscale2x => "2× hochskaliert",
             ImageEditOperation.Upscale4x => "4× hochskaliert",
             ImageEditOperation.Inpaint => request.Prompt!.Trim(),
+            ImageEditOperation.To3D => $"3D-Modell ({id}.glb)",
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
         var entry = new VideoEntry
@@ -216,7 +226,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         var folder = entry.IsPrivate ? PrivateDirectory : directory;
         return
         [
-            .. new[] { ".png", ".json" }.Select(ext => Path.Combine(folder, entry.Id + ext)).Where(File.Exists),
+            .. new[] { ".png", ".json", ".glb" }.Select(ext => Path.Combine(folder, entry.Id + ext)).Where(File.Exists),
             .. entry.ReferenceImagePaths.Where(File.Exists),
             .. entry.SourceImagePath is { } source && File.Exists(source) ? [source] : Array.Empty<string>(),
         ];

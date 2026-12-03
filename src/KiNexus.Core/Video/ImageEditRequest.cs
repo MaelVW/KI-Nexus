@@ -6,6 +6,9 @@ public enum ImageEditOperation
     Upscale2x,
     Upscale4x,
     Inpaint,
+
+    /// <summary>3D-Modell (.glb) aus dem Bild (Hunyuan3D-2mini).</summary>
+    To3D,
 }
 
 public sealed record ImageEditRequest(
@@ -18,6 +21,7 @@ public sealed record ImageEditRequest(
 {
     public const string BackgroundRemovalModel = "birefnet.safetensors";
     public const string UpscaleModel = "RealESRGAN_x4.pth";
+    public const string Model3D = "hunyuan3d-dit-v2-mini.safetensors";
 
     public string? Problem()
     {

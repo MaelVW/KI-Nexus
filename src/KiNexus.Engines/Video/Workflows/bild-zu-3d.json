@@ -1,0 +1,12 @@
+{
+  "1": { "class_type": "ImageOnlyCheckpointLoader", "_meta": { "title": "KN_Checkpoint" }, "inputs": { "ckpt_name": "hunyuan3d-dit-v2-mini.safetensors" } },
+  "2": { "class_type": "LoadImage", "_meta": { "title": "KN_Source" }, "inputs": { "image": "bild.png" } },
+  "3": { "class_type": "CLIPVisionEncode", "_meta": { "title": "KN_VisionEncode" }, "inputs": { "clip_vision": [ "1", 1 ], "image": [ "2", 0 ], "crop": "none" } },
+  "4": { "class_type": "Hunyuan3Dv2Conditioning", "_meta": { "title": "KN_Conditioning" }, "inputs": { "clip_vision_output": [ "3", 0 ] } },
+  "5": { "class_type": "EmptyLatentHunyuan3Dv2", "_meta": { "title": "KN_Latent" }, "inputs": { "resolution": 3072, "batch_size": 1 } },
+  "6": { "class_type": "ModelSamplingAuraFlow", "_meta": { "title": "KN_Sampling" }, "inputs": { "model": [ "1", 0 ], "shift": 1.0 } },
+  "7": { "class_type": "KSampler", "_meta": { "title": "KN_Denoise" }, "inputs": { "model": [ "6", 0 ], "seed": 1, "steps": 30, "cfg": 5.0, "sampler_name": "euler", "scheduler": "normal", "positive": [ "4", 0 ], "negative": [ "4", 1 ], "latent_image": [ "5", 0 ], "denoise": 1.0 } },
+  "8": { "class_type": "VAEDecodeHunyuan3D", "_meta": { "title": "KN_Decode" }, "inputs": { "samples": [ "7", 0 ], "vae": [ "1", 2 ], "num_chunks": 8000, "octree_resolution": 256 } },
+  "9": { "class_type": "VoxelToMesh", "_meta": { "title": "KN_Mesh" }, "inputs": { "voxel": [ "8", 0 ], "algorithm": "surface net", "threshold": 0.6 } },
+  "10": { "class_type": "SaveGLB", "_meta": { "title": "KN_Save" }, "inputs": { "mesh": [ "9", 0 ], "filename_prefix": "3d/modell" } }
+}

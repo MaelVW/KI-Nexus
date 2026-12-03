@@ -173,8 +173,8 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | Spuren trennen | Lied in Gesang, Schlagzeug, Bass, Rest | Demucs (MIT) in eigener uv-Umgebung, ca. 2 GB. Mixer → Musik: „Spuren trennen“ für eigene Lieder und Dateien |
 | Dolmetscher | Sprechen → übersetzen → vorlesen, fast live | Whisper (vorhanden) → Kopf-KI übersetzt → Piper oder Chatterbox. Eigener Modus im Gespräch, Sprachen wählbar |
 | Video veredeln | Flüssiger (mehr Bilder pro Sekunde), grösser | RIFE und Upscaler als ComfyUI-Abläufe, Knopf im Studio an jedem Video |
-| MCP-Anschluss | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP), jeder Server wird zu einem `ITool` mit Unter-Chat. Einstellungen: Server hinzufügen, pro Werkzeug erlauben |
-| 3D aus Bild | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
+| MCP-Anschluss 📝 (freigegeben, als Nächstes) | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP), jeder Server wird zu einem `ITool` mit Unter-Chat. Einstellungen: Server hinzufügen, pro Werkzeug erlauben |
+| 3D aus Bild 🔧 (gebaut 2026-12-03, siehe 21-Bildbearbeitung.md) | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
 | Aufgaben mit Zeitplan | Die KI erledigt etwas zu fester Zeit (z.B. Morgen-Zusammenfassung) | Planer in der App (nur solange sie läuft), Aufgabe = KI + Auftrag + Tools, Ergebnis als neuer Chat. Windows-Aufgabenplanung nur mit Zustimmung |
 | Agenten-Rezepte (Skills) | Abläufe aus mehreren Tools als Knopf speichern | Entspricht W2 in `Bauplan-Kompatibilitaet-und-Tools.md`. Rezept = Markdown mit Schritten, im + wählbar |
 | Bildschirm-Frage | Bildschirmfoto auf Knopfdruck in den Chat | Nur auf Klick oder Tastenkürzel, nie automatisch. Ausschnitt wählen, nur mit Bild-KIs |
@@ -182,7 +182,7 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | KI-Bewertung | Fragenkatalog pro KI, nach Training oder neuem Prompt prüfen | Katalog in `kis\<id>.tests.json`, Bewertung durch die Kopf-KI, Verlauf pro Version |
 | Diktat überall | Tastenkürzel, sprechen, Text landet in jedem Programm | Globales Tastenkürzel, Whisper, Text über die Zwischenablage einfügen |
 | Zwischenablage-KI | Kopierten Text übersetzen, kürzen, umformulieren | Tastenkürzel öffnet ein kleines Fenster mit Aktionen |
-| Export | Chats als Markdown oder PDF, Medien gesammelt | Menü am Chat, PDF über WebView2-Druck |
+| Export 📝 (freigegeben, danach) | Chats als Markdown oder PDF, Medien gesammelt | Menü am Chat, PDF über WebView2-Druck |
 | Schnellstarter | Kleines Fenster mit Tastenkürzel für schnelle Fragen | Eigenes randloses Fenster, nutzt die geladene KI |
 
 ---

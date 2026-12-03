@@ -22,6 +22,21 @@ Braucht NVIDIA (wie Bild und Video). Bauplan: [Bauplan-Module.md](Bauplan-Module
 4. **Stellen ersetzen:** rechts über das Bild malen (Pinselgrösse, Radierer, „Maske löschen“) und beschreiben, was dort hin soll, z.B. „ein Sonnenuntergang mit orangen Wolken“.
 5. „Bild bearbeiten“. Der Auftrag läuft über die Warteschlange des Studios, das Ergebnis kommt in die Galerie (Vorlage daneben als `<id>_vorlage.*`).
 
+## 3D aus Bild
+
+Studio → Bearbeiten → Aktion **3D-Modell erzeugen**.
+- Aus einem Bild entsteht ein 3D-Modell als `.glb`, für Blender oder den 3D-Viewer von Windows.
+- In der Galerie steht das Ausgangsbild als Vorschau. „3D-Modell öffnen“ öffnet die `.glb`.
+- Ist die Hintergrundentfernung eingerichtet, wird das Objekt zuerst freigestellt und auf Weiss gesetzt. Das gibt sauberere Formen.
+- Am besten: ein einzelnes Objekt, ganz im Bild, gut beleuchtet.
+
+Einrichten: `.\scripts\setup-video.ps1 -Model3D` (Hunyuan3D-2mini, ca. 3.6 GB, mit Prüfsumme, nach `models\image\checkpoints`).
+
+**Lizenz:** Tencent Hunyuan Community License. Die Nutzung ist in der **EU, in Grossbritannien und in Südkorea nicht erlaubt**. In der Schweiz ist sie erlaubt.
+
+Gemessen (RTX 5070 Laptop): Apfel 768×768 → `.glb` 9.3 MB in 47 s. Nur die Form, ohne Farbe/Textur.
+Ablauf: `ComfyWorkflowBuilder.Build3D` mit `bild-zu-3d.json`. Echter Test: `RealRun_Creates3DModelFromImage` (`KINEXUS_VIDEO_TEST=1`).
+
 ## Im Chat
 
 Tool **Bild bearbeiten** im **+** unter „Sinne und Medien“. Es nimmt das angehängte Bild oder sonst das **letzte Bild im Chat**, egal welches Tool es gemacht hat. Videos und ihre Vorschaubilder zählen nicht.

@@ -294,6 +294,9 @@ public sealed class ComfyVideoBackend(
         {
             ImageEditOperation.RemoveBackground => MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "Hintergrundentfernung"),
             ImageEditOperation.Upscale2x or ImageEditOperation.Upscale4x => MissingEditFile(ImageEditRequest.UpscaleModel, "Hochskalierung"),
+            ImageEditOperation.To3D => options.ImageModelsDirectory is { } dir && File.Exists(Path.Combine(dir, "checkpoints", ImageEditRequest.Model3D))
+                ? null
+                : "3D aus Bild ist noch nicht eingerichtet. Laden mit: scripts\\setup-video.ps1 -Model3D (ca. 3.6 GB).",
             ImageEditOperation.Inpaint => models is null
                 ? "Für das Ersetzen von Stellen muss zuerst ein Bildmodell eingerichtet werden."
                 : MissingImageFiles(models),
@@ -415,6 +418,12 @@ public sealed class ComfyVideoBackend(
                 var imageRequest = new ImageRequest(request.Prompt!, workWidth, workHeight, SourceImage: request.SourceImage, Strength: 1.0);
                 workflow = ComfyWorkflowBuilder.BuildInpaint(imageRequest, models!, prefix, source, mask, request.Width, request.Height);
                 kind = "Stellen ersetzen";
+                break;
+            case ImageEditOperation.To3D:
+                var withBackgroundRemoval = MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "") is null;
+                workflow = ComfyWorkflowBuilder.Build3D(source, prefix.Replace("bilder/", "3d/", StringComparison.Ordinal), Random.Shared.NextInt64(1, int.MaxValue),
+                    withBackgroundRemoval);
+                kind = "3D aus Bild";
                 break;
             default:
                 return SingleFailure("Unbekannte Bildbearbeitung.");

@@ -82,6 +82,11 @@ public sealed record VideoEntry
 
     [JsonIgnore] public string? ThumbnailPath { get; init; }
 
+    /// <summary>3D aus Bild: das Modell (.glb) neben dem Vorschaubild, sonst null.</summary>
+    [JsonIgnore] public string? Model3DPath => IsImage && VideoPath.Length > 0 && File.Exists(Path.ChangeExtension(VideoPath, ".glb")) ? Path.ChangeExtension(VideoPath, ".glb") : null;
+
+    [JsonIgnore] public bool HasModel3D => Model3DPath is not null;
+
     /// <summary>Länge des Videos in Sekunden.</summary>
     [JsonIgnore] public double Seconds => FrameRate > 0 ? Frames / FrameRate : 0;
 

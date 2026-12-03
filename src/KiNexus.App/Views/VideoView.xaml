@@ -602,6 +602,9 @@
                             <Button Content="Als Referenz für ein Bild" Command="{Binding UseAsReferenceCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="StudioUseAsReference"
                                     ToolTip="Wechselt auf Bild. Das neue Bild orientiert sich an diesem (z.B. dieselbe Person oder derselbe Ort)." />
+                            <Button Style="{StaticResource Button.Primary}" Content="3D-Modell öffnen" Command="{Binding Open3DModelCommand}" Margin="0,0,8,8"
+                                    Visibility="{Binding SelectedVideo.HasModel3D, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="StudioOpen3D"
+                                    ToolTip="Öffnet die .glb-Datei im Standardprogramm (z.B. 3D-Viewer oder Blender)." />
                             <Button Content="Bild bearbeiten" Command="{Binding UseAsEditSourceCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="StudioUseAsEditSource"
                                     ToolTip="Wechselt auf Bearbeiten. Das Original bleibt erhalten." />

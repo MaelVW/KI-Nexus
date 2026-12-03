@@ -128,6 +128,57 @@ public sealed class ImageEditTests
 
     /// <summary>Echter Lauf über ComfyUI: Bild erzeugen, Hintergrund weg, 2×, Stelle ersetzen. Nur mit KINEXUS_VIDEO_TEST=1.</summary>
     [Fact]
+    public void Build3D_PutsObjectOnWhiteWhenBackgroundRemovalIsThere()
+    {
+        var plain = ComfyWorkflowBuilder.Build3D("quelle.png", "3d/x", 42, removeBackground: false);
+        Assert.Equal("hunyuan3d-dit-v2-mini.safetensors", plain[ComfyWorkflowBuilder.NodeId(plain, "KN_Checkpoint")]!["inputs"]!["ckpt_name"]!.GetValue<string>());
+        Assert.Null(ComfyWorkflowBuilder.TryNodeId(plain, "KN_RemoveBackground"));
+
+        var cutout = ComfyWorkflowBuilder.Build3D("quelle.png", "3d/x", 42, removeBackground: true);
+        var encode = cutout[ComfyWorkflowBuilder.NodeId(cutout, "KN_VisionEncode")]!["inputs"]!["image"]!.AsArray();
+        Assert.Equal(ComfyWorkflowBuilder.NodeId(cutout, "KN_OnWhite"), encode[0]!.GetValue<string>());
+        Assert.Equal(0xFFFFFF, cutout[ComfyWorkflowBuilder.NodeId(cutout, "KN_White")]!["inputs"]!["color"]!.GetValue<int>());
+        Assert.Equal(42L, cutout[ComfyWorkflowBuilder.NodeId(cutout, "KN_Denoise")]!["inputs"]!["seed"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public async Task RealRun_Creates3DModelFromImage()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("KINEXUS_VIDEO_TEST") == "1", "Nur mit KINEXUS_VIDEO_TEST=1 (braucht die Grafikkarte).");
+        var ct = TestContext.Current.CancellationToken;
+        var paths = KiNexus.Core.Paths.AppPaths.Detect(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(KiNexus.Core.Paths.AppPaths.RootEnvironmentVariable));
+        using var supervisor = new KiNexus.Core.Processes.ProcessSupervisor(Microsoft.Extensions.Logging.Abstractions.NullLogger<KiNexus.Core.Processes.ProcessSupervisor>.Instance);
+        await using var backend = new ComfyVideoBackend(supervisor, Microsoft.Extensions.Logging.Abstractions.NullLogger<ComfyVideoBackend>.Instance,
+            ComfyInstallation.For(Path.Combine(paths.Root, "engines")),
+            new ComfyOptions(Path.Combine(paths.Root, "models", "video"), Path.Combine(paths.DataDirectory, "videos", "roh"),
+                Path.Combine(paths.DataDirectory, "comfyui"), Path.Combine(paths.LogsDirectory, "image-3d-test.log"),
+                ImageModelsDirectory: Path.Combine(paths.Root, "models", "image")));
+
+        async Task<ImageDone> Run(IAsyncEnumerable<VideoProgress> job, string what)
+        {
+            var events = new List<VideoProgress>();
+            await foreach (var e in job.WithCancellation(ct))
+            {
+                events.Add(e);
+            }
+
+            Assert.True(events[^1] is ImageDone, $"{what}: {events[^1]}");
+            return (ImageDone)events[^1];
+        }
+
+        var photo = (await Run(backend.GenerateImageAsync(
+            new ImageRequest("A red apple on a wooden table, studio photo, plain background.", 768, 768, Seed: 7), ImageModelSet.Known[0], ct), "Bild")).ImagePaths[0];
+        var done = await Run(backend.GenerateImageEditAsync(new ImageEditRequest(ImageEditOperation.To3D, photo), null, ct), "3D");
+
+        var model = done.ImagePaths[0];
+        Assert.EndsWith(".glb", model, StringComparison.OrdinalIgnoreCase);
+        var bytes = await File.ReadAllBytesAsync(model, ct);
+        Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+        Assert.True(bytes.Length > 50_000, $"GLB zu klein: {bytes.Length} Bytes");
+        TestContext.Current.TestOutputHelper?.WriteLine($"3D: {bytes.Length / 1024} KB in {done.Seconds:0.0} s, {model}");
+    }
+
+    [Fact]
     public async Task RealRun_EditsAnImageAllThreeWays()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("KINEXUS_VIDEO_TEST") == "1", "Nur mit KINEXUS_VIDEO_TEST=1 (braucht die Grafikkarte).");

@@ -114,6 +114,7 @@ public static class ComfyCommand
               vae: vae
               background_removal: background_removal
               upscale_models: upscale_models
+              checkpoints: checkpoints
 
             """) + (musicModelsDirectory is null ? "" : $"""
             kinexus_musik:

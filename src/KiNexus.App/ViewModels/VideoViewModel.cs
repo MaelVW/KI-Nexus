@@ -814,6 +814,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         new(ImageEditOperation.Upscale2x, "2× hochskalieren"),
         new(ImageEditOperation.Upscale4x, "4× hochskalieren"),
         new(ImageEditOperation.Inpaint, "Stellen ersetzen"),
+        new(ImageEditOperation.To3D, "3D-Modell erzeugen"),
     ];
 
     [ObservableProperty]
@@ -1501,6 +1502,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             ImageEditOperation.RemoveBackground => "BiRefNet",
             ImageEditOperation.Upscale2x or ImageEditOperation.Upscale4x => "Real-ESRGAN",
             ImageEditOperation.Inpaint => SelectedImageModel.Name,
+            ImageEditOperation.To3D => "Hunyuan3D-2mini",
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
         Queue.Insert(0, new ImageEditJob(request, IsInpaintMode ? SelectedImageModel : null, model, SelectedEditOption.Label)
@@ -2343,6 +2345,16 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
         AddReferencePath(image.VideoPath);
         ShowStatus($"Das Bild ist jetzt Referenz {ReferenceImages.Count}. Beschreib links, was damit passieren soll, und klick auf „Bilder erzeugen“.");
+    }
+
+    /// <summary>3D aus Bild: das Modell (.glb) im Standardprogramm öffnen (z.B. 3D-Viewer oder Blender).</summary>
+    [RelayCommand]
+    private void Open3DModel()
+    {
+        if (SelectedVideo?.Model3DPath is { } model)
+        {
+            _shell.OpenFile(model);
+        }
     }
 
     [RelayCommand]

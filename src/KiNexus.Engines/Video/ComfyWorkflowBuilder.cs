@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using KiNexus.Core.Video;
 
 namespace KiNexus.Engines.Video;
@@ -146,6 +146,36 @@ public static class ComfyWorkflowBuilder
         var workflow = LoadTemplate("bild-hintergrund-entfernen.json");
         Inputs(workflow, "KN_Source")["image"] = sourceName;
         Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        return workflow;
+    }
+
+    /// <summary>
+    /// 3D aus Bild (Hunyuan3D-2mini, in ComfyUI eingebaut): Bild → Form als Voxel → Netz → GLB.
+    /// Mit removeBackground wird das Objekt zuerst freigestellt und auf Weiss gesetzt (BiRefNet), das gibt sauberere Formen.
+    /// </summary>
+    public static JsonObject Build3D(string sourceName, string filenamePrefix, long seed, bool removeBackground)
+    {
+        var workflow = LoadTemplate("bild-zu-3d.json");
+        Inputs(workflow, "KN_Source")["image"] = sourceName;
+        Inputs(workflow, "KN_Denoise")["seed"] = seed;
+        Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        if (removeBackground)
+        {
+            var source = new JsonArray(NodeId(workflow, "KN_Source"), 0);
+            AddNode(workflow, "20", "LoadBackgroundRemovalModel", "KN_BackgroundModel", new JsonObject { ["bg_removal_name"] = ImageEditRequest.BackgroundRemovalModel });
+            AddNode(workflow, "21", "RemoveBackground", "KN_RemoveBackground", new JsonObject { ["bg_removal_model"] = new JsonArray("20", 0), ["image"] = source.DeepClone() });
+            AddNode(workflow, "22", "GetImageSize", "KN_Size", new JsonObject { ["image"] = source.DeepClone() });
+            AddNode(workflow, "23", "EmptyImage", "KN_White", new JsonObject
+            {
+                ["width"] = new JsonArray("22", 0), ["height"] = new JsonArray("22", 1), ["batch_size"] = 1, ["color"] = 0xFFFFFF,
+            });
+            AddNode(workflow, "24", "ImageCompositeMasked", "KN_OnWhite", new JsonObject
+            {
+                ["destination"] = new JsonArray("23", 0), ["source"] = source.DeepClone(), ["x"] = 0, ["y"] = 0, ["resize_source"] = false, ["mask"] = new JsonArray("21", 0),
+            });
+            Inputs(workflow, "KN_VisionEncode")["image"] = new JsonArray("24", 0);
+        }
+
         return workflow;
     }
 
