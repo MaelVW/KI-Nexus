@@ -215,6 +215,9 @@ public sealed partial class CreateHubViewModel : TabViewModel
 
     public IReadOnlyList<LocalModel> LibraryScan() => _library.Scan();
 
+    /// <summary>Name der gerade geladenen KI (für „Welches Modell wo“). Null = keine geladen.</summary>
+    public string? LoadedKiName => _engines.LoadedKi?.DisplayName;
+
     /// <summary>Der Ordner models/ (Bildmodelle suchen dort in models/image nach Text-Encoder und VAE).</summary>
     public string ModelsDirectory => _library.Directory;
 

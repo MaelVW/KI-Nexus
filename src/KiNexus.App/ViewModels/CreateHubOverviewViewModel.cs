@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -87,6 +87,9 @@ public sealed partial class CreateHubOverviewViewModel(
     public ObservableCollection<ModelRow> ModelRows { get; } = [];
     public ObservableCollection<OllamaRow> OllamaRows { get; } = [];
 
+    /// <summary>„Welches Modell wo“: pro Bereich der App das Modell, gruppiert (Sprache, Bild, Video und Ton, Wissen und Text).</summary>
+    public ObservableCollection<KiNexus.Core.Hardware.ModelArea> ModelAreas { get; } = [];
+
     [ObservableProperty] private bool _isOllamaRunning;
     [ObservableProperty] private string _ollamaStatus = "";
     [ObservableProperty] private bool _isRefreshing;
@@ -114,6 +117,12 @@ public sealed partial class CreateHubOverviewViewModel(
             foreach (var ki in kis.All.OrderBy(k => k.DisplayName, StringComparer.CurrentCultureIgnoreCase))
             {
                 KiRows.Add(CreateKiRow(ki, models));
+            }
+
+            ModelAreas.Clear();
+            foreach (var area in KiNexus.Core.Hardware.ModelMap.Build(hub.ModelsDirectory, kis.All.Select(k => k.DisplayName).Order(StringComparer.CurrentCultureIgnoreCase), hub.LoadedKiName))
+            {
+                ModelAreas.Add(area);
             }
 
             OnPropertyChanged(nameof(HasNoKis));

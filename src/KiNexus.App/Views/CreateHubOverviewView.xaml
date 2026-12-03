@@ -167,6 +167,42 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <!-- Welches Modell wo -->
+            <TextBlock Text="Welches Modell wo arbeitet" Style="{StaticResource SectionHeader}" />
+            <TextBlock controls:Tip.Id="createhuboverview-modellkarte" Text="Pro Bereich der App das Modell, das dort arbeitet. Fehlt eines, steht daneben der Befehl zum Einrichten (im Ordner scripts)."
+                       Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,-4,0,10" />
+            <ItemsControl ItemsSource="{Binding ModelAreas}" Focusable="False" Margin="0,0,0,24" AutomationProperties.AutomationId="ModelAreas">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="12,8" Margin="0,0,0,4" CornerRadius="{StaticResource Radius.Small}" Background="{DynamicResource Brush.Surface}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Category}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Area}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                                    <TextBlock Text="{Binding Where}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="11" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding ModelsText}" Foreground="{DynamicResource Brush.Text}" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0" />
+                                <Border Grid.Column="3" Style="{StaticResource Badge}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="status" Text="{Binding StatusText}" FontSize="11" Foreground="{DynamicResource Brush.Success}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsReady}" Value="False">
+                                <Setter TargetName="status" Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- Ollama-Modelle -->
             <TextBlock Text="Ollama-Modelle" Style="{StaticResource SectionHeader}" />
             <TextBlock Text="{Binding OllamaStatus}" Style="{StaticResource Text.Hint}" Margin="0,-4,0,10" AutomationProperties.AutomationId="OllamaStatus" />
