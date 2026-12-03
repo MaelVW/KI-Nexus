@@ -61,11 +61,15 @@ public sealed class ShellService : IShellService
         }
 
         // Windows PowerShell 5.1 wie in der Anleitung. -NoExit: Das Fenster bleibt offen, damit man das Ergebnis lesen kann.
-        Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -NoExit -File \"{scriptPath}\" {arguments}")
+        // Ohne geerbten PSModulePath: Kommt er von PowerShell 7, findet Windows PowerShell Get-FileHash & Co. nicht (KN-520).
+        var start = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -NoExit -File \"{scriptPath}\" {arguments}")
         {
-            UseShellExecute = true,
+            UseShellExecute = false,
+            CreateNoWindow = false,
             WorkingDirectory = Path.GetDirectoryName(Path.GetDirectoryName(scriptPath)) ?? "",
-        });
+        };
+        start.Environment.Remove("PSModulePath");
+        Process.Start(start);
     }
 
     public bool MoveToRecycleBin(IReadOnlyCollection<string> files)

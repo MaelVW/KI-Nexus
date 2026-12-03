@@ -14,6 +14,24 @@
     install.ps1 hat eine eigene kleine Kopie von Show-KnError, weil es mit "irm | iex" ohne diese Datei läuft.
 #>
 
+# Get-FileHash fehlt, wenn Windows PowerShell den Modulpfad von PowerShell 7 erbt (z.B. aus einem pwsh-Fenster gestartet).
+# Dann zuerst das Modul aus dem Windows-Ordner laden, sonst selbst rechnen (.NET).
+if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
+    $utility = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1'
+    try { Import-Module $utility -ErrorAction Stop } catch { }
+}
+if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
+    function Get-FileHash {
+        param([Parameter(Mandatory, Position = 0)][Alias('LiteralPath')][string]$Path, [string]$Algorithm = 'SHA256')
+        $stream = [System.IO.File]::OpenRead((Resolve-Path -LiteralPath $Path).ProviderPath)
+        try {
+            $hasher = [System.Security.Cryptography.HashAlgorithm]::Create($Algorithm)
+            $bytes = $hasher.ComputeHash($stream)
+            [pscustomobject]@{ Algorithm = $Algorithm; Hash = ([BitConverter]::ToString($bytes) -replace '-', ''); Path = $Path }
+        } finally { $stream.Dispose() }
+    }
+}
+
 $script:KnWikiUrl = "https://github.com/MaelVW/KI-Nexus/blob/main/docs/13-Fehlercodes.md"
 $script:KnRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:KnNoPopup = ($env:KINEXUS_NOPOPUP -eq "1")
