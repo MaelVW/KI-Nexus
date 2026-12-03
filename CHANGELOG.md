@@ -12,7 +12,11 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 - **Code ausführen (N2):** neues Tool, die KI schreibt Python (numpy, pandas, matplotlib, scipy, sympy) und startet es: genaue Rechnungen, CSV/Excel auswerten, Diagramme als Bild im Chat. Fragt vor jedem Lauf und zeigt den Code, eigener Prozess pro Lauf mit Zeitlimit und 2 GB Speichergrenze, ohne Netz, Ordner pro Chat in `data\code`. Im **+** unter Recherche, Einstellungen unter Tools. Einrichten: `scripts\setup-code.ps1` (ca. 300 MB, Fehlercode KN-550). Siehe `docs/20-Code.md`.
 
+- **Bildbearbeitung (N3):** Hintergrund entfernen (BiRefNet), 2×/4× hochskalieren (Real-ESRGAN) und Stellen ersetzen mit gemalter Maske. Im Studio → Bearbeiten und als Tool „Bild bearbeiten“ im Chat (nimmt das angehängte oder das letzte Bild im Chat). Stellen ersetzen behält die Originalgrösse und ändert nur die Stellen unter der Maske. Einrichten: `scripts\setup-video.ps1 -ImageTools` (ca. 0.5 GB). Siehe `docs/21-Bildbearbeitung.md`. Grundlage von Mael.
+
 ### Getestet
+
+- N3: echter Lauf über ComfyUI: Hintergrund 1.2 s (mit Transparenz), 2× 3 s (Transparenz bleibt), Stellen ersetzen 8 s (ausserhalb der Maske Pixel für Pixel gleich). Studio-Oberfläche und Tool im Chat in der App noch nicht geprüft.
 
 - N2: Unit-Tests für das Tool (Nachfragen, Ablehnen, Diagramme, Dateien holen) und den Runner. Echter Lauf: Diagramm, Netzsperre, Endlosschleife nach 5 s gestoppt, 3 GB Speicher abgelehnt. In der App noch nicht geprüft.
 - Unit-Tests: 759 grün, 4 übersprungen (echte Läufe nur auf Wunsch). Wissen: Stücke, PDF, Word, HTML, Index nachführen, Suche, Tool im Unter-Chat.

@@ -50,6 +50,12 @@ public partial class VideoView : UserControl
         {
             Open(_viewModel?.SelectedVideo, autoPlay: true);
         }
+
+        // Neues Ausgangsbild: Die alte Maske passt nicht mehr dazu.
+        if (e.PropertyName == nameof(VideoViewModel.EditSourceImagePath))
+        {
+            EditMaskCanvas.Strokes.Clear();
+        }
     }
 
     /// <summary>Kein Video (oder ein Bild, das zeigt die Ansicht selbst): Der Player gibt die Datei frei (wichtig vor dem Löschen).</summary>
@@ -139,7 +145,8 @@ public partial class VideoView : UserControl
                     return;
                 }
 
-                maskPath = Path.Combine(Path.GetTempPath(), $"kinexus-mask-{Guid.NewGuid():N}.png");
+                // Die Maske bleibt liegen, bis ihr Auftrag gelaufen ist (er kann in der Warteschlange warten). Danach löscht das Studio sie.
+                maskPath = VideoViewModel.NewMaskPath();
                 SaveMask(maskPath);
             }
 
@@ -149,20 +156,6 @@ public partial class VideoView : UserControl
             or ArgumentException or System.Runtime.InteropServices.ExternalException)
         {
             _viewModel.ReportEditProblem($"Die Bildbearbeitung konnte nicht gestartet werden: {ex.Message}");
-        }
-        finally
-        {
-            if (maskPath is not null)
-            {
-                try
-                {
-                    File.Delete(maskPath);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    _viewModel.ReportEditProblem($"Die temporäre Maske konnte nicht entfernt werden: {ex.Message}");
-                }
-            }
         }
     }
 

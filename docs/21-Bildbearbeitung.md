@@ -1,0 +1,50 @@
+# Bildbearbeitung
+
+Hintergrund entfernen, 2× oder 4× hochskalieren und Stellen ersetzen (Inpainting). Im **Studio → Bearbeiten** und im Chat als Tool **Bild bearbeiten**. Das Original bleibt immer erhalten.
+Braucht NVIDIA (wie Bild und Video). Bauplan: [Bauplan-Module.md](Bauplan-Module.md), Etappe N3. Bilder allgemein: [11-Bild.md](11-Bild.md).
+
+## Einrichten
+
+```powershell
+.\scripts\setup-video.ps1 -ImageTools
+```
+
+- **BiRefNet** (MIT, ca. 0.42 GB) nach `models\image\background_removal` für den Hintergrund.
+- **Real-ESRGAN x4** (BSD-3-Clause, ca. 0.07 GB) nach `models\image\upscale_models` fürs Hochskalieren.
+- Beide mit Prüfsumme. Für **Stellen ersetzen** braucht es zusätzlich ein Bildmodell (`-Images`, FLUX.2 klein).
+- Fehler: Code [KN-520](13-Fehlercodes.md#kn-520). Fehlt etwas, bietet das Studio die Einrichtung selbst an.
+
+## Studio → Bearbeiten
+
+1. Modus **Bearbeiten** wählen oder in der Galerie bei einem Bild „Bild bearbeiten“.
+2. **Aktion:** Hintergrund entfernen, 2× hochskalieren, 4× hochskalieren oder Stellen ersetzen.
+3. **Ausgangsbild:** „Bild wählen …“ oder aus der Galerie übernommen.
+4. **Stellen ersetzen:** rechts über das Bild malen (Pinselgrösse, Radierer, „Maske löschen“) und beschreiben, was dort hin soll, z.B. „ein Sonnenuntergang mit orangen Wolken“.
+5. „Bild bearbeiten“. Der Auftrag läuft über die Warteschlange des Studios, das Ergebnis kommt in die Galerie (Vorlage daneben als `<id>_vorlage.*`).
+
+## Im Chat
+
+Tool **Bild bearbeiten** im **+** unter „Sinne und Medien“. Es nimmt das angehängte Bild oder sonst das **letzte Bild im Chat**, egal welches Tool es gemacht hat. Videos und ihre Vorschaubilder zählen nicht.
+Vor dem Start fragt es nach. Stellen ersetzen geht nur im Studio, weil man dort die Maske malt.
+
+## Wie es funktioniert
+
+| Aktion | ComfyUI-Knoten (alle eingebaut ab v0.43) | Ergebnis |
+|---|---|---|
+| Hintergrund entfernen | `LoadBackgroundRemovalModel` → `RemoveBackground` → `InvertMask` → `JoinImageWithAlpha` | PNG mit Transparenz |
+| 4× | `UpscaleModelLoader` → `ImageUpscaleWithModel` → Transparenz des Originals wieder anhängen | PNG, 4-fache Grösse |
+| 2× | wie 4×, danach `ImageScaleBy` 0.5 (lanczos), schärfer als direkt 2× | PNG, doppelte Grösse |
+| Stellen ersetzen | Bildmodell rechnet nur unter der Maske neu (`SetLatentNoiseMask`), in einer Grösse mit gleichem Seitenverhältnis (lange Seite bis 1536). Danach auf Originalgrösse gebracht und nur unter der leicht vergrösserten, weichen Maske ins Original gesetzt (`GrowMask`, `ImageCompositeMasked`) | Originalgrösse, Rest Pixel für Pixel unverändert |
+
+Vorlagen: `src/KiNexus.Engines/Video/Workflows/bild-hintergrund-entfernen.json`, `bild-hochskalieren.json`. Stellen ersetzen baut `ComfyWorkflowBuilder.BuildInpaint` aus der Bildvorlage.
+Gemalte Masken liegen bis zum Ende ihres Auftrags in `%TEMP%\KiNexus\masken` und werden danach gelöscht.
+
+## Messwerte (RTX 5070 Laptop, 8 GB)
+
+| Was | Zeit | Geprüft |
+|---|---|---|
+| Hintergrund entfernen, 768×512 | 1.2 s | Apfel deckend, Hintergrund durchsichtig (92 % der Fläche) |
+| 2× hochskalieren mit Transparenz | 3.0 s | 1536×1024, Transparenz bleibt |
+| Stellen ersetzen (Himmel), FLUX.2 klein | 8.2 s | ausserhalb der Maske Abweichung 0 |
+
+Echter Testlauf ohne App: `KINEXUS_VIDEO_TEST=1` und dann `KiNexus.Engines.Tests.exe -method "*RealRun_EditsAnImageAllThreeWays*"`.

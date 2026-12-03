@@ -7,7 +7,7 @@
        Kein ComfyUI-Manager: Der würde fremden Code per Klick installieren.
     2. Legt mit uv die Python-Umgebung engines\comfyui\.venv an (Pakete: python\video\pyproject.toml).
        PyTorch ist dieselbe Version wie beim Training. Liegt sie schon im uv-Cache, kostet das kaum Platz.
-    3. Installiert den KI-Nexus-Bildknoten und schreibt engines\comfyui\kinexus-paths.yaml.
+    3. Schreibt engines\comfyui\kinexus-paths.yaml (dort findet ComfyUI die Modelle).
     4. Nur mit -Models: lädt das offizielle LTX-2.3 (distilled, Q4_K_M) mit Text-Encoder und VAEs, zusammen ca. 24 GB.
        Nur mit -Companions: nur Text-Encoder, Projektion und VAEs (ca. 11 GB), z.B. für ein Videomodell von Hugging Face.
        Nur mit -Images: lädt das Bildmodell (Bauplan Bild) mit Text-Encoder und VAE nach models\image.
@@ -52,7 +52,6 @@ $ComfyDir = Join-Path $Root "engines\comfyui"
 $VideoDir = Join-Path $Root "python\video"
 $ModelsDir = Join-Path $Root "models\video"
 $ImageDir = Join-Path $Root "models\image"
-$ImageToolsNode = Join-Path $VideoDir "custom_nodes\KiNexusImageTools"
 $MusicDir = Join-Path $Root "models\music"
 $Marker = Join-Path $ComfyDir "version.txt"
 $Wanted = "ComfyUI $ComfyVersion, ComfyUI-GGUF $GgufCommit"
@@ -110,16 +109,12 @@ finally {
     Remove-Item Env:\UV_PROJECT_ENVIRONMENT, Env:\UV_LINK_MODE -ErrorAction SilentlyContinue
 }
 
-# ---------------------------------------------------------------- 3. Modell-Pfade und KI-Nexus-Knoten
+# ---------------------------------------------------------------- 3. Modell-Pfade
 
-Write-Host "3/5  Modell-Pfade und KI-Nexus-Bildknoten ..."
-$nodeTarget = Join-Path $ComfyDir "custom_nodes\KiNexusImageTools"
-$nodeFile = Join-Path $ImageToolsNode "__init__.py"
-if (-not (Test-Path $nodeFile)) {
-    throw "Der KI-Nexus-Bildknoten fehlt: $nodeFile"
-}
-New-Item -ItemType Directory -Force -Path $nodeTarget | Out-Null
-Copy-Item -LiteralPath $nodeFile -Destination (Join-Path $nodeTarget "__init__.py") -Force
+Write-Host "3/5  Modell-Pfade für ComfyUI ..."
+# Bildbearbeitung (N3) nutzt die in ComfyUI eingebauten Knoten. Ein früherer eigener Knoten wird entfernt.
+$oldNode = Join-Path $ComfyDir "custom_nodes\KiNexusImageTools"
+if (Test-Path $oldNode) { Remove-Item -LiteralPath $oldNode -Recurse -Force }
 
 foreach ($folder in @("diffusion_models", "text_encoders", "vae", "latent_upscale_models", "loras")) {
     New-Item -ItemType Directory -Force -Path (Join-Path $ModelsDir $folder) | Out-Null

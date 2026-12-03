@@ -1,6 +1,8 @@
 {
-  "1": { "class_type": "KiNexusLoadBackgroundRemovalModel", "_meta": { "title": "KN_BackgroundModel" }, "inputs": { "model_name": "birefnet.safetensors" } },
+  "1": { "class_type": "LoadBackgroundRemovalModel", "_meta": { "title": "KN_BackgroundModel" }, "inputs": { "bg_removal_name": "birefnet.safetensors" } },
   "2": { "class_type": "LoadImage", "_meta": { "title": "KN_Source" }, "inputs": { "image": "bild.png" } },
-  "3": { "class_type": "KiNexusRemoveBackground", "_meta": { "title": "KN_RemoveBackground" }, "inputs": { "image": [ "2", 0 ], "model": [ "1", 0 ] } },
-  "4": { "class_type": "SaveImage", "_meta": { "title": "KN_Save" }, "inputs": { "images": [ "3", 0 ], "filename_prefix": "bilder/bearbeitet" } }
+  "3": { "class_type": "RemoveBackground", "_meta": { "title": "KN_RemoveBackground" }, "inputs": { "bg_removal_model": [ "1", 0 ], "image": [ "2", 0 ] } },
+  "4": { "class_type": "InvertMask", "_meta": { "title": "KN_InvertMask" }, "inputs": { "mask": [ "3", 0 ] } },
+  "5": { "class_type": "JoinImageWithAlpha", "_meta": { "title": "KN_JoinAlpha" }, "inputs": { "image": [ "2", 0 ], "alpha": [ "4", 0 ] } },
+  "6": { "class_type": "SaveImage", "_meta": { "title": "KN_Save" }, "inputs": { "images": [ "5", 0 ], "filename_prefix": "bilder/bearbeitet" } }
 }

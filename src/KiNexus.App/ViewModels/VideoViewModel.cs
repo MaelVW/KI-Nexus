@@ -910,21 +910,11 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private ImageEditRequest CreateEditRequest(string? maskImage)
     {
         var source = EditSourceImagePath ?? throw new InvalidOperationException("Wähle zuerst ein Ausgangsbild.");
-        var width = EditSourceWidth;
-        var height = EditSourceHeight;
-        if (IsInpaintMode)
-        {
-            width = FitEditSize(width);
-            height = FitEditSize(height);
-        }
-
+        // Immer die Originalgrösse: Beim Ersetzen rechnet das Modell in ImageEditRequest.WorkSize (gleiches Seitenverhältnis)
+        // und setzt das Ergebnis danach nur unter der Maske ins Original.
         return new ImageEditRequest(SelectedEditOption.Operation, source,
-            IsInpaintMode ? EditPrompt.Trim() : null, maskImage, width, height);
+            IsInpaintMode ? EditPrompt.Trim() : null, maskImage, EditSourceWidth, EditSourceHeight);
     }
-
-    private static int FitEditSize(int size) =>
-        Math.Clamp((int)Math.Round(Math.Clamp(size, ImageRequest.MinSize, ImageRequest.MaxSize) / (double)ImageRequest.SizeStep,
-            MidpointRounding.AwayFromZero) * ImageRequest.SizeStep, ImageRequest.MinSize, ImageRequest.MaxSize);
 
     /// <summary>Bild zu Bild: Ausgangspunkt für das neue Bild. Null = aus dem Nichts.</summary>
     [ObservableProperty]
@@ -1611,7 +1601,14 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
                 var job = Queue[0];
                 Queue.RemoveAt(0);
                 OnQueueChanged();
-                await RunAsync(job);
+                try
+                {
+                    await RunAsync(job);
+                }
+                finally
+                {
+                    DeleteMask(job);
+                }
             }
         }
         finally
@@ -1639,11 +1636,41 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     {
         Queue.Remove(job);
         OnQueueChanged();
+        DeleteMask(job);
+    }
+
+    /// <summary>Ordner für gemalte Masken, bis ihr Auftrag gelaufen ist (danach werden sie gelöscht).</summary>
+    public static string MaskFolder => Path.Combine(Path.GetTempPath(), "KiNexus", "masken");
+
+    public static string NewMaskPath()
+    {
+        Directory.CreateDirectory(MaskFolder);
+        return Path.Combine(MaskFolder, $"maske-{Guid.NewGuid():N}.png");
+    }
+
+    private void DeleteMask(StudioJob job)
+    {
+        if (job is ImageEditJob { Request.MaskImage: { } mask } && mask.StartsWith(MaskFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                File.Delete(mask);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Maske {Mask} liess sich nicht löschen.", mask);
+            }
+        }
     }
 
     [RelayCommand]
     private void ClearQueue()
     {
+        foreach (var job in Queue)
+        {
+            DeleteMask(job);
+        }
+
         Queue.Clear();
         OnQueueChanged();
     }

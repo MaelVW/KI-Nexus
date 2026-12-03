@@ -32,8 +32,8 @@ Stand: 2. Dezember 2026. Mael hat Reihenfolge und Auswahl festgelegt.
 |---|---|---|---|
 | **N1** | Wissen (RAG) | Eigene Dokumente durchsuchen, Antwort mit Quellen | 🔧 gebaut (97b2dc5), Abnahme offen, Doku [19-Wissen.md](19-Wissen.md) |
 | **N2** | Code ausführen | Python rechnet, wertet Tabellen aus, zeichnet Diagramme | 🔧 gebaut, Abnahme offen, Doku [20-Code.md](20-Code.md) |
-| **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 📝 als Nächstes |
-| **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 📝 |
+| **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 🔧 gebaut (Grundlage Mael, fertig Claude), Abnahme offen, Doku [21-Bildbearbeitung.md](21-Bildbearbeitung.md) |
+| **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 📝 als Nächstes |
 | **N5** | Texterkennung | Fotos, Scans, Handschrift zu Text, auch für Wissen | 📝 |
 | **N6** | Trainingsset mit KI | Im Training-Tab lässt eine KI Beispiele erzeugen, mit Vorschau | 📝 (Wunsch von Mael, 2.12.2026) |
 
@@ -67,7 +67,11 @@ Ursprünglicher Plan:
 **Tests:** Runner-Protokoll mit Fake (Ergebnis, Fehler, Zeitüberschreitung, Bilder), Tool im Unter-Chat mit `ScriptedHost`, Ablehnen beim Nachfragen, Ein echter Lauf nur mit `KINEXUS_CODE_TEST=1`.
 **Prüfliste für Mael:** Tool einschalten, „Rechne den Zinseszins für 10 000 Fr. bei 3 % über 20 Jahre und zeichne die Kurve“: Nachfrage mit Code, Diagramm im Chat. Eine CSV im Arbeitsordner auswerten lassen. Endlosschleife: Abbruch nach dem Zeitlimit.
 
-### N3 – Bildbearbeitung 📝
+### N3 – Bildbearbeitung 🔧
+
+Gebaut, siehe [21-Bildbearbeitung.md](21-Bildbearbeitung.md). Abweichungen vom Plan unten: Hintergrund und Hochskalieren mit den **in ComfyUI 0.43 eingebauten Knoten** (kein eigener Knoten, kein Python-Skript). Stellen ersetzen rechnet in passender Grösse und setzt nur die Maske ins Original zurück. Im Chat noch **ohne** Ersetzen per Beschreibung (Segmentierung): offen, falls gewünscht.
+
+Ursprünglicher Plan:
 
 **Ziel:** Hintergrund entfernen, hochskalieren (2× oder 4×), Stellen ersetzen (Inpainting mit Maske und Text). Im Studio und als Tool im Chat. Braucht NVIDIA (wie Bild und Video).
 

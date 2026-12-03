@@ -289,11 +289,7 @@ public sealed class ComfyVideoBackend(
             return problem;
         }
 
-        if (!File.Exists(Path.Combine(installation.Directory, "custom_nodes", "KiNexusImageTools", "__init__.py")))
-        {
-            return @"Der KI-Nexus-Bildknoten fehlt. Führe scripts\setup-video.ps1 nochmals aus.";
-        }
-
+        // Hintergrund und Hochskalieren nutzen die in ComfyUI eingebauten Knoten (ab v0.43), kein eigener Knoten nötig.
         return request.Operation switch
         {
             ImageEditOperation.RemoveBackground => MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "Hintergrundentfernung"),
@@ -415,8 +411,9 @@ public sealed class ComfyVideoBackend(
                 break;
             case ImageEditOperation.Inpaint:
                 var mask = CopyImageInput(request.MaskImage!, prefix + "_maske");
-                var imageRequest = new ImageRequest(request.Prompt!, request.Width, request.Height, SourceImage: request.SourceImage, Strength: 1.0);
-                workflow = ComfyWorkflowBuilder.BuildInpaint(imageRequest, models!, prefix, source, mask);
+                var (workWidth, workHeight) = request.WorkSize;
+                var imageRequest = new ImageRequest(request.Prompt!, workWidth, workHeight, SourceImage: request.SourceImage, Strength: 1.0);
+                workflow = ComfyWorkflowBuilder.BuildInpaint(imageRequest, models!, prefix, source, mask, request.Width, request.Height);
                 kind = "Stellen ersetzen";
                 break;
             default:
@@ -456,7 +453,10 @@ public sealed class ComfyVideoBackend(
         Func<IReadOnlyDictionary<string, List<string>>, double, VideoProgress> finish, [EnumeratorCancellation] CancellationToken ct)
     {
         var titles = ComfyWorkflowBuilder.Titles(workflow);
-        var denoiseNode = ComfyWorkflowBuilder.NodeId(workflow, "KN_Denoise");
+        // Der Knoten mit den Schritten für den Fortschritt: Entrauschen, bei der Bildbearbeitung (N3) Hochskalieren oder Hintergrund.
+        var denoiseNode = ComfyWorkflowBuilder.TryNodeId(workflow, "KN_Denoise")
+            ?? ComfyWorkflowBuilder.TryNodeId(workflow, "KN_Upscale")
+            ?? ComfyWorkflowBuilder.TryNodeId(workflow, "KN_RemoveBackground");
         var clientId = Guid.NewGuid().ToString("N");
         var clock = Stopwatch.StartNew();
 

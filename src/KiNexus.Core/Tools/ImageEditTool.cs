@@ -1,4 +1,5 @@
 using System.Text.Json;
+using KiNexus.Core.Chats;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Video;
 
@@ -28,7 +29,7 @@ public sealed class ImageEditTool(StudioRunner studio, Func<string?> hardwarePro
             return ToolResult.Error(busy);
         }
 
-        var last = ImageTool.LastImage(invocation.PreviousRuns);
+        var last = LastChatImage(invocation);
         var attached = invocation.UserImages.FirstOrDefault(File.Exists);
         if (last is null && attached is null)
         {
@@ -58,7 +59,7 @@ public sealed class ImageEditTool(StudioRunner studio, Func<string?> hardwarePro
         var instructions = """
             Du bearbeitest ein vorhandenes Bild für den Benutzer. Rufe bild_bearbeiten genau einmal auf.
             Wähle die Aktion nach dem Wunsch: Hintergrund entfernen, 2× oder 4× hochskalieren.
-            Nimm standardmässig das letzte Bild aus diesem Chat, falls vorhanden, sonst das angehängte Bild.
+            Hat der Benutzer zu dieser Frage ein Bild angehängt, nimm das. Sonst das letzte Bild aus diesem Chat.
             Wenn der Wunsch eine Stelle ersetzt oder verändert, erkläre kurz, dass dafür eine Maske nötig ist:
             Studio öffnen, Bearbeiten wählen, Stelle anmalen und den neuen Inhalt beschreiben.
             Das Original wird nie überschrieben. Nach dem Werkzeug ist deine Arbeit fertig.
@@ -70,13 +71,28 @@ public sealed class ImageEditTool(StudioRunner studio, Func<string?> hardwarePro
             : new ToolResult(result.Text, result.Images, EndsTurn: true, result.Data);
     }
 
-    private async Task<SubToolOutput> EditAsync(JsonElement args, ToolRun? last, string? attached, long chatId, IToolHost host, CancellationToken ct)
+    /// <summary>
+    /// Das letzte Bild im Chat, egal von welchem Tool (Bild, Bildbearbeitung, Code …) oder vom Benutzer angehängt.
+    /// Videos, deren Vorschaubilder und Tonaufnahmen zählen nicht.
+    /// </summary>
+    public static string? LastChatImage(ToolInvocation invocation) => invocation.ChatMedia.LastOrDefault(IsStillImage);
+
+    private static bool IsStillImage(string path) =>
+        !AttachmentStore.IsVideo(path) && !AttachmentStore.IsAudio(path) && !IsVideoFrame(path)
+        && VideoRequest.ImageExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()) && File.Exists(path);
+
+    /// <summary>Vorschau- und Schlussbilder von Videos im Chat (neben video.mp4 liegen video.png und video.last.png).</summary>
+    private static bool IsVideoFrame(string path) =>
+        path.EndsWith(".last.png", StringComparison.OrdinalIgnoreCase)
+        || File.Exists(Path.ChangeExtension(path, ".mp4"));
+
+    private async Task<SubToolOutput> EditAsync(JsonElement args, string? last, string? attached, long chatId, IToolHost host, CancellationToken ct)
     {
         var source = ToolSchema.GetText(args, "quelle") switch
         {
-            "letztes_bild" => ImageTool.LastImage(last is null ? [] : [last])?.Data.GetValueOrDefault(ImageTool.Keys.Image),
+            "letztes_bild" => last,
             "angehaengtes_bild" => attached,
-            _ => last?.Data.GetValueOrDefault(ImageTool.Keys.Image) ?? attached,
+            _ => attached ?? last,
         };
         if (source is null || !File.Exists(source))
         {
@@ -135,6 +151,8 @@ public sealed class ImageEditTool(StudioRunner studio, Func<string?> hardwarePro
             ImageEditOperation.Upscale4x => "Das Bild wurde 4× hochskaliert.",
             _ => throw new ArgumentOutOfRangeException(nameof(operation)),
         };
-        return new SubToolOutput(summary, stored, Finish: true);
+        // Fürs nächste Mal merken („und jetzt noch den Hintergrund weg“).
+        var data = stored.Count > 0 ? new Dictionary<string, string> { [ImageTool.Keys.Image] = stored[0] } : null;
+        return new SubToolOutput(summary, stored, Finish: true, data);
     }
 }

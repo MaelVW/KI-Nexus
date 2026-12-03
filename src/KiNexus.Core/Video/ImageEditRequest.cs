@@ -56,13 +56,31 @@ public sealed record ImageEditRequest(
             return "Die gemalte Maske muss eine PNG-Datei sein.";
         }
 
-        if (Width is < ImageRequest.MinSize or > ImageRequest.MaxSize || Width % ImageRequest.SizeStep != 0
-            || Height is < ImageRequest.MinSize or > ImageRequest.MaxSize || Height % ImageRequest.SizeStep != 0)
+        if (Width < 64 || Height < 64)
         {
-            return $"Breite und Höhe müssen durch {ImageRequest.SizeStep} teilbar sein und zwischen {ImageRequest.MinSize} und {ImageRequest.MaxSize} liegen.";
+            return "Das Ausgangsbild ist zu klein (mindestens 64×64 Pixel).";
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// In dieser Grösse rechnet das Bildmodell beim Ersetzen (Width/Height sind die Originalmasse).
+    /// Gleiches Seitenverhältnis, lange Seite höchstens <see cref="ImageRequest.MaxSize"/>, beide Seiten durch
+    /// <see cref="ImageRequest.SizeStep"/> teilbar und mindestens <see cref="ImageRequest.MinSize"/>.
+    /// Das Ergebnis wird danach wieder auf die Originalgrösse gebracht und nur unter der Maske eingesetzt.
+    /// </summary>
+    public (int Width, int Height) WorkSize => FitSize(Width, Height);
+
+    public static (int Width, int Height) FitSize(int width, int height)
+    {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        var scale = Math.Min(1.0, ImageRequest.MaxSize / (double)Math.Max(width, height));
+        scale = Math.Max(scale, ImageRequest.MinSize / (double)Math.Min(width, height));
+        return (Snap(width * scale), Snap(height * scale));
+
+        static int Snap(double size) => Math.Clamp((int)Math.Round(size / ImageRequest.SizeStep) * ImageRequest.SizeStep, ImageRequest.MinSize, ImageRequest.MaxSize);
     }
 
     public int UpscaleFactor => Operation switch

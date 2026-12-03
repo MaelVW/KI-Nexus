@@ -156,14 +156,31 @@ public static class ComfyWorkflowBuilder
             throw new ArgumentOutOfRangeException(nameof(scale), scale, "Es gehen nur 2× oder 4×.");
         }
 
+        // Real-ESRGAN rechnet immer 4×. Für 2× wird das Ergebnis danach halbiert (schärfer als direkt 2×).
         var workflow = LoadTemplate("bild-hochskalieren.json");
         Inputs(workflow, "KN_Source")["image"] = sourceName;
-        Inputs(workflow, "KN_Upscale")["scale"] = scale;
         Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        if (scale == 2)
+        {
+            AddNode(workflow, "10", "ImageScaleBy", "KN_Half", new JsonObject
+            {
+                ["image"] = new JsonArray(NodeId(workflow, "KN_Upscale"), 0),
+                ["upscale_method"] = "lanczos",
+                ["scale_by"] = 0.5,
+            });
+            Inputs(workflow, "KN_JoinAlpha")["image"] = new JsonArray("10", 0);
+        }
+
         return workflow;
     }
 
-    public static JsonObject BuildInpaint(ImageRequest request, ImageModelSet models, string filenamePrefix, string sourceName, string maskName)
+    /// <summary>
+    /// Stellen ersetzen (N3): Das Modell rechnet in einer passenden Grösse (<paramref name="request"/>), nur unter der Maske neu.
+    /// Danach wird das Ergebnis auf die Originalgrösse gebracht und nur unter der (etwas grösseren, weichen) Maske ins Original gesetzt.
+    /// So bleibt der Rest des Bildes Pixel für Pixel gleich, auch bei grossen Fotos.
+    /// </summary>
+    public static JsonObject BuildInpaint(ImageRequest request, ImageModelSet models, string filenamePrefix, string sourceName, string maskName,
+        int originalWidth, int originalHeight)
     {
         if (request.SourceImage is null)
         {
@@ -171,6 +188,56 @@ public static class ComfyWorkflowBuilder
         }
 
         var workflow = BuildImage(request, models, filenamePrefix, sourceName: sourceName);
+        AddInpaintMask(workflow, request, maskName);
+        AddNode(workflow, "70", "ImageScale", "KN_ResultScale", new JsonObject
+        {
+            ["image"] = new JsonArray(NodeId(workflow, "KN_DecodeImage"), 0),
+            ["upscale_method"] = "lanczos",
+            ["width"] = originalWidth,
+            ["height"] = originalHeight,
+            ["crop"] = "disabled",
+        });
+        AddNode(workflow, "71", "ImageToMask", "KN_FullMask", new JsonObject { ["image"] = new JsonArray("65", 0), ["channel"] = "red" });
+        AddNode(workflow, "72", "GrowMask", "KN_GrowMask", new JsonObject
+        {
+            ["mask"] = new JsonArray("71", 0),
+            ["expand"] = Math.Max(4, Math.Max(originalWidth, originalHeight) / 200),
+            ["tapered_corners"] = true,
+        });
+        AddNode(workflow, "73", "MaskToImage", "KN_MaskAsImage", new JsonObject { ["mask"] = new JsonArray("72", 0) });
+        // Weicher Rand: Maske stark verkleinern und wieder vergrössern (ImageBlur ist nicht in jeder ComfyUI-Installation geladen).
+        AddNode(workflow, "74", "ImageScale", "KN_SoftMask", new JsonObject
+        {
+            ["image"] = new JsonArray("73", 0),
+            ["upscale_method"] = "area",
+            ["width"] = Math.Max(8, originalWidth / 12),
+            ["height"] = Math.Max(8, originalHeight / 12),
+            ["crop"] = "disabled",
+        });
+        AddNode(workflow, "77", "ImageScale", "KN_SoftMaskBack", new JsonObject
+        {
+            ["image"] = new JsonArray("74", 0),
+            ["upscale_method"] = "bilinear",
+            ["width"] = originalWidth,
+            ["height"] = originalHeight,
+            ["crop"] = "disabled",
+        });
+        AddNode(workflow, "75", "ImageToMask", "KN_SoftMaskOut", new JsonObject { ["image"] = new JsonArray("77", 0), ["channel"] = "red" });
+        AddNode(workflow, "76", "ImageCompositeMasked", "KN_Composite", new JsonObject
+        {
+            ["destination"] = new JsonArray(NodeId(workflow, "KN_Source"), 0),
+            ["source"] = new JsonArray("70", 0),
+            ["x"] = 0,
+            ["y"] = 0,
+            ["resize_source"] = false,
+            ["mask"] = new JsonArray("75", 0),
+        });
+        Inputs(workflow, "KN_Save")["images"] = new JsonArray("76", 0);
+        return workflow;
+    }
+
+    private static void AddInpaintMask(JsonObject workflow, ImageRequest request, string maskName)
+    {
         AddNode(workflow, "65", "LoadImage", "KN_MaskImage", new JsonObject { ["image"] = maskName });
         AddNode(workflow, "66", "ImageScale", "KN_MaskScale", new JsonObject
         {
@@ -191,7 +258,6 @@ public static class ComfyWorkflowBuilder
             ["mask"] = new JsonArray("67", 0),
         });
         Inputs(workflow, "KN_Denoise")["latent_image"] = new JsonArray("68", 0);
-        return workflow;
     }
 
     /// <summary>
@@ -314,6 +380,10 @@ public static class ComfyWorkflowBuilder
         workflow.Where(node => Title(node.Value) is not null).ToDictionary(node => node.Key, node => Title(node.Value)!);
 
     /// <summary>Die Nummer des Knotens mit diesem Titel.</summary>
+    /// <summary>Wie <see cref="NodeId"/>, aber null, wenn es den Knoten nicht gibt.</summary>
+    public static string? TryNodeId(JsonObject workflow, string title) =>
+        workflow.FirstOrDefault(node => Title(node.Value) == title).Key;
+
     public static string NodeId(JsonObject workflow, string title) =>
         workflow.FirstOrDefault(node => Title(node.Value) == title).Key
         ?? throw new InvalidOperationException($"Die Vorlage hat keinen Knoten {title}.");

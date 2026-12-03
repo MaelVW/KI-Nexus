@@ -36,7 +36,7 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 | Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (v1.15.0) |
 | Kompatibilität K0–K4 | Hardware-Erkennung (NVIDIA, AMD, Intel), passender llama.cpp-Build (CUDA, Vulkan, CPU), Ampel mit Gründen, safetensors umwandeln, Text-Encoder/VAE automatisch. Siehe `docs/Bauplan-Kompatibilitaet-und-Tools.md` | ✅ fertig (v1.15.0) |
 | Installation einfacher | Nur noch das .NET 10 SDK nötig, llama.cpp und uv lädt `scripts\einrichten.ps1` selbst. Fehler als Windows-Meldung mit Fehlercode KN-xxx, siehe `docs/13-Fehlercodes.md`. Kurzanleitung für KI-Assistenten: `docs/14-LLM-Installation.md` | ✅ fertig (v1.15.0) |
-| Module N1–N5 | Wissen (RAG), Code ausführen, Bildbearbeitung, Protokoll, Texterkennung; Liste für grössere Systeme. Siehe `docs/Bauplan-Module.md` | 🔧 N1 Wissen ([19-Wissen.md](19-Wissen.md)) und N2 Code ([20-Code.md](20-Code.md)) gebaut, Abnahme offen; N3–N5 geplant |
+| Module N1–N5 | Wissen (RAG), Code ausführen, Bildbearbeitung, Protokoll, Texterkennung; Liste für grössere Systeme. Siehe `docs/Bauplan-Module.md` | 🔧 N1 Wissen ([19-Wissen.md](19-Wissen.md)), N2 Code ([20-Code.md](20-Code.md)) und N3 Bildbearbeitung ([21-Bildbearbeitung.md](21-Bildbearbeitung.md)) gebaut, Abnahme offen; N4–N6 geplant |
 
 ## Ordner
 
