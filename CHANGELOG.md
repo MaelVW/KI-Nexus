@@ -4,6 +4,13 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [1.19.1] – 2026-12-03 – Lizenzabfrage für Hunyuan3D
+
+### Geändert
+- **Lizenzabfrage:** Vor dem Laden der 3D-Modelle (Hunyuan3D von Tencent) fragt das Setup im Terminal nach. Die Nutzung ist in der EU, in Grossbritannien und in Südkorea nicht erlaubt. Ohne „JA“ wird nichts geladen.
+
+### Behoben
+- Im Studio-Modus „3D-Modell erzeugen“ lud „Einrichten“ die Bildbearbeitung statt des 3D-Modells.
 ## [1.19.0] – 2026-12-03 – Rezepte, Schnellfenster, 3D aus mehreren Ansichten
 
 ### Neu

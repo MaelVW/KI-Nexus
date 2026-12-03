@@ -40,7 +40,9 @@ param(
     [switch]$ImageTools,
     [switch]$Music,
     [switch]$Model3D,
-    [switch]$Model3DMulti
+    [switch]$Model3DMulti,
+    # Tencent-Lizenz für Hunyuan3D schon bestätigt (sonst fragt das Skript im Terminal)
+    [switch]$TencentLizenzOk
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
@@ -210,12 +212,37 @@ if ($Model3D) { $files += $model3dFiles }
 if ($Model3DMulti) { $files += $model3dMultiFiles }
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path (Join-Path $_.Dir $_.Folder) $_.Name)) })
 
+# Tencent-Lizenz (Hunyuan3D): vor dem Download einmal ausdrücklich bestätigen. Nicht erlaubt in der EU, in Grossbritannien und in Südkorea.
+$tencent = @($missing | Where-Object { $_.Name -like "hunyuan3d-*" })
+if ($tencent.Count -gt 0) {
+    Write-Host ""
+    Write-Host "  LIZENZ-HINWEIS: 3D aus Bild nutzt Hunyuan3D von Tencent." -ForegroundColor Yellow
+    Write-Host "  Lizenz: Tencent Hunyuan Community License (https://huggingface.co/tencent/Hunyuan3D-2mini/blob/main/LICENSE)."
+    Write-Host "  Die Nutzung ist in der EU, in Grossbritannien und in Südkorea NICHT erlaubt."
+    Write-Host "  Laden und nutzen nur, wenn du ausserhalb dieser Gebiete bist (z.B. in der Schweiz) und die Lizenz akzeptierst."
+    $accepted = $TencentLizenzOk
+    if (-not $accepted) {
+        if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+            $answer = Read-Host "  Ich bin nicht in der EU, in Grossbritannien oder Südkorea und akzeptiere die Lizenz. Tippe JA zum Laden"
+            $accepted = $answer.Trim() -ceq "JA"
+        }
+    }
+    if (-not $accepted) {
+        Write-Host "  Nicht bestätigt: Die 3D-Modelle werden nicht geladen." -ForegroundColor Yellow
+        $missing = @($missing | Where-Object { $_.Name -notlike "hunyuan3d-*" })
+    }
+    else {
+        Write-Host "  Bestätigt." -ForegroundColor Green
+    }
+    Write-Host ""
+}
+
 if ($ImageTools -and -not ($Models -or $Companions -or $Images -or $Music)) { Write-Host "4/5  Bildbearbeitung (BiRefNet und Real-ESRGAN) ..." }
 elseif ($Music -and -not ($Models -or $Companions -or $Images -or $ImageTools)) { Write-Host "4/5  Musikmodell (ACE-Step 1.5 Turbo, Planer 1.7B, VAE) ..." }
 elseif ($Images -and -not ($Models -or $Companions -or $Music -or $ImageTools)) { Write-Host "4/5  Bildmodell (FLUX.2 klein 4B, Qwen3 4B, VAE) ..." }
 else { Write-Host "4/5  Gewählte Video-, Bild- und Musikmodelle ..." }
 if ($missing.Count -eq 0) {
-    Write-Host "  Alle Modelldateien sind da."
+    Write-Host $(if ($tencent.Count -gt 0) { "  Nichts zu laden." } else { "  Alle Modelldateien sind da." })
 }
 elseif (-not $Models -and -not $Companions -and -not $Images -and -not $ImageTools -and -not $Music -and -not $Model3D) {
     $gb = ($missing | Measure-Object -Property Gb -Sum).Sum

@@ -1246,15 +1246,20 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private void RunSetup()
     {
         var mainModelMissing = SelectedModel is null or { IsBuiltIn: true } && !File.Exists(Models.Files(VideoModelsDirectory)[0]);
-        var arguments = IsEditMode ? IsInpaintMode ? "-Images" : "-ImageTools"
+        var multi = Is3DMode && Views3D.Any(v => v is not null);
+        var arguments = Is3DMode ? multi ? "-Model3D -Model3DMulti" : "-Model3D"
+            : IsEditMode ? IsInpaintMode ? "-Images" : "-ImageTools"
             : IsImageMode ? "-Images" : mainModelMissing ? "-Models" : "-Companions";
-        var size = IsEditMode ? IsInpaintMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)" : "ca. 0.5 GB (BiRefNet und Real-ESRGAN)"
+        var size = Is3DMode ? multi ? "ca. 8.5 GB (Hunyuan3D-2mini und -2mv)" : "ca. 3.6 GB (Hunyuan3D-2mini)"
+            : IsEditMode ? IsInpaintMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)" : "ca. 0.5 GB (BiRefNet und Real-ESRGAN)"
             : IsImageMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)"
             : mainModelMissing ? "ca. 24 GB (Videomodell, Text-Encoder, VAEs)" : "ca. 11 GB (Text-Encoder, Projektion, VAEs)";
-        var title = IsEditMode ? "Bildbearbeitung einrichten" : IsImageMode ? "Bilder einrichten" : "Video einrichten";
+        var title = Is3DMode ? "3D aus Bild einrichten" : IsEditMode ? "Bildbearbeitung einrichten" : IsImageMode ? "Bilder einrichten" : "Video einrichten";
         if (!_dialogs.Confirm(title,
                 $"Das startet scripts\\setup-video.ps1 {arguments} in einem eigenen Fenster. Es richtet ComfyUI ein (falls nötig) und lädt die fehlenden Dateien "
-                + $"von Hugging Face, höchstens {size}, mit Prüfsumme. Ist es fertig, klick hier auf „Nochmals prüfen“.", "Skript starten"))
+                + $"von Hugging Face, höchstens {size}, mit Prüfsumme. Ist es fertig, klick hier auf „Nochmals prüfen“."
+                + (Is3DMode ? "\n\nLizenz: Hunyuan3D ist von Tencent (Tencent Hunyuan Community License). Die Nutzung ist in der EU, in Grossbritannien und in Südkorea nicht erlaubt. "
+                    + "Das Fenster fragt vor dem Laden, ob du das bestätigst (JA tippen)." : ""), "Skript starten"))
         {
             return;
         }

@@ -33,7 +33,7 @@ Studio → Bearbeiten → Aktion **3D-Modell erzeugen**.
 
 Einrichten: `.\scripts\setup-video.ps1 -Model3D` (Hunyuan3D-2mini, ca. 3.6 GB, mit Prüfsumme, nach `models\image\checkpoints`).
 
-**Lizenz:** Tencent Hunyuan Community License. Die Nutzung ist in der **EU, in Grossbritannien und in Südkorea nicht erlaubt**. In der Schweiz ist sie erlaubt.
+**Lizenz:** Tencent Hunyuan Community License. Die Nutzung ist in der **EU, in Grossbritannien und in Südkorea nicht erlaubt**. In der Schweiz ist sie erlaubt. Das Setup-Skript fragt deshalb vor dem Laden im Terminal nach (JA tippen); ohne Bestätigung lädt es die 3D-Modelle nicht. Für Abläufe ohne Terminal: Schalter `-TencentLizenzOk`.
 
 Gemessen (RTX 5070 Laptop): Apfel 768×768 → `.glb` 9.3 MB in 47 s. Nur die Form, ohne Farbe/Textur.
 Ablauf: `ComfyWorkflowBuilder.Build3D` mit `bild-zu-3d.json`. Echter Test: `RealRun_Creates3DModelFromImage` (`KINEXUS_VIDEO_TEST=1`).
