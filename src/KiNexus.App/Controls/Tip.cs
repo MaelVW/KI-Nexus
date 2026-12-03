@@ -72,14 +72,11 @@ public static class Tip
             Changed += (_, _) => element.Dispatcher.Invoke(Refresh);
             layer.Add(new CloseAdorner(element, id));
 
-            // Platz fürs X, damit es keinen Text verdeckt.
+            // Platz fürs X, damit es keinen Text verdeckt (Kästen haben schon Rand).
             switch (element)
             {
                 case TextBlock text:
                     text.Padding = new Thickness(text.Padding.Left, text.Padding.Top, Math.Max(text.Padding.Right, 24), text.Padding.Bottom);
-                    break;
-                case Border border:
-                    border.Padding = new Thickness(border.Padding.Left, border.Padding.Top, Math.Max(border.Padding.Right, 30), border.Padding.Bottom);
                     break;
             }
         }
@@ -133,7 +130,8 @@ public static class Tip
                 Padding = new Thickness(0),
                 Cursor = Cursors.Hand,
                 ToolTip = "Tipp ausblenden",
-                Opacity = 0.55,
+                Opacity = 0.7,
+                Visibility = Visibility.Hidden,
                 Focusable = false,
             };
             if (Application.Current.TryFindResource("Button.Icon") is Style style)
@@ -143,8 +141,16 @@ public static class Tip
 
             _button.SetResourceReference(Control.ForegroundProperty, "Brush.TextMuted");
             System.Windows.Automation.AutomationProperties.SetName(_button, "Tipp ausblenden");
+            // Das X erscheint nur, wenn die Maus über dem Tipp ist (sonst sieht es aus wie „Karte schliessen“).
+            void Update() => _button.Visibility = element.IsMouseOver || _button.IsMouseOver ? Visibility.Visible : Visibility.Hidden;
+            element.MouseEnter += (_, _) => Update();
+            element.MouseLeave += (_, _) => Dispatcher.BeginInvoke(Update, System.Windows.Threading.DispatcherPriority.Input);
             _button.MouseEnter += (_, _) => _button.Opacity = 1;
-            _button.MouseLeave += (_, _) => _button.Opacity = 0.55;
+            _button.MouseLeave += (_, _) =>
+            {
+                _button.Opacity = 0.7;
+                Update();
+            };
             _button.Click += async (_, _) => await CloseAsync(element, id);
             _children = new VisualCollection(this) { _button };
         }
@@ -161,8 +167,9 @@ public static class Tip
 
         protected override Size ArrangeOverride(Size finalSize)
         {
-            var width = AdornedElement.RenderSize.Width;
-            _button.Arrange(new Rect(Math.Max(0, width - 22), 2, 20, 20));
+            // Bei Text direkt hinter dem Text, nicht am Rand der ganzen Karte.
+            var width = AdornedElement is TextBlock ? Math.Min(AdornedElement.RenderSize.Width, AdornedElement.DesiredSize.Width) : AdornedElement.RenderSize.Width;
+            _button.Arrange(new Rect(Math.Max(0, width - 22), AdornedElement is TextBlock ? -2 : 2, 20, 20));
             return finalSize;
         }
     }

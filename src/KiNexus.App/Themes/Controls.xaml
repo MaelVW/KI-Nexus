@@ -423,6 +423,14 @@
     <!-- ===================== Schalter und Segmente ===================== -->
 
     <!-- Ein/Aus-Schalter (CheckBox als Schiebeschalter). -->
+    <!-- Normale Checkboxen und Optionsfelder: heller Text (Windows-Standard wäre schwarz auf dunklem Grund). -->
+    <Style TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </Style>
+    <Style TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </Style>
+
     <Style x:Key="ToggleSwitch" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
         <Setter Property="Cursor" Value="Hand" />

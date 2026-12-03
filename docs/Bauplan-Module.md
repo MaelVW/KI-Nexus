@@ -176,14 +176,14 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | MCP-Anschluss ✅ ([24-Externe-Tools.md](24-Externe-Tools.md)) | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP). Ein Tool „Externe Tools“ mit allen Servern im Unter-Chat. Einstellungen: Server hinzufügen, testen, nachfragen, nur bestimmte Werkzeuge |
 | 3D aus Bild 🔧 (v1.18.0, mit drehender Vorschau, siehe 21-Bildbearbeitung.md) | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
 | Aufgaben mit Zeitplan | Die KI erledigt etwas zu fester Zeit (z.B. Morgen-Zusammenfassung) | Planer in der App (nur solange sie läuft), Aufgabe = KI + Auftrag + Tools, Ergebnis als neuer Chat. Windows-Aufgabenplanung nur mit Zustimmung |
-| Agenten-Rezepte (Skills) | Abläufe aus mehreren Tools als Knopf speichern | Entspricht W2 in `Bauplan-Kompatibilitaet-und-Tools.md`. Rezept = Markdown mit Schritten, im + wählbar |
-| Bildschirm-Frage | Bildschirmfoto auf Knopfdruck in den Chat | Nur auf Klick oder Tastenkürzel, nie automatisch. Ausschnitt wählen, nur mit Bild-KIs |
+| Agenten-Rezepte (Skills) 🔧 ([26-Rezepte.md](26-Rezepte.md)) | Abläufe aus mehreren Tools als Knopf speichern | Entspricht W2 in `Bauplan-Kompatibilitaet-und-Tools.md`. Rezept = Markdown mit Schritten, im + wählbar |
+| Bildschirm-Frage 🔧 (im Schnellfenster, [27-Schnellfenster.md](27-Schnellfenster.md)) | Bildschirmfoto auf Knopfdruck in den Chat | Nur auf Klick oder Tastenkürzel, nie automatisch. Ausschnitt wählen, nur mit Bild-KIs |
 | Modelle vergleichen | Gleiche Frage an zwei KIs, nebeneinander | Zwei Antworten nacheinander (8 GB reichen nicht für zwei gleichzeitig), Tempo und Token anzeigen |
 | KI-Bewertung | Fragenkatalog pro KI, nach Training oder neuem Prompt prüfen | Katalog in `kis\<id>.tests.json`, Bewertung durch die Kopf-KI, Verlauf pro Version |
 | Diktat überall | Tastenkürzel, sprechen, Text landet in jedem Programm | Globales Tastenkürzel, Whisper, Text über die Zwischenablage einfügen |
-| Zwischenablage-KI | Kopierten Text übersetzen, kürzen, umformulieren | Tastenkürzel öffnet ein kleines Fenster mit Aktionen |
+| Zwischenablage-KI 🔧 (im Schnellfenster) | Kopierten Text übersetzen, kürzen, umformulieren | Tastenkürzel öffnet ein kleines Fenster mit Aktionen |
 | Export ✅ ([25-Export.md](25-Export.md)) | Chats als Markdown oder PDF, Medien gesammelt | Knopf am Chat in der Chat-Liste, PDF über WebView2-Druck |
-| Schnellstarter | Kleines Fenster mit Tastenkürzel für schnelle Fragen | Eigenes randloses Fenster, nutzt die geladene KI |
+| Schnellstarter 🔧 (Schnellfenster, Strg+Alt+K) | Kleines Fenster mit Tastenkürzel für schnelle Fragen | Eigenes randloses Fenster, nutzt die geladene KI |
 
 ---
 

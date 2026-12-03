@@ -2193,6 +2193,8 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     public string SelectedInfo => SelectedVideo switch
     {
         null => "",
+        { IsImage: true, Category.Length: > 0 } v => string.Create(CultureInfo.InvariantCulture,
+            $"{(v.HasModel3D ? "3D-Modell" : "Bearbeitet")} · {(v.HasModel3D ? "Vorschau " : "")}{v.Width}×{v.Height} · {v.Model} · erzeugt in {Duration(v.GenerationSeconds)} · {v.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}"),
         { IsImage: true } v => string.Create(CultureInfo.InvariantCulture,
             $"Bild · {v.Width}×{v.Height}{(v.BatchCount > 1 ? $" · {v.BatchIndex + 1} von {v.BatchCount}" : "")}{(v.ReferenceImages.Count > 0 ? $" · {v.ReferenceImages.Count} Ref." : "")}{(v.SourceImage is null ? "" : $" · Vorlage {v.Strength:0.00}")} · Seed {v.Seed} · {v.Model} · erzeugt in {Duration(v.GenerationSeconds)} · {v.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}"),
         var v => string.Create(CultureInfo.InvariantCulture,
