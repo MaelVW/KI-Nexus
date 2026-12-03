@@ -48,6 +48,7 @@ public partial class App : Application
 
             MainWindow = _services.GetRequiredService<MainWindow>();
             MainWindow.Show();
+            Views.QuickWindow.RegisterHotkey(MainWindow, _services);
         }
         catch (Exception ex)
         {
