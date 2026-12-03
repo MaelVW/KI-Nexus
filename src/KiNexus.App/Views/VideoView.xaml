@@ -504,13 +504,29 @@
                                              AutomationProperties.Name="Bild zum Bearbeiten" AutomationProperties.AutomationId="StudioEditImageView">
                                         <Grid Width="{Binding EditSourceWidth}" Height="{Binding EditSourceHeight}" Background="Black">
                                             <Image Source="{Binding EditSourceImagePath, Converter={StaticResource Thumbnail}, ConverterParameter=1400}" Stretch="Fill" />
+                                            <!-- So sieht man die Maske: ein bunter Verlauf, halb durchsichtig, nur wo gemalt wurde (OpacityMask setzt VideoView.xaml.cs).
+                                                 Auch auf weissen Bildern sichtbar, und das Bild darunter bleibt erkennbar. -->
+                                            <Rectangle x:Name="MaskOverlay" Opacity="0.55" IsHitTestVisible="False" OpacityMask="Transparent"
+                                                       Visibility="{Binding IsInpaintMode, Converter={StaticResource BoolToVisibility}}">
+                                                <Rectangle.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                        <GradientStop Color="#FF3D7F" Offset="0" />
+                                                        <GradientStop Color="#FFB13D" Offset="0.25" />
+                                                        <GradientStop Color="#3DFF8E" Offset="0.5" />
+                                                        <GradientStop Color="#3DB8FF" Offset="0.75" />
+                                                        <GradientStop Color="#B03DFF" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                            <!-- Die Striche selbst sind nach dem Malen unsichtbar (StrokeCollected), sichtbar ist nur MaskOverlay. -->
                                             <InkCanvas x:Name="EditMaskCanvas" Background="Transparent" EditingMode="{Binding MaskEditingMode}"
+                                                       StrokeCollected="EditMaskCanvas_StrokeCollected"
                                                        Width="{Binding EditSourceWidth}" Height="{Binding EditSourceHeight}"
                                                        Visibility="{Binding IsInpaintMode, Converter={StaticResource BoolToVisibility}}"
                                                        AutomationProperties.Name="Maske malen" AutomationProperties.AutomationId="ImageEditMask">
                                                 <InkCanvas.DefaultDrawingAttributes>
                                                     <!-- Pinselgrösse setzt VideoView.xaml.cs: DrawingAttributes ist kein DependencyObject, Binding geht hier nicht. -->
-                                                    <DrawingAttributes Color="White" Width="32" Height="32" FitToCurve="False" />
+                                                    <DrawingAttributes Color="#8CFF3D7F" Width="32" Height="32" FitToCurve="False" />
                                                 </InkCanvas.DefaultDrawingAttributes>
                                             </InkCanvas>
                                         </Grid>

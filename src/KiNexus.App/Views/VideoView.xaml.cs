@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Ink;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using KiNexus.App.ViewModels;
@@ -25,6 +26,13 @@ public partial class VideoView : UserControl
     public VideoView()
     {
         InitializeComponent();
+        EditMaskCanvas.Strokes.StrokesChanged += OnMaskStrokesChanged;
+        EditMaskCanvas.StrokesReplaced += (_, e) =>
+        {
+            e.PreviousStrokes.StrokesChanged -= OnMaskStrokesChanged;
+            e.NewStrokes.StrokesChanged += OnMaskStrokesChanged;
+            UpdateMaskOverlay();
+        };
         DataContextChanged += OnDataContextChanged;
         Loaded += (_, _) => Open(_viewModel?.SelectedVideo, autoPlay: false);
         Unloaded += (_, _) => ClosePlayer();
@@ -178,6 +186,58 @@ public partial class VideoView : UserControl
         }
     }
 
+    /// <summary>Weiss und deckend: So zählt ein Strich als Maske, egal wie er auf dem Bildschirm aussieht.</summary>
+    private static readonly DrawingAttributes MaskInk = CreateMaskInk();
+
+    private static DrawingAttributes CreateMaskInk() => new() { Color = Colors.White, FitToCurve = false };
+
+    /// <summary>Ein fertiger Strich wird unsichtbar. Sichtbar ist nur der bunte, halb durchsichtige MaskOverlay.</summary>
+    private void EditMaskCanvas_StrokeCollected(object sender, InkCanvasStrokeCollectedEventArgs e) =>
+        e.Stroke.DrawingAttributes.Color = Colors.Transparent;
+
+    private void OnMaskStrokesChanged(object? sender, StrokeCollectionChangedEventArgs e) => UpdateMaskOverlay();
+
+    /// <summary>Zeichnet alle Striche als Form und zeigt den bunten Verlauf nur dort.</summary>
+    private void UpdateMaskOverlay()
+    {
+        var width = EditMaskCanvas.ActualWidth;
+        var height = EditMaskCanvas.ActualHeight;
+        if (EditMaskCanvas.Strokes.Count == 0 || width <= 0 || height <= 0)
+        {
+            MaskOverlay.OpacityMask = Brushes.Transparent;
+            return;
+        }
+
+        var drawing = new DrawingGroup();
+        using (var context = drawing.Open())
+        {
+            // Unsichtbarer Rahmen: Die Form behält die Grösse des Bildes, auch wenn nur in einer Ecke gemalt wurde.
+            context.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, width, height));
+            DrawMaskStrokes(context);
+        }
+
+        var brush = new DrawingBrush(drawing)
+        {
+            Stretch = Stretch.Fill,
+            Viewbox = new Rect(0, 0, width, height),
+            ViewboxUnits = BrushMappingMode.Absolute,
+        };
+        brush.Freeze();
+        MaskOverlay.OpacityMask = brush;
+    }
+
+    private void DrawMaskStrokes(DrawingContext context)
+    {
+        foreach (var stroke in EditMaskCanvas.Strokes)
+        {
+            var ink = MaskInk.Clone();
+            ink.Width = stroke.DrawingAttributes.Width;
+            ink.Height = stroke.DrawingAttributes.Height;
+            ink.StylusTip = stroke.DrawingAttributes.StylusTip;
+            stroke.Draw(context, ink);
+        }
+    }
+
     private void SaveMask(string path)
     {
         var width = (int)EditMaskCanvas.ActualWidth;
@@ -187,8 +247,15 @@ public partial class VideoView : UserControl
             throw new InvalidOperationException("Das Maskenfeld ist noch nicht bereit.");
         }
 
+        // Nicht das InkCanvas selbst rendern (die Striche sind dort unsichtbar), sondern die Striche weiss und deckend.
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            DrawMaskStrokes(context);
+        }
+
         var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        rendered.Render(EditMaskCanvas);
+        rendered.Render(visual);
 
         var stride = width * 4;
         var pixels = new byte[height * stride];
