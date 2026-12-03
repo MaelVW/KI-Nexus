@@ -251,6 +251,9 @@ public static class ServiceRegistration
                 () => ImageModelCatalog.Find(Path.Combine(paths.Resolve(settings.Current.Paths.Models), "image"), library.Scan()),
                 () => hardware.Current.NvidiaOnlyReason);
         });
+        services.AddSingleton<ITool>(provider => new ImageEditTool(
+            provider.GetRequiredService<StudioRunner>(),
+            () => provider.GetRequiredService<IHardwareDetector>().Current.NvidiaOnlyReason));
         services.AddSingleton<ITool>(provider =>
         {
             var settings = provider.GetRequiredService<ISettingsService>();

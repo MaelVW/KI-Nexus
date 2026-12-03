@@ -73,6 +73,31 @@ public class ImageTests
     }
 
     [Fact]
+    public async Task Library_SavesEditedImageAndKeepsOriginal()
+    {
+        using var root = new TempDirectory();
+        var library = new ImageLibrary(root.Combine("images"), NullLogger<ImageLibrary>.Instance);
+        var source = root.Combine("original.png");
+        var raw = root.Combine("edited.png");
+        File.WriteAllText(source, "original");
+        File.WriteAllText(raw, "edited");
+        var request = new ImageEditRequest(ImageEditOperation.Upscale2x, source, Width: 640, Height: 480);
+
+        var entry = await library.AddEditedAsync(new ImageDone([raw], 8), request, "Real-ESRGAN", Ct);
+
+        Assert.True(File.Exists(source));
+        Assert.True(File.Exists(entry.VideoPath));
+        Assert.Equal("edited_vorlage.png", entry.SourceImage);
+        Assert.Equal(1280, entry.Width);
+        Assert.Equal(960, entry.Height);
+        Assert.Equal("2× hochskaliert", entry.Prompt);
+        Assert.True(File.Exists(entry.SourceImagePath));
+        var loaded = Assert.Single(await library.LoadAllAsync(Ct));
+        Assert.Equal(entry.SourceImagePath, loaded.SourceImagePath);
+        Assert.Equal(3, library.FilesOf(loaded).Count);
+    }
+
+    [Fact]
     public async Task Library_KeepsCopyOfSourceImage()
     {
         using var root = new TempDirectory();

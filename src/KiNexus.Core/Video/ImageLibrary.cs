@@ -83,6 +83,63 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         return entries;
     }
 
+    /// <summary>Ein bearbeitetes Bild speichern. Das Ausgangsbild bleibt erhalten und liegt als Kopie neben dem Ergebnis.</summary>
+    public async Task<VideoEntry> AddEditedAsync(ImageDone done, ImageEditRequest request, string model, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        if (done.ImagePaths.Count != 1)
+        {
+            throw new ArgumentException("Eine Bildbearbeitung muss genau ein Ergebnis liefern.", nameof(done));
+        }
+
+        if (request.Problem() is { } problem)
+        {
+            throw new ArgumentException(problem, nameof(request));
+        }
+
+        System.IO.Directory.CreateDirectory(directory);
+        var source = done.ImagePaths[0];
+        var id = UniqueId(VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)));
+        var path = Path.Combine(directory, id + ".png");
+        File.Move(source, path);
+
+        var sourceName = id + "_vorlage" + Path.GetExtension(request.SourceImage).ToLowerInvariant();
+        File.Copy(request.SourceImage, Path.Combine(directory, sourceName));
+        var prompt = request.Operation switch
+        {
+            ImageEditOperation.RemoveBackground => "Hintergrund entfernt",
+            ImageEditOperation.Upscale2x => "2× hochskaliert",
+            ImageEditOperation.Upscale4x => "4× hochskaliert",
+            ImageEditOperation.Inpaint => request.Prompt!.Trim(),
+            _ => throw new ArgumentOutOfRangeException(nameof(request)),
+        };
+        var entry = new VideoEntry
+        {
+            Id = id,
+            Kind = VideoEntry.ImageKind,
+            Prompt = prompt,
+            Width = request.Width * request.UpscaleFactor,
+            Height = request.Height * request.UpscaleFactor,
+            SourceImage = sourceName,
+            SourceImagePath = Path.Combine(directory, sourceName),
+            Model = model,
+            GenerationSeconds = done.Seconds,
+            CreatedAt = DateTimeOffset.Now,
+            VideoPath = path,
+            ThumbnailPath = path,
+        };
+        await using (var stream = File.Create(Path.Combine(directory, id + ".json")))
+        {
+            await JsonSerializer.SerializeAsync(stream, entry, JsonDefaults.Options, ct).ConfigureAwait(false);
+        }
+
+        logger.LogInformation("Bearbeitetes Bild {Id} gespeichert ({Operation}, {Width}×{Height}).",
+            id, request.Operation, entry.Width, entry.Height);
+        return entry;
+    }
+
     /// <summary>Alle Bilder (auch die privaten), das neueste zuerst. Einträge ohne PNG fallen weg.</summary>
     public async Task<IReadOnlyList<VideoEntry>> LoadAllAsync(CancellationToken ct)
     {

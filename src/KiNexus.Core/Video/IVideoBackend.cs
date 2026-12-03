@@ -84,6 +84,12 @@ public interface IVideoBackend
     /// <summary>Was fehlt noch, damit dieses Bildmodell laufen kann? Null, wenn alles da ist.</summary>
     string? SetupProblem(ImageModelSet models);
 
+    /// <summary>Bildbearbeitung (Bauplan Modul N3): Hintergrund, 2×/4× oder Inpainting.</summary>
+    IAsyncEnumerable<VideoProgress> GenerateImageEditAsync(ImageEditRequest request, ImageModelSet? models, CancellationToken ct);
+
+    /// <summary>Was fehlt für die gewählte Bildbearbeitung? Null, wenn sie bereit ist.</summary>
+    string? SetupProblem(ImageEditRequest request, ImageModelSet? models);
+
     /// <summary>
     /// Erzeugt Musik mit ACE-Step 1.5 (Bauplan Musik und Stimmen, M-1). Gleicher Dienst und Ablauf wie Bild und Video, endet mit
     /// <see cref="MusicDone"/>, <see cref="VideoFailed"/> oder <see cref="VideoCancelled"/>.

@@ -1,0 +1,6 @@
+{
+  "1": { "class_type": "KiNexusLoadBackgroundRemovalModel", "_meta": { "title": "KN_BackgroundModel" }, "inputs": { "model_name": "birefnet.safetensors" } },
+  "2": { "class_type": "LoadImage", "_meta": { "title": "KN_Source" }, "inputs": { "image": "bild.png" } },
+  "3": { "class_type": "KiNexusRemoveBackground", "_meta": { "title": "KN_RemoveBackground" }, "inputs": { "image": [ "2", 0 ], "model": [ "1", 0 ] } },
+  "4": { "class_type": "SaveImage", "_meta": { "title": "KN_Save" }, "inputs": { "images": [ "3", 0 ], "filename_prefix": "bilder/bearbeitet" } }
+}

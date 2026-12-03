@@ -112,6 +112,8 @@ public static class ComfyCommand
               diffusion_models: diffusion_models
               text_encoders: text_encoders
               vae: vae
+              background_removal: background_removal
+              upscale_models: upscale_models
 
             """) + (musicModelsDirectory is null ? "" : $"""
             kinexus_musik:

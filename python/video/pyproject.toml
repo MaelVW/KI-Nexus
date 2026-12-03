@@ -45,6 +45,7 @@ dependencies = [
     # ComfyUI-GGUF: GGUF-Dateien lesen.
     "gguf>=0.13.0",
     "protobuf",
+    "spandrel==0.4.2",
 ]
 
 [tool.uv]

@@ -7,10 +7,11 @@
        Kein ComfyUI-Manager: Der würde fremden Code per Klick installieren.
     2. Legt mit uv die Python-Umgebung engines\comfyui\.venv an (Pakete: python\video\pyproject.toml).
        PyTorch ist dieselbe Version wie beim Training. Liegt sie schon im uv-Cache, kostet das kaum Platz.
-    3. Schreibt engines\comfyui\kinexus-paths.yaml: ComfyUI findet die Modelle in models\video.
+    3. Installiert den KI-Nexus-Bildknoten und schreibt engines\comfyui\kinexus-paths.yaml.
     4. Nur mit -Models: lädt das offizielle LTX-2.3 (distilled, Q4_K_M) mit Text-Encoder und VAEs, zusammen ca. 24 GB.
        Nur mit -Companions: nur Text-Encoder, Projektion und VAEs (ca. 11 GB), z.B. für ein Videomodell von Hugging Face.
        Nur mit -Images: lädt das Bildmodell (Bauplan Bild) mit Text-Encoder und VAE nach models\image.
+       Nur mit -ImageTools: lädt BiRefNet und Real-ESRGAN (zusammen ca. 0.5 GB) für N3 nach models\image.
        Nur mit -Music: lädt ACE-Step 1.5 Turbo (Musik, Mixer-Tab) mit Planer 1.7B, Text-Encoder und VAE nach models\music (ca. 10 GB).
        Jede Datei wird mit ihrer SHA-256-Prüfsumme geprüft. Abgebrochene Downloads gehen beim nächsten Mal weiter.
     5. Prüft, ob PyTorch die Grafikkarte findet.
@@ -25,12 +26,15 @@
 .EXAMPLE
     .\scripts\setup-video.ps1 -Images
 .EXAMPLE
+    .\scripts\setup-video.ps1 -ImageTools
+.EXAMPLE
     .\scripts\setup-video.ps1 -Music
 #>
 param(
     [switch]$Models,
     [switch]$Companions,
     [switch]$Images,
+    [switch]$ImageTools,
     [switch]$Music
 )
 $ErrorActionPreference = "Stop"
@@ -48,6 +52,7 @@ $ComfyDir = Join-Path $Root "engines\comfyui"
 $VideoDir = Join-Path $Root "python\video"
 $ModelsDir = Join-Path $Root "models\video"
 $ImageDir = Join-Path $Root "models\image"
+$ImageToolsNode = Join-Path $VideoDir "custom_nodes\KiNexusImageTools"
 $MusicDir = Join-Path $Root "models\music"
 $Marker = Join-Path $ComfyDir "version.txt"
 $Wanted = "ComfyUI $ComfyVersion, ComfyUI-GGUF $GgufCommit"
@@ -105,9 +110,17 @@ finally {
     Remove-Item Env:\UV_PROJECT_ENVIRONMENT, Env:\UV_LINK_MODE -ErrorAction SilentlyContinue
 }
 
-# ---------------------------------------------------------------- 3. Modell-Pfade
+# ---------------------------------------------------------------- 3. Modell-Pfade und KI-Nexus-Knoten
 
-Write-Host "3/5  Modell-Pfade für ComfyUI ..."
+Write-Host "3/5  Modell-Pfade und KI-Nexus-Bildknoten ..."
+$nodeTarget = Join-Path $ComfyDir "custom_nodes\KiNexusImageTools"
+$nodeFile = Join-Path $ImageToolsNode "__init__.py"
+if (-not (Test-Path $nodeFile)) {
+    throw "Der KI-Nexus-Bildknoten fehlt: $nodeFile"
+}
+New-Item -ItemType Directory -Force -Path $nodeTarget | Out-Null
+Copy-Item -LiteralPath $nodeFile -Destination (Join-Path $nodeTarget "__init__.py") -Force
+
 foreach ($folder in @("diffusion_models", "text_encoders", "vae", "latent_upscale_models", "loras")) {
     New-Item -ItemType Directory -Force -Path (Join-Path $ModelsDir $folder) | Out-Null
 }
@@ -130,18 +143,14 @@ kinexus:
 
 $ltx = "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main"
 $gemma = "https://huggingface.co/unsloth/gemma-3-12b-it-qat-GGUF/resolve/main"
-$files = @(
+$videoFiles = @(
     @{ Folder = "diffusion_models"; Name = "ltx-2.3-22b-distilled-1.1-Q4_K_M.gguf"; Url = "$ltx/distilled-1.1/ltx-2.3-22b-distilled-1.1-Q4_K_M.gguf"; Gb = 13.2; Sha = "5d09efdc0b8ec2054c44a05366cd7c6634ffa333b379b1f8baf018a78974b73d" },
     @{ Folder = "text_encoders"; Name = "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"; Url = "$gemma/gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"; Gb = 6.9; Sha = "da98f81c86916ed1c76b3eeda56b25cb7b8352b01093e2edb8028110fe2cb53b" },
     @{ Folder = "text_encoders"; Name = "ltx-2.3-22b-distilled_embeddings_connectors.safetensors"; Url = "$ltx/text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors"; Gb = 2.2; Sha = "c61cbb396e2a8175d8b2da51f0fdac885a4ccd22c9f64dafa5aa2c455dc8a507" },
     @{ Folder = "vae"; Name = "ltx-2.3-22b-distilled_video_vae.safetensors"; Url = "$ltx/vae/ltx-2.3-22b-distilled_video_vae.safetensors"; Gb = 1.4; Sha = "e68d6d8f8a42942ac9b862cc315beb3bc30805a8876c7ad63ba5bf7a2b8e168a" },
     @{ Folder = "vae"; Name = "ltx-2.3-22b-distilled_audio_vae.safetensors"; Url = "$ltx/vae/ltx-2.3-22b-distilled_audio_vae.safetensors"; Gb = 0.3; Sha = "3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57" }
 )
-if ($Companions -and -not $Models) {
-    # Nur die Zusatzdateien: Das Videomodell selbst kommt z.B. von Hugging Face (Create-Hub).
-    $files = @($files | Where-Object { $_.Folder -ne "diffusion_models" })
-}
-foreach ($file in $files) { $file.Dir = $ModelsDir }
+foreach ($file in $videoFiles) { $file.Dir = $ModelsDir }
 
 # Bildmodell (Bauplan Bild, gemessen in B0, siehe docs\11-Bild.md). Liest den Prompt mit Qwen3 4B.
 $imageFiles = @(
@@ -149,14 +158,10 @@ $imageFiles = @(
     @{ Folder = "text_encoders"; Name = "qwen_3_4b.safetensors"; Url = "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"; Gb = 7.5; Sha = "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a" },
     @{ Folder = "vae"; Name = "flux2-vae.safetensors"; Url = "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors"; Gb = 0.3; Sha = "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3" }
 )
-foreach ($folder in @("diffusion_models", "text_encoders", "vae")) {
+foreach ($folder in @("diffusion_models", "text_encoders", "vae", "background_removal", "upscale_models")) {
     New-Item -ItemType Directory -Force -Path (Join-Path $ImageDir $folder) | Out-Null
 }
 foreach ($file in $imageFiles) { $file.Dir = $ImageDir }
-if ($Images) {
-    # Nur -Images: nur das Bildmodell. Zusammen mit -Models oder -Companions: beides.
-    $files = @($(if ($Models -or $Companions) { $files }) + $imageFiles)
-}
 
 # Musik (Bauplan Musik und Stimmen, gemessen in M-0): ACE-Step 1.5 Turbo (Apache 2.0) mit dem Planer Qwen 1.7B.
 $acestep = "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files"
@@ -170,19 +175,38 @@ foreach ($folder in @("diffusion_models", "text_encoders", "vae")) {
     New-Item -ItemType Directory -Force -Path (Join-Path $MusicDir $folder) | Out-Null
 }
 foreach ($file in $musicFiles) { $file.Dir = $MusicDir }
-if ($Music) {
-    # Nur -Music: nur die Musik. Zusammen mit anderen Schaltern: alles Gewählte.
-    $files = @($(if ($Models -or $Companions -or $Images) { $files }) + $musicFiles)
+
+# N3 Bildbearbeitung: BiRefNet (MIT) und Real-ESRGAN (BSD-3-Clause).
+$imageToolFiles = @(
+    @{ Folder = "background_removal"; Name = "birefnet.safetensors"; Url = "https://huggingface.co/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors"; Gb = 0.42; Sha = "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154" },
+    @{ Folder = "upscale_models"; Name = "RealESRGAN_x4.pth"; Url = "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/main/RealESRGAN_x4.pth"; Gb = 0.07; Sha = "aa00f09ad753d88576b21ed977e97d634976377031b178acc3b5b238df463400" }
+)
+foreach ($file in $imageToolFiles) { $file.Dir = $ImageDir }
+
+$files = @()
+if ($Models) {
+    $files += $videoFiles
 }
+elseif ($Companions) {
+    # Nur die Zusatzdateien: Das Videomodell selbst kommt z.B. von Hugging Face (Create-Hub).
+    $files += @($videoFiles | Where-Object { $_.Folder -ne "diffusion_models" })
+}
+elseif (-not ($Images -or $ImageTools -or $Music)) {
+    $files += $videoFiles
+}
+if ($Images) { $files += $imageFiles }
+if ($ImageTools) { $files += $imageToolFiles }
+if ($Music) { $files += $musicFiles }
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path (Join-Path $_.Dir $_.Folder) $_.Name)) })
 
-if ($Music -and -not ($Models -or $Companions -or $Images)) { Write-Host "4/5  Musikmodell (ACE-Step 1.5 Turbo, Planer 1.7B, VAE) ..." }
-elseif ($Images -and -not ($Models -or $Companions)) { Write-Host "4/5  Bildmodell (FLUX.2 klein 4B, Qwen3 4B, VAE) ..." }
-else { Write-Host "4/5  Modelle (LTX-2.3 distilled, Gemma 3 12B, VAEs) ..." }
+if ($ImageTools -and -not ($Models -or $Companions -or $Images -or $Music)) { Write-Host "4/5  Bildbearbeitung (BiRefNet und Real-ESRGAN) ..." }
+elseif ($Music -and -not ($Models -or $Companions -or $Images -or $ImageTools)) { Write-Host "4/5  Musikmodell (ACE-Step 1.5 Turbo, Planer 1.7B, VAE) ..." }
+elseif ($Images -and -not ($Models -or $Companions -or $Music -or $ImageTools)) { Write-Host "4/5  Bildmodell (FLUX.2 klein 4B, Qwen3 4B, VAE) ..." }
+else { Write-Host "4/5  Gewählte Video-, Bild- und Musikmodelle ..." }
 if ($missing.Count -eq 0) {
     Write-Host "  Alle Modelldateien sind da."
 }
-elseif (-not $Models -and -not $Companions -and -not $Images -and -not $Music) {
+elseif (-not $Models -and -not $Companions -and -not $Images -and -not $ImageTools -and -not $Music) {
     $gb = ($missing | Measure-Object -Property Gb -Sum).Sum
     Write-Host ("  Es fehlen {0} Dateien (ca. {1:N1} GB). Laden mit: .\scripts\setup-video.ps1 -Models" -f $missing.Count, $gb)
 }

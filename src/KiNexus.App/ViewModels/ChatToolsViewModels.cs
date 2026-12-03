@@ -57,7 +57,7 @@ public sealed partial class ToolCategoryViewModel(string name, string hint, IRea
     /// <summary>Gruppe pro Tool. Unbekannte Tools (z.B. neue) landen in „Recherche“.</summary>
     public static readonly IReadOnlyList<(string Name, string Hint, string[] Tools)> Groups =
     [
-        ("Sinne und Medien", "Bild, Video, Szenen, Musik, Sprechen", ["bild", "video", "szenen", "musik", "sprechen"]),
+        ("Sinne und Medien", "Bild, Bildbearbeitung, Video, Szenen, Musik, Sprechen", ["bild", "bildbearbeitung", "video", "szenen", "musik", "sprechen"]),
         ("Recherche", "Websuche, Browser, Rechner, Code", ["websuche", "browser", "rechner", "code"]),
         ("Gedächtnis", "Gedächtnis, Wissen, Dateien", ["gedaechtnis", "wissen", "dateien"]),
     ];

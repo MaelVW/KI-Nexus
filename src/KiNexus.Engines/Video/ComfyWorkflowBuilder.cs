@@ -141,6 +141,59 @@ public static class ComfyWorkflowBuilder
         return workflow;
     }
 
+    public static JsonObject BuildBackgroundRemoval(string sourceName, string filenamePrefix)
+    {
+        var workflow = LoadTemplate("bild-hintergrund-entfernen.json");
+        Inputs(workflow, "KN_Source")["image"] = sourceName;
+        Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        return workflow;
+    }
+
+    public static JsonObject BuildUpscale(string sourceName, string filenamePrefix, int scale)
+    {
+        if (scale is not (2 or 4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), scale, "Es gehen nur 2× oder 4×.");
+        }
+
+        var workflow = LoadTemplate("bild-hochskalieren.json");
+        Inputs(workflow, "KN_Source")["image"] = sourceName;
+        Inputs(workflow, "KN_Upscale")["scale"] = scale;
+        Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
+        return workflow;
+    }
+
+    public static JsonObject BuildInpaint(ImageRequest request, ImageModelSet models, string filenamePrefix, string sourceName, string maskName)
+    {
+        if (request.SourceImage is null)
+        {
+            throw new ArgumentException("Für Inpainting fehlt das Ausgangsbild.", nameof(request));
+        }
+
+        var workflow = BuildImage(request, models, filenamePrefix, sourceName: sourceName);
+        AddNode(workflow, "65", "LoadImage", "KN_MaskImage", new JsonObject { ["image"] = maskName });
+        AddNode(workflow, "66", "ImageScale", "KN_MaskScale", new JsonObject
+        {
+            ["image"] = new JsonArray("65", 0),
+            ["upscale_method"] = "nearest-exact",
+            ["width"] = request.Width,
+            ["height"] = request.Height,
+            ["crop"] = "center",
+        });
+        AddNode(workflow, "67", "ImageToMask", "KN_Mask", new JsonObject
+        {
+            ["image"] = new JsonArray("66", 0),
+            ["channel"] = "red",
+        });
+        AddNode(workflow, "68", "SetLatentNoiseMask", "KN_Inpaint", new JsonObject
+        {
+            ["samples"] = new JsonArray(NodeId(workflow, "KN_SourceLatent"), 0),
+            ["mask"] = new JsonArray("67", 0),
+        });
+        Inputs(workflow, "KN_Denoise")["latent_image"] = new JsonArray("68", 0);
+        return workflow;
+    }
+
     /// <summary>
     /// Bild zu Bild: Vorlage laden, auf das Format zuschneiden (Mitte), mit der VAE ins Latent rechnen und für jedes Bild
     /// wiederholen. Dieses Latent ersetzt das leere. Das Rauschen kommt beim Entrauschen dazu, darum werden die Bilder verschieden.

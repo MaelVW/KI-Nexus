@@ -1,0 +1,6 @@
+{
+  "1": { "class_type": "KiNexusLoadUpscaleModel", "_meta": { "title": "KN_UpscaleModel" }, "inputs": { "model_name": "RealESRGAN_x4.pth" } },
+  "2": { "class_type": "LoadImage", "_meta": { "title": "KN_Source" }, "inputs": { "image": "bild.png" } },
+  "3": { "class_type": "KiNexusUpscaleImage", "_meta": { "title": "KN_Upscale" }, "inputs": { "model": [ "1", 0 ], "image": [ "2", 0 ], "scale": 4 } },
+  "4": { "class_type": "SaveImage", "_meta": { "title": "KN_Save" }, "inputs": { "images": [ "3", 0 ], "filename_prefix": "bilder/bearbeitet" } }
+}

@@ -17,6 +17,7 @@ using KiNexus.Core.Settings;
 using KiNexus.Core.Video;
 using KiNexus.Engines.Training;
 using Microsoft.Extensions.Logging;
+using System.Windows.Media.Imaging;
 
 namespace KiNexus.App.ViewModels;
 
@@ -37,9 +38,15 @@ public enum StudioMode
 {
     Video,
     Image,
+    Edit,
 
     /// <summary>Längere Videos aus mehreren Szenen (Bauplan Szenen).</summary>
     Scenes,
+}
+
+public sealed record ImageEditOption(ImageEditOperation Operation, string Label)
+{
+    public override string ToString() => Label;
 }
 
 /// <summary>Eine Szene eines Projekts in der Warteschlange. Den Auftrag baut sie erst beim Start (Startbild = letztes Bild davor).</summary>
@@ -118,6 +125,14 @@ public sealed record ImageJob(ImageRequest Request, ImageModelSet Models) : Stud
     public override int Steps => Request.SourceImage is not null && Models.Family == ImageModelFamily.Flux2Klein
         ? Math.Max(1, (int)Math.Round(Models.Steps * Request.Strength, MidpointRounding.ToEven))
         : Models.Steps;
+}
+
+/// <summary>Eine Bildbearbeitung in der gemeinsamen Studio-Warteschlange.</summary>
+public sealed record ImageEditJob(ImageEditRequest Request, ImageModelSet? Models, string ModelName, string Action) : StudioJob
+{
+    public override string Label => $"{Action} · {Short(Path.GetFileName(Request.SourceImage))}{PrivateLabel}";
+
+    public override int Steps => Models?.Steps ?? 1;
 }
 
 /// <summary>Eine Länge zur Auswahl, z.B. "4 Sekunden".</summary>
@@ -236,21 +251,23 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     // ----------------------------------------------------------- Umschalter Video | Bild
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsImageMode), nameof(IsVideoMode), nameof(GenerateText), nameof(PromptHint), nameof(PromptName))]
-    [NotifyPropertyChangedFor(nameof(IsScenesMode), nameof(IsNotScenesMode), nameof(UsesVideoSettings))]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(EnqueueCommand), nameof(ImprovePromptCommand), nameof(UndoPromptCommand))]
+    [NotifyPropertyChangedFor(nameof(IsImageMode), nameof(IsVideoMode), nameof(IsEditMode), nameof(IsInpaintMode), nameof(GenerateText), nameof(PromptHint), nameof(PromptName))]
+    [NotifyPropertyChangedFor(nameof(IsScenesMode), nameof(IsNotScenesMode), nameof(UsesVideoSettings), nameof(CanGenerateEdit))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(EnqueueCommand), nameof(GenerateEditCommand), nameof(ImprovePromptCommand), nameof(UndoPromptCommand))]
     private StudioMode _mode;
 
     public bool IsImageMode => Mode == StudioMode.Image;
 
     public bool IsVideoMode => Mode == StudioMode.Video;
 
+    public bool IsEditMode => Mode == StudioMode.Edit;
+
     public bool IsScenesMode => Mode == StudioMode.Scenes;
 
-    public bool IsNotScenesMode => !IsScenesMode;
+    public bool IsNotScenesMode => !IsScenesMode && !IsEditMode;
 
     /// <summary>Videomodell, Ablauf, Format und Ton gelten für Video und Szenen.</summary>
-    public bool UsesVideoSettings => Mode != StudioMode.Image;
+    public bool UsesVideoSettings => Mode is StudioMode.Video or StudioMode.Scenes;
 
     /// <summary>Ehrliche Grenzen für Bilder (gemessen in B0, docs/11-Bild.md).</summary>
     public string ImageLimits =>
@@ -791,6 +808,124 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     // ----------------------------------------------------------- Vorlage: Bild zu Bild (nur Bild)
 
+    public IReadOnlyList<ImageEditOption> ImageEditOptions { get; } =
+    [
+        new(ImageEditOperation.RemoveBackground, "Hintergrund entfernen"),
+        new(ImageEditOperation.Upscale2x, "2× hochskalieren"),
+        new(ImageEditOperation.Upscale4x, "4× hochskalieren"),
+        new(ImageEditOperation.Inpaint, "Stellen ersetzen"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInpaintMode), nameof(CanGenerateEdit))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateEditCommand))]
+    private ImageEditOption _selectedEditOption = new(ImageEditOperation.RemoveBackground, "Hintergrund entfernen");
+
+    partial void OnSelectedEditOptionChanged(ImageEditOption value)
+    {
+        CheckSetup();
+    }
+
+    public bool IsInpaintMode => IsEditMode && SelectedEditOption.Operation == ImageEditOperation.Inpaint;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGenerateEdit))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateEditCommand))]
+    private string _editPrompt = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEditSource), nameof(CanGenerateEdit))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateEditCommand))]
+    private string? _editSourceImagePath;
+
+    public bool HasEditSource => EditSourceImagePath is not null;
+
+    [ObservableProperty] private int _editSourceWidth = 1024;
+    [ObservableProperty] private int _editSourceHeight = 1024;
+
+    partial void OnEditSourceImagePathChanged(string? value)
+    {
+        if (value is null)
+        {
+            EditSourceWidth = 1024;
+            EditSourceHeight = 1024;
+            return;
+        }
+
+        try
+        {
+            if (!VideoRequest.ImageExtensions.Contains(Path.GetExtension(value).ToLowerInvariant()))
+            {
+                throw new NotSupportedException("Erlaubt sind PNG, JPG, WEBP und BMP.");
+            }
+
+            var decoder = BitmapDecoder.Create(new Uri(Path.GetFullPath(value), UriKind.Absolute),
+                BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            if (decoder.Frames.Count == 0)
+            {
+                throw new InvalidDataException("Die Datei enthält kein Bild.");
+            }
+
+            EditSourceWidth = decoder.Frames[0].PixelWidth;
+            EditSourceHeight = decoder.Frames[0].PixelHeight;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or UriFormatException or ArgumentException)
+        {
+            EditSourceImagePath = null;
+            ShowStatus($"Das Bild lässt sich fürs Bearbeiten nicht öffnen: {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private void PickEditSource()
+    {
+        if (_dialogs.PickImages("Bild zum Bearbeiten wählen").FirstOrDefault() is { } image)
+        {
+            EditSourceImagePath = image;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearEditSource() => EditSourceImagePath = null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaskEditingMode), nameof(MaskToolText))]
+    private bool _isMaskEraser;
+
+    public System.Windows.Controls.InkCanvasEditingMode MaskEditingMode =>
+        IsMaskEraser ? System.Windows.Controls.InkCanvasEditingMode.EraseByPoint : System.Windows.Controls.InkCanvasEditingMode.Ink;
+
+    public string MaskToolText => IsMaskEraser ? "Pinsel wählen" : "Radierer wählen";
+
+    [ObservableProperty] private double _brushSize = 32;
+
+    [RelayCommand]
+    private void ToggleMaskEraser() => IsMaskEraser = !IsMaskEraser;
+
+    public bool CanGenerateEdit => IsEditMode && !IsGenerating && !_queueRunning && !HasSetupProblem && HasEditSource
+        && (!IsInpaintMode || EditPrompt.Trim().Length > 0);
+
+    public void ReportEditProblem(string message) => ShowStatus(message, isError: true);
+
+    private ImageEditRequest CreateEditRequest(string? maskImage)
+    {
+        var source = EditSourceImagePath ?? throw new InvalidOperationException("Wähle zuerst ein Ausgangsbild.");
+        var width = EditSourceWidth;
+        var height = EditSourceHeight;
+        if (IsInpaintMode)
+        {
+            width = FitEditSize(width);
+            height = FitEditSize(height);
+        }
+
+        return new ImageEditRequest(SelectedEditOption.Operation, source,
+            IsInpaintMode ? EditPrompt.Trim() : null, maskImage, width, height);
+    }
+
+    private static int FitEditSize(int size) =>
+        Math.Clamp((int)Math.Round(Math.Clamp(size, ImageRequest.MinSize, ImageRequest.MaxSize) / (double)ImageRequest.SizeStep,
+            MidpointRounding.AwayFromZero) * ImageRequest.SizeStep, ImageRequest.MinSize, ImageRequest.MaxSize);
+
     /// <summary>Bild zu Bild: Ausgangspunkt für das neue Bild. Null = aus dem Nichts.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSource))]
@@ -839,6 +974,19 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         Mode = StudioMode.Image;
         SourceImagePath = image.VideoPath;
         ShowStatus("Das Bild ist jetzt die Vorlage. Beschreib links das neue Bild, wähle die Stärke und klick auf „Bilder erzeugen“.");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedImage))]
+    private void UseAsEditSource()
+    {
+        if (SelectedVideo is not { IsImage: true } image)
+        {
+            return;
+        }
+
+        EditSourceImagePath = image.VideoPath;
+        Mode = StudioMode.Edit;
+        ShowStatus("Bild zum Bearbeiten übernommen. Wähle eine Aktion; fürs Ersetzen male zuerst die Maske.");
     }
 
     // ----------------------------------------------------------- Referenzbilder (nur Bild)
@@ -1033,7 +1181,9 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSetupProblem))]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(EnqueueCommand))]
+    [NotifyPropertyChangedFor(nameof(CanGenerateEdit))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(EnqueueCommand),
+        nameof(GenerateEditCommand))]
     private string _setupProblem = "";
 
     public bool HasSetupProblem => SetupProblem.Length > 0;
@@ -1043,13 +1193,16 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     [RelayCommand]
     private void CheckSetup() => SetupProblem = _hardware.Current.NvidiaOnlyReason is { } nvidiaOnly
         ? "Bild und Video gehen auf diesem Laptop nicht. " + nvidiaOnly
-        : IsImageMode
-        ? SelectedImageChoice is { IsUsable: false } unusableImage
-            ? unusableImage.Note + " Wähle oben ein anderes Bildmodell."
-            : _backend.SetupProblem(SelectedImageModel) ?? ""
-        : SelectedModel is { IsUsable: false } unusable
-            ? unusable.Note + " Wähle oben ein anderes Videomodell."
-            : _backend.SetupProblem(Models) ?? "";
+        : IsEditMode
+            ? _backend.SetupProblem(new ImageEditRequest(SelectedEditOption.Operation, EditSourceImagePath ?? ""),
+                IsInpaintMode ? SelectedImageModel : null) ?? ""
+            : IsImageMode
+                ? SelectedImageChoice is { IsUsable: false } unusableImage
+                    ? unusableImage.Note + " Wähle oben ein anderes Bildmodell."
+                    : _backend.SetupProblem(SelectedImageModel) ?? ""
+                : SelectedModel is { IsUsable: false } unusable
+                    ? unusable.Note + " Wähle oben ein anderes Videomodell."
+                    : _backend.SetupProblem(Models) ?? "";
 
     /// <summary>
     /// Startet scripts\setup-video.ps1 in einem eigenen Fenster: Es richtet ComfyUI ein und lädt fehlende Dateien mit Prüfsumme.
@@ -1059,10 +1212,13 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private void RunSetup()
     {
         var mainModelMissing = SelectedModel is null or { IsBuiltIn: true } && !File.Exists(Models.Files(VideoModelsDirectory)[0]);
-        var arguments = IsImageMode ? "-Images" : mainModelMissing ? "-Models" : "-Companions";
-        var size = IsImageMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)"
+        var arguments = IsEditMode ? IsInpaintMode ? "-Images" : "-ImageTools"
+            : IsImageMode ? "-Images" : mainModelMissing ? "-Models" : "-Companions";
+        var size = IsEditMode ? IsInpaintMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)" : "ca. 0.5 GB (BiRefNet und Real-ESRGAN)"
+            : IsImageMode ? "ca. 12 GB (Bildmodell, Text-Encoder, VAE)"
             : mainModelMissing ? "ca. 24 GB (Videomodell, Text-Encoder, VAEs)" : "ca. 11 GB (Text-Encoder, Projektion, VAEs)";
-        if (!_dialogs.Confirm(IsImageMode ? "Bilder einrichten" : "Video einrichten",
+        var title = IsEditMode ? "Bildbearbeitung einrichten" : IsImageMode ? "Bilder einrichten" : "Video einrichten";
+        if (!_dialogs.Confirm(title,
                 $"Das startet scripts\\setup-video.ps1 {arguments} in einem eigenen Fenster. Es richtet ComfyUI ein (falls nötig) und lädt die fehlenden Dateien "
                 + $"von Hugging Face, höchstens {size}, mit Prüfsumme. Ist es fertig, klick hier auf „Nochmals prüfen“.", "Skript starten"))
         {
@@ -1157,7 +1313,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     private void UpdateFit()
     {
-        if (IsImageMode)
+        if (IsImageMode || IsEditMode)
         {
             // Die Ampel rechnet mit dem Videomodell. Bilder brauchen viel weniger Speicher (docs/11-Bild.md).
             Fit = null;
@@ -1298,8 +1454,9 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     // ----------------------------------------------------------- Erzeugen
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(CancelCommand), nameof(StopBackendCommand), nameof(ImprovePromptCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(DeleteVideoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(CancelCommand), nameof(StopBackendCommand), nameof(ImprovePromptCommand), nameof(GenerateEditCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(DeleteVideoCommand), nameof(GenerateEditCommand))]
+    [NotifyPropertyChangedFor(nameof(CanGenerateEdit))]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     private bool _isGenerating;
 
@@ -1313,7 +1470,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
     private bool CanGenerate => !IsGenerating && !_queueRunning && CanCreateJob;
 
-    private bool CanCreateJob => !HasSetupProblem && Prompt.Trim().Length > 0
+    private bool CanCreateJob => !IsEditMode && !HasSetupProblem && Prompt.Trim().Length > 0
         && (IsImageMode ? SelectedImageChoice is not { IsUsable: false } : SelectedModel is not { IsUsable: false });
 
     /// <summary>Sofort erzeugen: Der Auftrag kommt an den Anfang der Warteschlange.</summary>
@@ -1326,6 +1483,37 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         }
 
         Queue.Insert(0, job);
+        OnQueueChanged();
+        await RunQueueAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanGenerateEdit))]
+    private async Task GenerateEditAsync(string? maskImage)
+    {
+        if (!CanGenerateEdit)
+        {
+            ShowStatus(HasSetupProblem ? SetupProblem : "Wähle ein Bild und prüfe den Auftrag.", isError: true);
+            return;
+        }
+
+        var request = CreateEditRequest(maskImage);
+        if (request.Problem() is { } problem)
+        {
+            ShowStatus(problem, isError: true);
+            return;
+        }
+
+        var model = request.Operation switch
+        {
+            ImageEditOperation.RemoveBackground => "BiRefNet",
+            ImageEditOperation.Upscale2x or ImageEditOperation.Upscale4x => "Real-ESRGAN",
+            ImageEditOperation.Inpaint => SelectedImageModel.Name,
+            _ => throw new ArgumentOutOfRangeException(nameof(request)),
+        };
+        Queue.Insert(0, new ImageEditJob(request, IsInpaintMode ? SelectedImageModel : null, model, SelectedEditOption.Label)
+        {
+            Private = SaveToPrivate,
+        });
         OnQueueChanged();
         await RunQueueAsync();
     }
@@ -1415,6 +1603,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
 
         _queueRunning = true;
         GenerateCommand.NotifyCanExecuteChanged();
+        GenerateEditCommand.NotifyCanExecuteChanged();
         try
         {
             while (Queue.Count > 0)
@@ -1429,6 +1618,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         {
             _queueRunning = false;
             GenerateCommand.NotifyCanExecuteChanged();
+            GenerateEditCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -1468,7 +1658,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private async Task RunAsync(StudioJob studioJob)
     {
         _idleStop?.Cancel();
-        var what = studioJob is ImageJob ? "Gerade entstehen Bilder" : "Gerade entsteht ein Video";
+        var what = studioJob is ImageJob or ImageEditJob ? "Gerade wird ein Bild bearbeitet" : "Gerade entsteht ein Video";
         using var block = _engines.Block($"{what}. Der Grafikspeicher ist voll. Chatten geht wieder, wenn es fertig ist.");
         using var job = new CancellationTokenSource();
         _job = job;
@@ -1487,6 +1677,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             var progresses = studioJob switch
             {
                 ImageJob image => _backend.GenerateImageAsync(image.Request, image.Models, job.Token),
+                ImageEditJob imageEdit => _backend.GenerateImageEditAsync(imageEdit.Request, imageEdit.Models, job.Token),
                 VideoJob video => _backend.GenerateAsync(video.Request, video.Models, job.Token),
                 SceneJob scene => _backend.GenerateAsync(SceneRequest(scene), Models, job.Token),
                 _ => throw new InvalidOperationException("Unbekannter Auftrag."),
@@ -1544,6 +1735,12 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
                 StageText = "Fertig in " + Duration(_clock.Elapsed.TotalSeconds) + ".";
                 ProgressText = "";
                 await AddImagesToGalleryAsync(done with { Seconds = Math.Round(_clock.Elapsed.TotalSeconds, 1) }, imageJob);
+                break;
+            case ImageDone done when job is ImageEditJob imageEditJob:
+                ProgressValue = 100;
+                StageText = "Fertig in " + Duration(_clock.Elapsed.TotalSeconds) + ".";
+                ProgressText = "";
+                await AddEditedImageToGalleryAsync(done with { Seconds = Math.Round(_clock.Elapsed.TotalSeconds, 1) }, imageEditJob);
                 break;
             case VideoDone done when job is SceneJob sceneJob:
                 ProgressValue = 100;
@@ -1609,11 +1806,11 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     {
         if (_stepTimes.Count < 2)
         {
-            return _stepTimes.Count == 0 ? (_current is ImageJob ? " · lädt die Modelle" : " · lädt die Modelle (ca. 1 Minute)") : "";
+            return _stepTimes.Count == 0 ? (_current is ImageJob or ImageEditJob ? " · lädt die Modelle" : " · lädt die Modelle (ca. 1 Minute)") : "";
         }
 
         var perStep = (_stepTimes[^1] - _stepTimes[0]) / (_stepTimes.Count - 1);
-        var decode = _current is ImageJob ? 3 : 10;
+        var decode = _current is ImageJob or ImageEditJob ? 3 : 10;
         var left = perStep * ((_current?.Steps ?? Models.Steps) - _stepTimes.Count) + decode - (_clock.Elapsed.TotalSeconds - _stepTimes[^1]);
         return " · noch ca. " + Duration(Math.Max(5, left));
     }
@@ -1675,7 +1872,8 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         nameof(IsAlbum), nameof(AlbumText))]
     [NotifyCanExecuteChangedFor(nameof(AlbumPreviousCommand), nameof(AlbumNextCommand), nameof(KeepOnlyThisCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReusePromptCommand), nameof(RepeatSameSeedCommand), nameof(RepeatNewSeedCommand), nameof(DeleteVideoCommand))]
-    [NotifyCanExecuteChangedFor(nameof(UseAsStartImageCommand), nameof(UseAsReferenceCommand), nameof(UseAsSourceCommand), nameof(TogglePrivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UseAsStartImageCommand), nameof(UseAsReferenceCommand), nameof(UseAsSourceCommand), nameof(UseAsEditSourceCommand),
+        nameof(TogglePrivateCommand))]
     private VideoEntry? _selectedVideo;
 
     public bool HasSelection => SelectedVideo is not null;
@@ -1983,6 +2181,24 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         {
             _logger.LogError(ex, "Bilder nicht in die Galerie übernommen.");
             ShowStatus($"Die Bilder sind fertig ({string.Join(", ", done.ImagePaths)}), konnten aber nicht in die Galerie: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task AddEditedImageToGalleryAsync(ImageDone done, ImageEditJob job)
+    {
+        try
+        {
+            var entry = await _images.AddEditedAsync(done, job.Request, job.ModelName, CancellationToken.None);
+            var entries = await MaybePrivateAsync([entry], job);
+            AddEntries(entries);
+            ShowStatus(entries[0].IsPrivate
+                ? "Das bearbeitete Bild liegt im Privatordner (Galerie → „Privat“)."
+                : $"Das bearbeitete Bild ist in der Galerie. Datei: data\\images\\{entries[0].Id}.png");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Bearbeitetes Bild nicht in die Galerie übernommen.");
+            ShowStatus($"Das Bild ist fertig ({string.Join(", ", done.ImagePaths)}), konnte aber nicht in die Galerie: {ex.Message}", isError: true);
         }
     }
 

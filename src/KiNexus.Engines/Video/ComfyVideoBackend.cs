@@ -85,6 +85,13 @@ public sealed class ComfyVideoBackend(
     public IAsyncEnumerable<VideoProgress> GenerateImageAsync(ImageRequest request, ImageModelSet models, CancellationToken ct) =>
         RunExclusiveAsync(CheckImageJob(request, models), models.ModelFolder, "Erzeugt Bilder …", token => RunImageJobAsync(request, models, token), ct);
 
+    public IAsyncEnumerable<VideoProgress> GenerateImageEditAsync(ImageEditRequest request, ImageModelSet? models, CancellationToken ct)
+    {
+        var modelFolder = request.Operation == ImageEditOperation.Inpaint ? models?.ModelFolder : null;
+        return RunExclusiveAsync(CheckImageEditJob(request, models), modelFolder, "Bearbeitet ein Bild …",
+            token => RunImageEditJobAsync(request, models, token), ct);
+    }
+
     public IAsyncEnumerable<VideoProgress> GenerateMusicAsync(MusicRequest request, MusicModelSet models, CancellationToken ct) =>
         RunExclusiveAsync(request.Problem() ?? MissingMusicFiles(models), null, "Erzeugt Musik …", token => RunMusicJobAsync(request, models, token), ct);
 
@@ -273,12 +280,53 @@ public sealed class ComfyVideoBackend(
         return installation.Problem() ?? MissingImageFiles(models);
     }
 
+    public string? SetupProblem(ImageEditRequest request, ImageModelSet? models)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var problem = installation.Problem();
+        if (problem is not null)
+        {
+            return problem;
+        }
+
+        if (!File.Exists(Path.Combine(installation.Directory, "custom_nodes", "KiNexusImageTools", "__init__.py")))
+        {
+            return @"Der KI-Nexus-Bildknoten fehlt. Führe scripts\setup-video.ps1 nochmals aus.";
+        }
+
+        return request.Operation switch
+        {
+            ImageEditOperation.RemoveBackground => MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "Hintergrundentfernung"),
+            ImageEditOperation.Upscale2x or ImageEditOperation.Upscale4x => MissingEditFile(ImageEditRequest.UpscaleModel, "Hochskalierung"),
+            ImageEditOperation.Inpaint => models is null
+                ? "Für das Ersetzen von Stellen muss zuerst ein Bildmodell eingerichtet werden."
+                : MissingImageFiles(models),
+            _ => "Unbekannte Bildbearbeitung.",
+        };
+    }
+
+    private string? MissingEditFile(string file, string action)
+    {
+        var directory = options.ImageModelsDirectory;
+        if (directory is null || !File.Exists(Path.Combine(directory,
+                file == ImageEditRequest.BackgroundRemovalModel ? "background_removal" : "upscale_models", file)))
+        {
+            return $"{action} ist noch nicht eingerichtet. Richte die Bildbearbeitung mit scripts\\setup-video.ps1 -ImageTools ein.";
+        }
+
+        return null;
+    }
+
     private string? CheckImageJob(ImageRequest request, ImageModelSet models) =>
         request.Problem()
         ?? (request.HasReferences && !models.SupportsReferences
             ? $"{models.Name} kann keine Referenzbilder nutzen. Nimm FLUX.2 klein oder entferne die Referenzbilder."
             : null)
         ?? MissingImageFiles(models);
+
+    private string? CheckImageEditJob(ImageEditRequest request, ImageModelSet? models) =>
+        request.Problem()
+        ?? SetupProblem(request, models);
 
     private string? MissingImageFiles(ImageModelSet models)
     {
@@ -346,6 +394,58 @@ public sealed class ComfyVideoBackend(
                 ? new ImageDone(images, seconds)
                 : new VideoFailed("ComfyUI ist fertig, hat aber keine Bilddatei gemeldet.");
         }, ct);
+    }
+
+    private IAsyncEnumerable<VideoProgress> RunImageEditJobAsync(ImageEditRequest request, ImageModelSet? models, CancellationToken ct)
+    {
+        var prefix = string.Create(CultureInfo.InvariantCulture, $"bilder/bearbeitet_{DateTime.Now:yyyy-MM-dd_HHmmss}");
+        var source = CopyImageInput(request.SourceImage, prefix + "_quelle");
+        JsonObject workflow;
+        string kind;
+        switch (request.Operation)
+        {
+            case ImageEditOperation.RemoveBackground:
+                workflow = ComfyWorkflowBuilder.BuildBackgroundRemoval(source, prefix);
+                kind = "Hintergrund entfernen";
+                break;
+            case ImageEditOperation.Upscale2x:
+            case ImageEditOperation.Upscale4x:
+                workflow = ComfyWorkflowBuilder.BuildUpscale(source, prefix, request.UpscaleFactor);
+                kind = $"Hochskalieren {request.UpscaleFactor}×";
+                break;
+            case ImageEditOperation.Inpaint:
+                var mask = CopyImageInput(request.MaskImage!, prefix + "_maske");
+                var imageRequest = new ImageRequest(request.Prompt!, request.Width, request.Height, SourceImage: request.SourceImage, Strength: 1.0);
+                workflow = ComfyWorkflowBuilder.BuildInpaint(imageRequest, models!, prefix, source, mask);
+                kind = "Stellen ersetzen";
+                break;
+            default:
+                return SingleFailure("Unbekannte Bildbearbeitung.");
+        }
+
+        logger.LogInformation("Bildbearbeitung {Operation} gestartet.", kind);
+        return ExecuteAsync(workflow, kind, ComfyProtocol.DescribeImage, (files, seconds) =>
+        {
+            var images = files.GetValueOrDefault("KN_Save")?.Where(File.Exists).ToList() ?? [];
+            return images.Count > 0
+                ? new ImageDone(images, seconds)
+                : new VideoFailed($"ComfyUI ist fertig, hat aber kein bearbeitetes Bild gemeldet ({kind}).");
+        }, ct);
+    }
+
+    private string CopyImageInput(string source, string name)
+    {
+        var input = Path.Combine(options.WorkDirectory, "input");
+        Directory.CreateDirectory(input);
+        var fileName = Path.GetFileName(name) + Path.GetExtension(source).ToLowerInvariant();
+        File.Copy(source, Path.Combine(input, fileName), overwrite: true);
+        return fileName;
+    }
+
+    private static async IAsyncEnumerable<VideoProgress> SingleFailure(string message)
+    {
+        yield return new VideoFailed(message);
+        await Task.CompletedTask;
     }
 
     /// <summary>

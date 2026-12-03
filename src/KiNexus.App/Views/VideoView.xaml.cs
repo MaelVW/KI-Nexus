@@ -1,7 +1,10 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using KiNexus.App.ViewModels;
 using KiNexus.Core.Video;
 
@@ -117,6 +120,84 @@ public partial class VideoView : UserControl
 
         SetPlaying(!_isPlaying);
     }
+
+    private async void GenerateEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        string? maskPath = null;
+        try
+        {
+            if (_viewModel.IsInpaintMode)
+            {
+                if (EditMaskCanvas.Strokes.Count == 0)
+                {
+                    _viewModel.ReportEditProblem("Male zuerst die Stellen an, die ersetzt werden sollen.");
+                    return;
+                }
+
+                maskPath = Path.Combine(Path.GetTempPath(), $"kinexus-mask-{Guid.NewGuid():N}.png");
+                SaveMask(maskPath);
+            }
+
+            await _viewModel.GenerateEditCommand.ExecuteAsync(maskPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or System.Runtime.InteropServices.ExternalException)
+        {
+            _viewModel.ReportEditProblem($"Die Bildbearbeitung konnte nicht gestartet werden: {ex.Message}");
+        }
+        finally
+        {
+            if (maskPath is not null)
+            {
+                try
+                {
+                    File.Delete(maskPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _viewModel.ReportEditProblem($"Die temporäre Maske konnte nicht entfernt werden: {ex.Message}");
+                }
+            }
+        }
+    }
+
+    private void SaveMask(string path)
+    {
+        var width = (int)EditMaskCanvas.ActualWidth;
+        var height = (int)EditMaskCanvas.ActualHeight;
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidOperationException("Das Maskenfeld ist noch nicht bereit.");
+        }
+
+        var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        rendered.Render(EditMaskCanvas);
+
+        var stride = width * 4;
+        var pixels = new byte[height * stride];
+        rendered.CopyPixels(pixels, stride, 0);
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var coverage = pixels[i + 3];
+            pixels[i] = coverage;
+            pixels[i + 1] = coverage;
+            pixels[i + 2] = coverage;
+            pixels[i + 3] = byte.MaxValue;
+        }
+
+        var mask = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(mask));
+        using var file = File.Create(path);
+        encoder.Save(file);
+    }
+
+    private void ClearEditMask_Click(object sender, RoutedEventArgs e) => EditMaskCanvas.Strokes.Clear();
 
     private void SetPlaying(bool playing)
     {
