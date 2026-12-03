@@ -44,6 +44,9 @@ public interface IDialogService
 
     /// <summary>Lässt eine Audiodatei wählen (Vorlage für eine eigene Stimme). Null, wenn abgebrochen.</summary>
     string? PickAudioFile() => null;
+
+    /// <summary>Lässt eine Aufnahme für ein Protokoll wählen (Audio oder Video). Null, wenn abgebrochen.</summary>
+    string? PickRecording() => null;
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -117,6 +120,16 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         {
             Title = "Aufnahme der Stimme wählen (5 bis 30 Sekunden)",
             Filter = "Audio (*.wav;*.mp3;*.flac;*.ogg;*.m4a)|*.wav;*.mp3;*.flac;*.ogg;*.m4a",
+        };
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
+    }
+
+    public string? PickRecording()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Aufnahme für das Protokoll wählen",
+            Filter = "Audio und Video|*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.mp4;*.webm;*.mkv;*.mov|Alle Dateien|*.*",
         };
         return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
     }

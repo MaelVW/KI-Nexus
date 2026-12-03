@@ -79,6 +79,27 @@ public sealed class VoiceRecorder : IDisposable
 
     public string? File { get; private set; }
 
+    /// <summary>Pausiert: Das Mikrofon bleibt offen, aber nichts kommt in die Datei, die Zeit steht.</summary>
+    public bool IsPaused { get; private set; }
+
+    public void Pause()
+    {
+        if (_input is not null && !IsPaused)
+        {
+            IsPaused = true;
+            _clock.Stop();
+        }
+    }
+
+    public void Resume()
+    {
+        if (_input is not null && IsPaused)
+        {
+            IsPaused = false;
+            _clock.Start();
+        }
+    }
+
     public void Start(string file, int? device = null)
     {
         Stop();
@@ -86,8 +107,15 @@ public sealed class VoiceRecorder : IDisposable
         File = file;
         _input = new WaveInEvent { WaveFormat = new WaveFormat(SampleRate, 16, 1), BufferMilliseconds = 100, DeviceNumber = device ?? 0 };
         _writer = new WaveFileWriter(file, _input.WaveFormat);
+        IsPaused = false;
         _input.DataAvailable += (_, e) =>
         {
+            if (IsPaused)
+            {
+                Level?.Invoke(0);
+                return;
+            }
+
             _writer?.Write(e.Buffer, 0, e.BytesRecorded);
             var peak = 0;
             for (var i = 0; i + 1 < e.BytesRecorded; i += 2)

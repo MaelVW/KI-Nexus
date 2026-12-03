@@ -48,10 +48,15 @@ Dateien:
 - `src/KiNexus.Core/Protocols/*`
 - `src/KiNexus.Core/Tools/ProtocolTool.cs`
 
-## Noch offen (N4 Teil 2)
+## Im Mixer
 
-Im Mixer ein Teil **Protokoll**:
-- Aufnehmen mit Pegel und Pause, oder Datei wählen
-- Fortschritt
-- Sprecher umbenennen (`ProtocolStore.RenameSpeakers` gibt es schon)
-- Anzeigen, kopieren, „In den Chat“
+**Mixer → Protokoll**:
+1. Optional Titel und Anzahl Sprecher. Leer: Die Anzahl wird erkannt.
+2. Mikrofon:
+   - „Aufnahme starten“, mit Pegel und „Pause“
+   - „Stopp und Protokoll schreiben“
+3. Oder „Datei wählen …“: Audio oder Video.
+4. Die KI aus der Kopfleiste schreibt das Protokoll. Der Fortschritt steht darunter, „Abbrechen“ geht jederzeit.
+5. Links stehen die gespeicherten Protokolle, rechts Protokoll und Transkript. Dort gibt es „Sprecher umbenennen“, „Kopieren“ (Markdown) und „Ordner öffnen“.
+
+Mikrofon-Aufnahmen liegen bis zum fertigen Protokoll in `data\protokolle\_aufnahmen`. Danach gibt es sie nur noch als Kopie im Protokoll-Ordner.

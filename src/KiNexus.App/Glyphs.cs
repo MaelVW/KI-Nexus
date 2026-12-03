@@ -15,6 +15,7 @@ public static class Glyphs
     public const string Video = "\uE714";
     public const string Play = "\uE768";
     public const string Pause = "\uE769";
+    public const string Notes = "\uE70B";
     public const string Edit = "\uE70F";
     public const string Library = "\uE8F1";
     public const string Settings = "\uE713";

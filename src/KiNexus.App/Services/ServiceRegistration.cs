@@ -74,6 +74,7 @@ public static class ServiceRegistration
         services.AddSingleton<VoicesViewModel>();
         services.AddSingleton(_ => new MusicLibrary(Path.Combine(paths.DataDirectory, "musik")));
         services.AddSingleton<MusicViewModel>();
+        services.AddSingleton<ProtocolViewModel>();
         services.AddSingleton<MixerViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

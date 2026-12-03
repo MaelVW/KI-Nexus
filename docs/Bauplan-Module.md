@@ -86,12 +86,12 @@ Ursprünglicher Plan:
 **Tests:** Workflow-JSON pro Ablauf (Knoten, Verbindungen, Masken-Pfad), Tool-Auswahl des Bildes, Fehler ohne NVIDIA. Echter Lauf mit `KINEXUS_VIDEO_TEST=1`.
 **Prüfliste:** Foto → Hintergrund weg (Rand sauber?), 512er-Bild 4× hochskalieren, im Studio Maske malen und „blauer Himmel“ einsetzen, im Chat „mach das Bild grösser“.
 
-### N4 – Protokoll 🔧 (Teil 1 fertig: Transkript, Sprecher, Zusammenfassung, Ablage, Chat-Tool; Teil 2 offen: Mixer-Oberfläche)
+### N4 – Protokoll 🔧 (gebaut: Transkript, Sprecher, Zusammenfassung, Ablage, Chat-Tool, Mixer-Teil; Abnahme durch Mael offen)
 
 Stand Teil 1 (Claude, siehe [22-Protokoll.md](22-Protokoll.md)):
 - eigenes Skript `python/voice/protokoll.py` statt eines Befehls im Sprach-Worker, ein Prozess pro Aufnahme
 - sherpa-onnx als Extra `protokoll` in `python/pyproject.toml`, eingerichtet mit `scripts/setup-protokoll.ps1`
-- Teil 2: Mixer-Teil Protokoll wie unten beschrieben, mit `ProtocolMaker` und `ProtocolStore`
+- Teil 2 (Mixer → Protokoll): `ProtocolViewModel` und `ProtocolView`. Statt „In den Chat“ gibt es „Kopieren“; das Tool Protokoll liest gespeicherte Protokolle im Chat.
 
 **Ziel:** Eine Aufnahme (live oder Datei: wav, mp3, m4a, mp4) wird zu Transkript mit Sprechern, Zusammenfassung, Entscheidungen und Aufgaben.
 

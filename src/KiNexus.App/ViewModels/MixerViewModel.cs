@@ -1,4 +1,4 @@
-using System.Windows.Media;
+﻿using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace KiNexus.App.ViewModels;
@@ -8,6 +8,7 @@ public enum MixerMode
 {
     Voices,
     Music,
+    Protocol,
 }
 
 /// <summary>
@@ -24,11 +25,12 @@ public sealed partial class MixerViewModel : TabViewModel, IAsyncDisposable
         "M8.6,12.4 L9.5,12.4 A2.5,2.5 0 0 0 14.5,12.4 L15.4,12.4 A3.4,3.4 0 0 1 12.45,15.75 L12.45,17.9 L14.4,17.9 L14.4,18.9 " +
         "L9.6,18.9 L9.6,17.9 L11.55,17.9 L11.55,15.75 A3.4,3.4 0 0 1 8.6,12.4 Z"));
 
-    public MixerViewModel(VoicesViewModel voices, MusicViewModel music)
+    public MixerViewModel(VoicesViewModel voices, MusicViewModel music, ProtocolViewModel protocol)
         : base("mixer", "Mixer", Glyphs.Microphone)
     {
         Voices = voices;
         Music = music;
+        Protocol = protocol;
     }
 
     public override Geometry? IconGeometry => HeadphonesWithMicrophone;
@@ -37,19 +39,27 @@ public sealed partial class MixerViewModel : TabViewModel, IAsyncDisposable
 
     public MusicViewModel Music { get; }
 
+    public ProtocolViewModel Protocol { get; }
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsVoices), nameof(IsMusic))]
+    [NotifyPropertyChangedFor(nameof(IsVoices), nameof(IsMusic), nameof(IsProtocol))]
     private MixerMode _mode = MixerMode.Voices;
 
     public bool IsVoices => Mode == MixerMode.Voices;
 
     public bool IsMusic => Mode == MixerMode.Music;
 
+    public bool IsProtocol => Mode == MixerMode.Protocol;
+
     partial void OnModeChanged(MixerMode value)
     {
         if (value == MixerMode.Music)
         {
             Music.Refresh();
+        }
+        else if (value == MixerMode.Protocol)
+        {
+            Protocol.Refresh();
         }
         else
         {
@@ -61,7 +71,11 @@ public sealed partial class MixerViewModel : TabViewModel, IAsyncDisposable
     public IChatShell? Shell
     {
         get => Music.Shell;
-        set => Music.Shell = value;
+        set
+        {
+            Music.Shell = value;
+            Protocol.Shell = value;
+        }
     }
 
     public Task UnloadAsync() => Voices.UnloadAsync();
@@ -70,6 +84,7 @@ public sealed partial class MixerViewModel : TabViewModel, IAsyncDisposable
     {
         await Voices.DisposeAsync();
         await Music.DisposeAsync();
+        await Protocol.DisposeAsync();
     }
 
     private static Geometry Freeze(Geometry geometry)

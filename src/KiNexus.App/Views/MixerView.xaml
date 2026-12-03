@@ -38,6 +38,13 @@
                         <TextBlock Text="Musik" Margin="8,0,0,0" />
                     </StackPanel>
                 </RadioButton>
+                <RadioButton Style="{StaticResource SegmentButton}" GroupName="mixerMode" AutomationProperties.AutomationId="MixerProtocol"
+                             IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:MixerMode.Protocol}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Text="{x:Static app:Glyphs.Notes}" />
+                        <TextBlock Text="Protokoll" Margin="8,0,0,0" />
+                    </StackPanel>
+                </RadioButton>
             </StackPanel>
         </Border>
 
@@ -45,5 +52,7 @@
                           Visibility="{Binding DataContext.IsVoices, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
         <views:MusicView Grid.Row="1" DataContext="{Binding Music}"
                          Visibility="{Binding DataContext.IsMusic, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+        <views:ProtocolView Grid.Row="1" DataContext="{Binding Protocol}"
+                            Visibility="{Binding DataContext.IsProtocol, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </UserControl>
