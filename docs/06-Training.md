@@ -193,3 +193,20 @@ Für die RTX 50 (Blackwell, sm_120) braucht es PyTorch mit CUDA 12.8 oder neuer.
 - Wenige Beispiele = vor allem Stil. Faktenwissen lernt die KI so kaum, dafür wäre RAG (Dokumente mitgeben) besser.
 - Während des Trainings ist die Grafikkarte voll: Chatten geht erst danach wieder.
 - Ollama kann ein eigenes Modell im VRAM halten. Bricht das Training mit „out of memory“ ab: in Ollama das Modell entladen (oder die Ollama-App beenden) und nochmals starten.
+
+## Mit KI erzeugen (N6)
+
+Im Training-Tab unter „1 · Datensatz“ → **Mit KI erzeugen …**:
+- **Quellen:**
+  - eine Beschreibung, z.B. „Sie heisst Nexi …“
+  - Unterlagen, eingefügt oder als Datei (PDF, Word, Text, auch aus einem Wissensordner)
+  - bestehende Beispiele, die die KI verbessern soll
+- **Ablauf:**
+  - Anzahl 1 bis 200, erzeugt in Teilen zu je 10 mit JSON-Schema.
+  - Doppelte und leere Beispiele fallen weg.
+  - Abbrechen geht jederzeit.
+- **Vorschau:** Alles kommt zuerst dorthin. Dort behalten, ändern oder verwerfen. Erst „Ausgewählte übernehmen“ schreibt in den Datensatz.
+- **Ehrliche Grenze:**
+  - Die Beispiele sind nur so gut wie die schreibende KI. Nimm eine grössere als die, die du trainierst.
+  - Für neues Wissen ist Wissen (N1) besser als Training.
+- **Code:** `Core/Training/TrainingDataGenerator.cs`, `App/ViewModels/TrainingGeneratorViewModel.cs`.
