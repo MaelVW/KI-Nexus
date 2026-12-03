@@ -43,8 +43,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly KnowledgeBase _knowledge;
 
     public SettingsViewModel(ISettingsService settings, IDialogService dialogs, IShellService shell, AppPaths paths, IKiRegistry kis, IHardwareDetector hardware,
-        KnowledgeBase knowledge, ILogger<SettingsViewModel> logger)
+        KnowledgeBase knowledge, ILogger<SettingsViewModel> logger, KiNexus.Core.Tools.RecipeTool? recipes = null)
     {
+        _recipes = recipes;
+        _recipeFolder = System.IO.Path.Combine(paths.DataDirectory, "rezepte");
+        LoadRecipes();
         _knowledge = knowledge;
         Hardware = hardware.Current;
         HardwareFeatures = Hardware.Features();
@@ -257,6 +260,68 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Alle weggeklickten Tipps wieder einblenden.</summary>
     [RelayCommand]
     private Task ResetTipsAsync() => Controls.Tip.ResetAsync();
+
+    // ----------------------------------------------------------- Agenten-Rezepte (Bauplan W2)
+
+    private readonly KiNexus.Core.Tools.RecipeTool? _recipes;
+    private readonly string _recipeFolder;
+
+    public ObservableCollection<KiNexus.Core.Tools.Recipe> Recipes { get; } = [];
+
+    private void LoadRecipes()
+    {
+        Recipes.Clear();
+        foreach (var recipe in _recipes?.LoadAll() ?? [])
+        {
+            Recipes.Add(recipe);
+        }
+    }
+
+    [RelayCommand]
+    private void NewRecipe()
+    {
+        var name = _dialogs.AskText("Neues Rezept", "Wie heisst das Rezept? (z.B. „Wochenbericht“)", "");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var invalid = System.IO.Path.GetInvalidFileNameChars();
+        var file = System.IO.Path.Combine(_recipeFolder, new string([.. name.Trim().ToLowerInvariant().Select(c => invalid.Contains(c) || c == ' ' ? '-' : c)]) + ".md");
+        System.IO.Directory.CreateDirectory(_recipeFolder);
+        if (!System.IO.File.Exists(file))
+        {
+            System.IO.File.WriteAllText(file, KiNexus.Core.Tools.RecipeTool.Template(name.Trim()));
+        }
+
+        _shell.OpenFile(file);
+        LoadRecipes();
+    }
+
+    /// <summary>Öffnet das Rezept zum Bearbeiten. Mitgelieferte werden zuerst nach data\rezepte kopiert (die Kopie gilt dann).</summary>
+    [RelayCommand]
+    private void EditRecipe(KiNexus.Core.Tools.Recipe recipe)
+    {
+        var file = recipe.Path;
+        if (recipe.BuiltIn)
+        {
+            System.IO.Directory.CreateDirectory(_recipeFolder);
+            file = System.IO.Path.Combine(_recipeFolder, System.IO.Path.GetFileName(recipe.Path));
+            if (!System.IO.File.Exists(file))
+            {
+                System.IO.File.Copy(recipe.Path, file);
+            }
+        }
+
+        _shell.OpenFile(file);
+        LoadRecipes();
+    }
+
+    [RelayCommand]
+    private void OpenRecipeFolder() => _shell.OpenFolder(_recipeFolder);
+
+    [RelayCommand]
+    private void ReloadRecipes() => LoadRecipes();
 
     // ----------------------------------------------------------- Externe Tools (MCP-Anschluss)
 

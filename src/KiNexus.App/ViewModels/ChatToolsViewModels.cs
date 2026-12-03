@@ -60,6 +60,7 @@ public sealed partial class ToolCategoryViewModel(string name, string hint, IRea
         ("Sinne und Medien", "Bild, Bildbearbeitung, Texterkennung, Video, Szenen, Musik, Sprechen", ["bild", "bildbearbeitung", "texterkennung", "video", "szenen", "musik", "sprechen"]),
         ("Recherche", "Websuche, Browser, Rechner, Code, externe Tools", ["websuche", "browser", "rechner", "code", "externe_tools"]),
         ("Gedächtnis", "Gedächtnis, Wissen, Dateien", ["gedaechtnis", "wissen", "protokoll", "dateien"]),
+        ("Rezepte", "Gespeicherte Abläufe aus mehreren Tools", ["rezepte"]),
     ];
 
     public static IReadOnlyList<ToolCategoryViewModel> Build(IReadOnlyList<ToolToggleViewModel> tools) =>

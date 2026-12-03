@@ -376,6 +376,34 @@
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding KnowledgeStatus}" />
 
+                        <TextBlock Text="Rezepte (Abläufe aus mehreren Tools)" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Ein Rezept ist eine kurze Anleitung in Markdown. Im Chat unter + → Rezepte einschalten, dann z.B. „Mach einen Recherche-Bericht über …“. Eigene liegen in dataezepte." />
+                        <ItemsControl ItemsSource="{Binding Recipes}" AutomationProperties.AutomationId="Recipes">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="Bearbeiten" Style="{StaticResource Button.Ghost}" Padding="8,2" VerticalAlignment="Center"
+                                                Command="{Binding DataContext.EditRecipeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" AutomationProperties.Name="Rezept bearbeiten" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Content="Neues Rezept …" Padding="12,4" Command="{Binding NewRecipeCommand}" AutomationProperties.Name="Neues Rezept" />
+                            <Button Content="Neu einlesen" Padding="12,4" Margin="8,0,0,0" Command="{Binding ReloadRecipesCommand}" />
+                            <Button Content="Ordner öffnen" Style="{StaticResource Button.Ghost}" Padding="8,2" Margin="8,0,0,0" Command="{Binding OpenRecipeFolderCommand}" />
+                        </StackPanel>
+
                         <TextBlock Text="Externe Tools (MCP-Server)" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
                                    Text="Andere Programme stellen ihre Werkzeuge über MCP bereit. Befehl (z.B. npx -y @modelcontextprotocol/server-memory) oder Adresse (http://…). Nur Server einrichten, denen du vertraust: ein Befehl läuft mit deinen Rechten." />

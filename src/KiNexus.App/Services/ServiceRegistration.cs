@@ -311,6 +311,9 @@ public static class ServiceRegistration
         services.AddSingleton<ITool>(provider => new OcrTool(provider.GetRequiredService<KiNexus.Core.Ocr.IOcrService>(),
             () => [Path.Combine(paths.DataDirectory, "arbeitsordner"), .. Settings(provider).Tools.AllowedFolders, .. Settings(provider).Tools.KnowledgeFolders],
             () => Settings(provider).Tools.MaxSteps));
+        // Agenten-Rezepte (Bauplan W2): mitgelieferte in rezepte\, eigene in data\rezepte\ (gleicher Name ersetzt).
+        services.AddSingleton(_ => new RecipeTool(() => [Path.Combine(paths.Root, "rezepte"), Path.Combine(paths.DataDirectory, "rezepte")]));
+        services.AddSingleton<ITool>(provider => provider.GetRequiredService<RecipeTool>());
         // MCP-Anschluss: Werkzeuge fremder MCP-Server (stdio oder HTTP), Prozesse enden mit der App.
         services.AddSingleton(provider => new KiNexus.Core.Mcp.McpHub(() => Settings(provider).Tools.McpServers,
             new HttpClient { Timeout = TimeSpan.FromMinutes(5) }));
