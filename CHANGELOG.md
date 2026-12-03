@@ -4,9 +4,27 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
-## [Unveröffentlicht]
+## [1.17.0] – 2026-12-03 – Wissen, Code, Bildbearbeitung, Protokoll, Texterkennung, Trainingsset
 
 ### Neu
+
+- **Protokoll (N4):** Mixer → Protokoll. Aufnehmen (mit Pegel und Pause) oder eine Audio- oder Videodatei wählen. Daraus wird ein Transkript mit Sprechern (faster-whisper, sherpa-onnx) und ein Protokoll mit Überblick, Entscheidungen, Aufgaben und offenen Fragen, geschrieben von der KI aus der Kopfleiste. Sprecher umbenennen, kopieren, Ablage in `data\protokolle`. Auch als Tool „Protokoll“ im Chat (Gedächtnis). Sprecher trennen: `scripts\setup-protokoll.ps1` (ca. 45 MB). Siehe `docs/22-Protokoll.md`.
+
+- **Texterkennung (N5):** neues Tool, liest Text aus Bildern, Belegen und gescannten PDFs, lokal mit der Windows-Texterkennung, ohne Download. Wissen liest jetzt auch gescannte PDFs. Siehe `docs/23-Texterkennung.md`.
+
+- **Trainingsset mit KI erzeugen (N6):** Training → „Mit KI erzeugen …“. Eine KI schreibt Beispiele aus einer Beschreibung oder aus Unterlagen, oder verbessert bestehende. Zuerst kommt alles in eine Vorschau zum Prüfen.
+
+- **Start mit Logo:** Statt eines Konsolenfensters zeigt ein kleines Startfenster die Logo-Animation, während die App vorbereitet wird. Eine neue Installation legt die Verknüpfung „KI-Nexus“ auf dem Desktop an.
+
+- **Studio → Bearbeiten:** Bild zum Bearbeiten und normale Vorschau sind zwei gleich grosse Flächen. Die Maske ist bunt und halb durchsichtig, also auch auf weissen Bildern sichtbar.
+
+### Behoben
+
+- Studio: Absturz beim Öffnen (Pinselgrösse der Maske).
+
+### Geändert
+
+- Zielframework `net10.0-windows10.0.19041.0`, nötig für die Texterkennung. Die App wird beim ersten Start neu gebaut.
 
 - **Wissen (N1):** neues Tool, durchsucht eigene Dokumente in freigegebenen Ordnern (PDF mit Text, Word, Text, Code) und antwortet mit Quellen („Mietvertrag.pdf, S. 2“). Vektor- und Wortsuche mit Reranker, Index in `data\wissen.db`, neue und geänderte Dateien werden vor jeder Suche nachgelesen. Liest nur, ändert nie etwas. Ordner unter Einstellungen → Tools → Wissen, Tool im **+** unter Gedächtnis. Einrichten: `scripts\setup-wissen.ps1` (ca. 1.3 GB, Fehlercode KN-540). Siehe `docs/19-Wissen.md`.
 
