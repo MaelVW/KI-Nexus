@@ -6,6 +6,7 @@ using KiNexus.App.Services;
 using KiNexus.Core.Inference;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Knowledge;
+using KiNexus.Core.Settings;
 using KiNexus.Core.Training;
 using KiNexus.Engines;
 using Microsoft.Extensions.Logging;
@@ -41,17 +42,19 @@ public sealed partial class TrainingGeneratorViewModel : ObservableObject
     private readonly IKiRegistry _kis;
     private readonly EngineManager _engines;
     private readonly IDialogService _dialogs;
+    private readonly ISettingsService _settings;
     private readonly ILogger _logger;
     private readonly Func<IReadOnlyList<TrainingExample>> _existing;
     private readonly Func<IReadOnlyList<TrainingExample>, int> _add;
     private CancellationTokenSource? _cancel;
 
-    public TrainingGeneratorViewModel(IKiRegistry kis, EngineManager engines, IDialogService dialogs, ILogger logger,
+    public TrainingGeneratorViewModel(IKiRegistry kis, EngineManager engines, IDialogService dialogs, ISettingsService settings, ILogger logger,
         Func<IReadOnlyList<TrainingExample>> existing, Func<IReadOnlyList<TrainingExample>, int> add)
     {
         _kis = kis;
         _engines = engines;
         _dialogs = dialogs;
+        _settings = settings;
         _logger = logger;
         _existing = existing;
         _add = add;
@@ -124,7 +127,14 @@ public sealed partial class TrainingGeneratorViewModel : ObservableObject
         IsOpen = !IsOpen;
         if (IsOpen)
         {
-            var selected = Writer?.Id;
+            var saved = _settings.Current.Training;
+            var selected = Writer?.Id ?? saved.GeneratorKiId;
+            if (Writer is null)
+            {
+                Count = Math.Clamp(saved.GeneratorCount, TrainingDataGenerator.MinCount, TrainingDataGenerator.MaxCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                Style = string.IsNullOrWhiteSpace(saved.GeneratorStyle) ? Style : saved.GeneratorStyle;
+            }
+
             Writers.Clear();
             foreach (var ki in _kis.All)
             {
@@ -182,6 +192,7 @@ public sealed partial class TrainingGeneratorViewModel : ObservableObject
             return;
         }
 
+        _ = RememberAsync(ki, count);
         IsBusy = true;
         Status = "";
         _cancel = new CancellationTokenSource();
@@ -231,6 +242,23 @@ public sealed partial class TrainingGeneratorViewModel : ObservableObject
             ProgressText = "";
             IsBusy = false;
             OnPropertyChanged(nameof(HasPreview));
+        }
+    }
+
+    /// <summary>Merkt sich KI, Anzahl und Stil für das nächste Mal.</summary>
+    private async Task RememberAsync(KiProfile ki, int count)
+    {
+        var current = _settings.Current;
+        current.Training.GeneratorKiId = ki.Id;
+        current.Training.GeneratorCount = count;
+        current.Training.GeneratorStyle = Style.Trim();
+        try
+        {
+            await _settings.SaveAsync(current, CancellationToken.None);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Einstellungen des Generators nicht gespeichert.");
         }
     }
 

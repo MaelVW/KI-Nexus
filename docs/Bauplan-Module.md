@@ -132,7 +132,7 @@ Stand (Claude, siehe [23-Texterkennung.md](23-Texterkennung.md)):
 
 ### N6 – Trainingsset mit einer KI erzeugen 🔧 (gebaut, Abnahme durch Mael offen)
 
-Stand (Claude): Quellen Beschreibung, Unterlagen (Text oder Datei, auch aus einem Wissensordner) und Bestehende verbessern. Offen: Einstellungen des Generators speichern (TrainingSettings), Warnung bei gleicher KI.
+Stand (Claude): Quellen Beschreibung, Unterlagen (Text oder Datei, auch aus einem Wissensordner) und Bestehende verbessern. Einstellungen (letzte KI, Anzahl, Stil) in TrainingSettings. Offen: Warnung bei gleicher KI (trainiert wird ein Grundmodell, nicht eine KI, darum nur Hinweis im Tooltip).
 
 
 **Ziel:** Im Training-Tab schreibt eine KI die Trainingsbeispiele (Frage-Antwort-Paare), statt dass man alle von Hand tippt. Grundlage ist der nie gebaute Plan T2 in [Bauplan-Bild-und-Szenen.md](Bauplan-Bild-und-Szenen.md), Kapitel 2.2. Diese Etappe ersetzt ihn.

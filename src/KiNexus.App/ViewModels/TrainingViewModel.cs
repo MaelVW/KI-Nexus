@@ -101,7 +101,7 @@ public sealed partial class TrainingViewModel : TabViewModel
         _loraRank = RankChoices[1];
         _runName = "mein-adapter";
         _selectedStart = StartChoices[0];
-        Generator = new TrainingGeneratorViewModel(kis, engines, dialogs, logger, () => [.. Examples], examples =>
+        Generator = new TrainingGeneratorViewModel(kis, engines, dialogs, settings, logger, () => [.. Examples], examples =>
         {
             AddNew(examples, out var added);
             return added;

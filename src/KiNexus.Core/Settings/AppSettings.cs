@@ -28,6 +28,7 @@ public sealed class AppSettings
     public VideoSettings Video { get; set; } = new();
     public WindowSettings Window { get; set; } = new();
     public ToolSettings Tools { get; set; } = new();
+    public TrainingSettings Training { get; set; } = new();
 }
 
 /// <summary>Tools im Chat (Bauplan W1).</summary>
