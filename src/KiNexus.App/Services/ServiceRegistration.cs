@@ -304,8 +304,13 @@ public static class ServiceRegistration
                 LogFolder: paths.LogsDirectory),
             provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<LlamaEmbeddingService>>()));
         services.AddSingleton(provider => new KnowledgeBase(new KnowledgeStore(Path.Combine(paths.DataDirectory, "wissen.db")),
-            provider.GetRequiredService<LlamaEmbeddingService>(), () => Settings(provider).Tools.KnowledgeFolders));
+            provider.GetRequiredService<LlamaEmbeddingService>(), () => Settings(provider).Tools.KnowledgeFolders, provider.GetRequiredService<KiNexus.Core.Ocr.IOcrService>()));
         services.AddSingleton<ITool>(provider => new KnowledgeTool(provider.GetRequiredService<KnowledgeBase>(), () => Settings(provider).Tools.MaxSteps));
+        // Texterkennung (Bauplan Module N5): Windows-Texterkennung, auch für gescannte PDFs im Wissen.
+        services.AddSingleton<KiNexus.Core.Ocr.IOcrService, KiNexus.Engines.Ocr.WindowsOcrService>();
+        services.AddSingleton<ITool>(provider => new OcrTool(provider.GetRequiredService<KiNexus.Core.Ocr.IOcrService>(),
+            () => [Path.Combine(paths.DataDirectory, "arbeitsordner"), .. Settings(provider).Tools.AllowedFolders, .. Settings(provider).Tools.KnowledgeFolders],
+            () => Settings(provider).Tools.MaxSteps));
         // Protokoll (Bauplan Module N4): Aufnahme → Transkript mit Sprechern → Zusammenfassung, Ablage in data\protokolle.
         services.AddSingleton(new ProtocolStore(Path.Combine(paths.DataDirectory, "protokolle")));
         services.AddSingleton<IProtocolTranscriber>(provider => new WhisperProtocolTranscriber(

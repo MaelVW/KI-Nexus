@@ -108,7 +108,13 @@ Stand Teil 1 (Claude, siehe [22-Protokoll.md](22-Protokoll.md)):
 **Tests:** Zusammenführen von Wörtern und Sprecherabschnitten, Teile-Zusammenfassung mit Fake-Backend, Ablage. Echter Lauf mit kurzer Testdatei (`KINEXUS_PROTOKOLL_TEST=1`).
 **Prüfliste:** 2 Minuten mit zwei Personen aufnehmen (Sprecher richtig?), eine mp3 laden, Aufgabenliste prüfen, Sprecher umbenennen.
 
-### N5 – Texterkennung (OCR) 📝
+### N5 – Texterkennung (OCR) 🔧 (Stufe 1 gebaut: Windows-Texterkennung, Tool, Scans im Wissen; Stufe 2 offen)
+
+Stand (Claude, siehe [23-Texterkennung.md](23-Texterkennung.md)):
+- PDF-Seiten rendert `Windows.Data.Pdf`. Dafür ist das Zielframework `net10.0-windows10.0.19041.0`.
+- Scans im Wissen werden immer gelesen, wenn die Texterkennung geht (kein Schalter).
+- „Text erkennen“ im Studio oder Kontextmenü fehlt noch.
+- Stufe 2 (OCR-Modell über llama.cpp) ist noch offen.
 
 **Ziel:** Text aus Fotos, Scans, Belegen und Handschrift. Gescannte PDFs werden für Wissen lesbar.
 

@@ -172,6 +172,37 @@ public sealed class KnowledgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_ReadsScannedPdfWithOcr()
+    {
+        var folder = Docs(("notiz.txt", "Nichts Wichtiges."));
+        var builder = new PdfDocumentBuilder();
+        builder.AddPage(PageSize.A4);
+        builder.AddPage(PageSize.A4);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "scan.pdf"), builder.Build(), Ct);
+        var ocr = new FakeOcr([new TextPage(2, "Die Garantie für die Waschmaschine läuft bis 2028.")]);
+        var knowledge = new KnowledgeBase(new KnowledgeStore(_temp.Combine("ocr.db")), _embeddings, () => [folder], ocr);
+
+        var update = await knowledge.UpdateAsync(null, Ct);
+        var hits = await knowledge.SearchAsync("Garantie Waschmaschine", 3, Ct);
+
+        Assert.Equal(0, update.Failed);
+        Assert.Equal("scan.pdf, S. 2", hits[0].Source);
+
+        // Ohne Texterkennung bleibt der Scan ein Fehler mit klarem Grund.
+        var without = await _knowledge.UpdateAsync(null, Ct);
+        Assert.Contains(without.Errors, e => e.Contains("Scan", StringComparison.Ordinal));
+    }
+
+    internal sealed class FakeOcr(IReadOnlyList<TextPage> pages) : KiNexus.Core.Ocr.IOcrService
+    {
+        public string? Problem() => null;
+
+        public Task<string> RecognizeImageAsync(string path, CancellationToken ct) => Task.FromResult(pages.Count > 0 ? pages[0].Text : "");
+
+        public Task<IReadOnlyList<TextPage>> RecognizePdfAsync(string path, IProgress<string>? progress, CancellationToken ct) => Task.FromResult(pages);
+    }
+
+    [Fact]
     public void FtsQuery_QuotesWordsAndDropsOperators()
     {
         Assert.Equal("\"Miete\" OR \"Kündigung\" OR \"NOT\"", KnowledgeStore.FtsQuery("Miete* \"Kündigung\" NOT a miete"));

@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root "src\KiNexus.App\KiNexus.App.csproj"
-$appExe = Join-Path $root "src\KiNexus.App\bin\Release\net10.0-windows\KI-Nexus.exe"
+$appExe = Join-Path $root "src\KiNexus.App\bin\Release\net10.0-windows10.0.19041.0\KI-Nexus.exe"
 $einrichten = Join-Path $PSScriptRoot "einrichten.ps1"
 $logDir = Join-Path $root "data\logs"
 $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"

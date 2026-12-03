@@ -38,7 +38,7 @@ public sealed record KnowledgeHit(KnowledgeChunk Chunk, double Score)
 /// Wissen (Bauplan Module N1): liest freigegebene Ordner ein und findet passende Stellen.
 /// Suche: Vektorsuche und Wortsuche, zusammengeführt (Reciprocal Rank Fusion), dann neu bewertet vom Reranker.
 /// </summary>
-public sealed class KnowledgeBase(KnowledgeStore store, IEmbeddingService embeddings, Func<IReadOnlyList<string>> folders)
+public sealed class KnowledgeBase(KnowledgeStore store, IEmbeddingService embeddings, Func<IReadOnlyList<string>> folders, KiNexus.Core.Ocr.IOcrService? ocr = null)
 {
     public const int MaxFiles = 5000;
     public const int EmbedBatch = 32;
@@ -173,7 +173,17 @@ public sealed class KnowledgeBase(KnowledgeStore store, IEmbeddingService embedd
         var chunks = KnowledgeText.Chunk(pages);
         if (chunks.Count == 0 && file.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("kein Text im PDF (wohl ein Scan; Texterkennung kommt später)");
+            // Ein Scan ohne Textebene: Seiten als Bild mit der Texterkennung lesen (Bauplan N5).
+            if (ocr is null || ocr.Problem() is not null)
+            {
+                throw new InvalidOperationException("kein Text im PDF (wohl ein Scan; die Texterkennung ist nicht verfügbar)");
+            }
+
+            chunks = KnowledgeText.Chunk(await ocr.RecognizePdfAsync(file.FullName, null, ct).ConfigureAwait(false));
+            if (chunks.Count == 0)
+            {
+                throw new InvalidOperationException("kein Text im PDF, auch nicht mit Texterkennung");
+            }
         }
 
         var vectors = new List<float[]>(chunks.Count);
