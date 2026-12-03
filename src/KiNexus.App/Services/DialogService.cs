@@ -47,6 +47,9 @@ public interface IDialogService
 
     /// <summary>Lässt eine Aufnahme für ein Protokoll wählen (Audio oder Video). Null, wenn abgebrochen.</summary>
     string? PickRecording() => null;
+
+    /// <summary>Lässt Unterlagen wählen (PDF, Word, Text, Markdown). Null, wenn abgebrochen.</summary>
+    string? PickTextDocument() => null;
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -130,6 +133,16 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         {
             Title = "Aufnahme für das Protokoll wählen",
             Filter = "Audio und Video|*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.mp4;*.webm;*.mkv;*.mov|Alle Dateien|*.*",
+        };
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
+    }
+
+    public string? PickTextDocument()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Unterlagen wählen",
+            Filter = "Unterlagen|*.pdf;*.docx;*.txt;*.md;*.html;*.htm|Alle Dateien|*.*",
         };
         return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
     }

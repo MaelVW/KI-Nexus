@@ -130,7 +130,10 @@ Stand (Claude, siehe [23-Texterkennung.md](23-Texterkennung.md)):
 **Tests:** OCR-Schnittstelle mit Fake, gescanntes PDF im Wissen (Fake-OCR), Belegfelder. Echter Lauf mit einem Testbild (`KINEXUS_OCR_TEST=1`).
 **Prüfliste:** Foto eines Belegs, eine Handschrift-Notiz, ein gescanntes PDF in einem Wissensordner, danach Frage im Chat.
 
-### N6 – Trainingsset mit einer KI erzeugen 📝
+### N6 – Trainingsset mit einer KI erzeugen 🔧 (gebaut, Abnahme durch Mael offen)
+
+Stand (Claude): Quellen Beschreibung, Unterlagen (Text oder Datei, auch aus einem Wissensordner) und Bestehende verbessern. Offen: Einstellungen des Generators speichern (TrainingSettings), Warnung bei gleicher KI.
+
 
 **Ziel:** Im Training-Tab schreibt eine KI die Trainingsbeispiele (Frage-Antwort-Paare), statt dass man alle von Hand tippt. Grundlage ist der nie gebaute Plan T2 in [Bauplan-Bild-und-Szenen.md](Bauplan-Bild-und-Szenen.md), Kapitel 2.2. Diese Etappe ersetzt ihn.
 

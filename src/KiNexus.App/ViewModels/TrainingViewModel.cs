@@ -101,7 +101,15 @@ public sealed partial class TrainingViewModel : TabViewModel
         _loraRank = RankChoices[1];
         _runName = "mein-adapter";
         _selectedStart = StartChoices[0];
+        Generator = new TrainingGeneratorViewModel(kis, engines, dialogs, logger, () => [.. Examples], examples =>
+        {
+            AddNew(examples, out var added);
+            return added;
+        });
     }
+
+    /// <summary>„Mit KI erzeugen“ (Bauplan N6): Beispiele von einer KI schreiben lassen, mit Vorschau.</summary>
+    public TrainingGeneratorViewModel Generator { get; }
 
     /// <summary>Das Hauptfenster: zum Chat mit der neuen KI wechseln. Setzt das MainViewModel.</summary>
     public IChatShell? Shell { get; set; }

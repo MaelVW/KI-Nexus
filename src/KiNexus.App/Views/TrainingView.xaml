@@ -64,8 +64,123 @@
                                     ToolTip="Alle Antworten, die du im Chat mit Daumen hoch bewertet hast, je mit der Frage davor." />
                             <Button Content="JSONL importieren" Command="{Binding ImportFileCommand}" Margin="0,0,8,8"
                                     ToolTip="Eine Zeile pro Beispiel. Geht: {&quot;messages&quot;:[…]}, {&quot;frage&quot;,&quot;antwort&quot;}, {&quot;question&quot;,&quot;answer&quot;}, {&quot;instruction&quot;,&quot;output&quot;}." />
+                            <Button Content="Mit KI erzeugen …" Command="{Binding Generator.ToggleCommand}" Margin="0,0,8,8" AutomationProperties.AutomationId="TrainingGenerate"
+                                    ToolTip="Eine KI schreibt Beispiele aus einer Beschreibung oder aus Unterlagen. Zuerst kommt alles in eine Vorschau." />
                             <Button Style="{StaticResource Button.Ghost}" Content="Alle löschen" Command="{Binding ClearExamplesCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
+
+                        <!-- Mit KI erzeugen (Bauplan N6): Bereich statt Popup, Vorschau ist Pflicht. -->
+                        <Border DataContext="{Binding Generator}" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}"
+                                Margin="0,0,0,12" Padding="14" CornerRadius="{StaticResource Radius.Normal}" Background="{StaticResource Brush.Surface}"
+                                BorderBrush="{DynamicResource Brush.Accent}" BorderThickness="1" AutomationProperties.AutomationId="TrainingGenerator">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Schreibende KI" Style="{StaticResource Text.Label}" />
+                                        <ComboBox ItemsSource="{Binding Writers}" SelectedItem="{Binding Writer}" DisplayMemberPath="DisplayName" Margin="0,4,0,0"
+                                                  AutomationProperties.Name="Schreibende KI" ToolTip="Grössere KIs schreiben bessere Beispiele. Nimm nicht die KI, die du trainierst." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Quelle" Style="{StaticResource Text.Label}" />
+                                        <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" DisplayMemberPath="Name" Margin="0,4,0,0"
+                                                  AutomationProperties.Name="Quelle" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{Binding Source.Hint}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Datei laden …" Command="{Binding LoadFileCommand}" Padding="10,3" />
+                                        <TextBlock Text="Unterlagen" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBox Text="{Binding SourceText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,4,0,0"
+                                             MinHeight="80" MaxHeight="180" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Unterlagen" />
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding DescriptionLabel}" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,4,0,8"
+                                         MinHeight="54" AutomationProperties.Name="{Binding DescriptionLabel}" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Anzahl" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" MaxLength="3" Margin="0,4,0,0" AutomationProperties.Name="Anzahl"
+                                                 ToolTip="1 bis 200, in Teilen zu je 10" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Sprache und Stil" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding Style, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" AutomationProperties.Name="Sprache und Stil"
+                                                 ToolTip="z.B. Schweizerdeutsch, kurz" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Systemprompt (optional)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding SystemPrompt, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" AutomationProperties.Name="Systemprompt"
+                                                 ToolTip="Kommt in jedes Beispiel (messages mit system, user, assistant)" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel>
+                                    <Button Style="{StaticResource Button.Primary}" Content="Erzeugen" Command="{Binding GenerateCommand}" Margin="0,0,8,8" Padding="14,5"
+                                            AutomationProperties.AutomationId="TrainingGenerateRun" />
+                                    <Button Style="{StaticResource Button.Ghost}" Content="Abbrechen" Command="{Binding CancelCommand}" Margin="0,0,8,8"
+                                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="0,0,0,8" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Status}" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           AutomationProperties.AutomationId="TrainingGenerateStatus" />
+                                <TextBlock Text="Die Beispiele sind nur so gut wie die schreibende KI. Ein falsches Beispiel lernt die neue KI mit: Prüf die Vorschau."
+                                           Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                <!-- Vorschau -->
+                                <StackPanel Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
+                                    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsControl ItemsSource="{Binding Preview}" AutomationProperties.AutomationId="TrainingPreview">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox IsChecked="{Binding Keep}" VerticalAlignment="Top" Margin="0,4,8,0" AutomationProperties.Name="Behalten" ToolTip="Behalten" />
+                                                            <StackPanel Grid.Column="1">
+                                                                <TextBox Text="{Binding Question, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                                         Foreground="{StaticResource Brush.Text}" AutomationProperties.Name="Frage" />
+                                                                <TextBox Text="{Binding Answer, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,4,0,0"
+                                                                         Foreground="{StaticResource Brush.Text}" AutomationProperties.Name="Antwort" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Content="Verwerfen" VerticalAlignment="Top" Margin="8,0,0,0"
+                                                                    Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Style="{StaticResource Button.Primary}" Content="Ausgewählte übernehmen" Command="{Binding ApplyCommand}" Margin="0,0,8,0" Padding="14,5"
+                                                AutomationProperties.AutomationId="TrainingPreviewApply" />
+                                        <Button Content="Alle behalten" Command="{Binding KeepAllCommand}" Margin="0,0,8,0" />
+                                        <Button Style="{StaticResource Button.Ghost}" Content="Vorschau leeren" Command="{Binding ClearPreviewCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
