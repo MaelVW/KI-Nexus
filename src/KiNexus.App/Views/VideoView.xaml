@@ -16,6 +16,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <conv:EnumEqualsConverter x:Key="EnumEquals" />
+        <conv:ViewSlotTextConverter x:Key="ViewSlotText" />
         <conv:PathToThumbnailConverter x:Key="Thumbnail" />
         <conv:FitLevelToBrushConverter x:Key="FitBrush" />
         <Style x:Key="StepCard" TargetType="Border" BasedOn="{StaticResource Card}">
@@ -320,6 +321,20 @@
                                 </WrapPanel>
                                 <TextBlock Text="{Binding EditSourceImagePath}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap"
                                            TextTrimming="CharacterEllipsis" Margin="0,4,0,0" AutomationProperties.AutomationId="ImageEditSource" />
+                                <StackPanel Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVisibility}}" Margin="0,10,0,0">
+                                    <TextBlock Text="Weitere Ansichten (freiwillig)" Style="{StaticResource Text.Label}" Margin="0,0,0,2" />
+                                    <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                               Text="Das Ausgangsbild ist vorne. Fotos von links, hinten und rechts machen das Modell genauer (Hunyuan3D-2mv). Gleiches Licht, Objekt ganz im Bild." />
+                                    <UniformGrid Columns="3">
+                                        <Button Content="{Binding View3DLeft, Converter={StaticResource ViewSlotText}, ConverterParameter=Links}" Command="{Binding PickView3DCommand}" CommandParameter="links"
+                                                Margin="0,0,4,0" Padding="4" ToolTip="{Binding View3DLeft}" AutomationProperties.Name="Ansicht links wählen" />
+                                        <Button Content="{Binding View3DBack, Converter={StaticResource ViewSlotText}, ConverterParameter=Hinten}" Command="{Binding PickView3DCommand}" CommandParameter="hinten"
+                                                Margin="2,0" Padding="4" ToolTip="{Binding View3DBack}" AutomationProperties.Name="Ansicht hinten wählen" />
+                                        <Button Content="{Binding View3DRight, Converter={StaticResource ViewSlotText}, ConverterParameter=Rechts}" Command="{Binding PickView3DCommand}" CommandParameter="rechts"
+                                                Margin="4,0,0,0" Padding="4" ToolTip="{Binding View3DRight}" AutomationProperties.Name="Ansicht rechts wählen" />
+                                    </UniformGrid>
+                                    <Button Style="{StaticResource Button.Ghost}" Content="Ansichten entfernen" Command="{Binding ClearViews3DCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="8,2" />
+                                </StackPanel>
                                 <StackPanel Visibility="{Binding IsInpaintMode, Converter={StaticResource BoolToVisibility}}" Margin="0,10,0,0">
                                     <TextBlock Text="Was soll in den markierten Stellen erscheinen?" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding EditPrompt, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" MinHeight="64"

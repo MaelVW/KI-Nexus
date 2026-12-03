@@ -31,6 +31,7 @@
     .\scripts\setup-video.ps1 -Music
 .EXAMPLE
     .\scripts\setup-video.ps1 -Model3D
+    .\scripts\setup-video.ps1 -Model3DMulti   (3D aus mehreren Ansichten, Hunyuan3D-2mv, ca. 4.9 GB)
 #>
 param(
     [switch]$Models,
@@ -38,7 +39,8 @@ param(
     [switch]$Images,
     [switch]$ImageTools,
     [switch]$Music,
-    [switch]$Model3D
+    [switch]$Model3D,
+    [switch]$Model3DMulti
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib\fehlercodes.ps1")
@@ -185,7 +187,10 @@ foreach ($file in $imageToolFiles) { $file.Dir = $ImageDir }
 $model3dFiles = @(
     @{ Folder = "checkpoints"; Name = "hunyuan3d-dit-v2-mini.safetensors"; Url = "https://huggingface.co/tencent/Hunyuan3D-2mini/resolve/main/hunyuan3d-dit-v2-mini/model.fp16.safetensors"; Gb = 3.56; Sha = "3cc66f3bea33e4062b7dbc875ffe1d70c4888914aec3e91b60f94e9bd01b522b" }
 )
-foreach ($file in $model3dFiles) { $file.Dir = $ImageDir }
+$model3dMultiFiles = @(
+    @{ Folder = "checkpoints"; Name = "hunyuan3d-dit-v2-mv.safetensors"; Url = "https://huggingface.co/tencent/Hunyuan3D-2mv/resolve/main/hunyuan3d-dit-v2-mv/model.fp16.safetensors"; Gb = 4.93; Sha = "d36f5881bcdc56726b73e517cd444c13c60732431622da7268145355c8d38e9c" }
+)
+foreach ($file in $model3dFiles + $model3dMultiFiles) { $file.Dir = $ImageDir }
 
 $files = @()
 if ($Models) {
@@ -202,6 +207,7 @@ if ($Images) { $files += $imageFiles }
 if ($ImageTools) { $files += $imageToolFiles }
 if ($Music) { $files += $musicFiles }
 if ($Model3D) { $files += $model3dFiles }
+if ($Model3DMulti) { $files += $model3dMultiFiles }
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path (Join-Path $_.Dir $_.Folder) $_.Name)) })
 
 if ($ImageTools -and -not ($Models -or $Companions -or $Images -or $Music)) { Write-Host "4/5  Bildbearbeitung (BiRefNet und Real-ESRGAN) ..." }

@@ -251,7 +251,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     // ----------------------------------------------------------- Umschalter Video | Bild
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsImageMode), nameof(IsVideoMode), nameof(IsEditMode), nameof(IsInpaintMode), nameof(GenerateText), nameof(PromptHint), nameof(PromptName))]
+    [NotifyPropertyChangedFor(nameof(IsImageMode), nameof(IsVideoMode), nameof(IsEditMode), nameof(IsInpaintMode), nameof(Is3DMode), nameof(GenerateText), nameof(PromptHint), nameof(PromptName))]
     [NotifyPropertyChangedFor(nameof(IsScenesMode), nameof(IsNotScenesMode), nameof(UsesVideoSettings), nameof(CanGenerateEdit))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(EnqueueCommand), nameof(GenerateEditCommand), nameof(ImprovePromptCommand), nameof(UndoPromptCommand))]
     private StudioMode _mode;
@@ -818,7 +818,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsInpaintMode), nameof(CanGenerateEdit))]
+    [NotifyPropertyChangedFor(nameof(IsInpaintMode), nameof(Is3DMode), nameof(CanGenerateEdit))]
     [NotifyCanExecuteChangedFor(nameof(GenerateEditCommand))]
     private ImageEditOption _selectedEditOption = new(ImageEditOperation.RemoveBackground, "Hintergrund entfernen");
 
@@ -828,6 +828,46 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     }
 
     public bool IsInpaintMode => IsEditMode && SelectedEditOption.Operation == ImageEditOperation.Inpaint;
+
+    /// <summary>3D aus Bild: optional weitere Ansichten (links, hinten, rechts) für Hunyuan3D-2mv.</summary>
+    public bool Is3DMode => IsEditMode && SelectedEditOption.Operation == ImageEditOperation.To3D;
+
+    [ObservableProperty] private string? _view3DLeft;
+    [ObservableProperty] private string? _view3DBack;
+    [ObservableProperty] private string? _view3DRight;
+
+    private IReadOnlyList<string?> Views3D => Is3DMode ? [View3DLeft, View3DBack, View3DRight] : [];
+
+    partial void OnView3DLeftChanged(string? value) => CheckSetup();
+
+    partial void OnView3DBackChanged(string? value) => CheckSetup();
+
+    partial void OnView3DRightChanged(string? value) => CheckSetup();
+
+    /// <summary>Ansicht wählen ("links", "hinten", "rechts"). Gleich nochmal klicken ersetzt sie.</summary>
+    [RelayCommand]
+    private void PickView3D(string slot)
+    {
+        if (_dialogs.PickImages($"Ansicht von {slot} wählen").FirstOrDefault() is not { } image)
+        {
+            return;
+        }
+
+        switch (slot)
+        {
+            case "links": View3DLeft = image; break;
+            case "hinten": View3DBack = image; break;
+            default: View3DRight = image; break;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearViews3D()
+    {
+        View3DLeft = null;
+        View3DBack = null;
+        View3DRight = null;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGenerateEdit))]
@@ -917,7 +957,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
         // Immer die Originalgrösse: Beim Ersetzen rechnet das Modell in ImageEditRequest.WorkSize (gleiches Seitenverhältnis)
         // und setzt das Ergebnis danach nur unter der Maske ins Original.
         return new ImageEditRequest(SelectedEditOption.Operation, source,
-            IsInpaintMode ? EditPrompt.Trim() : null, maskImage, EditSourceWidth, EditSourceHeight);
+            IsInpaintMode ? EditPrompt.Trim() : null, maskImage, EditSourceWidth, EditSourceHeight) { Views3D = Views3D };
     }
 
     /// <summary>Bild zu Bild: Ausgangspunkt für das neue Bild. Null = aus dem Nichts.</summary>
@@ -1188,7 +1228,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     private void CheckSetup() => SetupProblem = _hardware.Current.NvidiaOnlyReason is { } nvidiaOnly
         ? "Bild und Video gehen auf diesem Laptop nicht. " + nvidiaOnly
         : IsEditMode
-            ? _backend.SetupProblem(new ImageEditRequest(SelectedEditOption.Operation, EditSourceImagePath ?? ""),
+            ? _backend.SetupProblem(new ImageEditRequest(SelectedEditOption.Operation, EditSourceImagePath ?? "") { Views3D = Views3D },
                 IsInpaintMode ? SelectedImageModel : null) ?? ""
             : IsImageMode
                 ? SelectedImageChoice is { IsUsable: false } unusableImage

@@ -153,27 +153,67 @@ public static class ComfyWorkflowBuilder
     /// 3D aus Bild (Hunyuan3D-2mini, in ComfyUI eingebaut): Bild → Form als Voxel → Netz → GLB.
     /// Mit removeBackground wird das Objekt zuerst freigestellt und auf Weiss gesetzt (BiRefNet), das gibt sauberere Formen.
     /// </summary>
-    public static JsonObject Build3D(string sourceName, string filenamePrefix, long seed, bool removeBackground)
+    /// <param name="views">Mehr Ansichten für Hunyuan3D-2mv: links, hinten, rechts (Dateinamen in ComfyUI/input, je null = fehlt).
+    /// Ist mindestens eine da, rechnet das Mehrfach-Modell <see cref="ImageEditRequest.Model3DMulti"/>; das Ausgangsbild ist dann „vorne“.</param>
+    public static JsonObject Build3D(string sourceName, string filenamePrefix, long seed, bool removeBackground, IReadOnlyList<string?>? views = null)
     {
         var workflow = LoadTemplate("bild-zu-3d.json");
         Inputs(workflow, "KN_Source")["image"] = sourceName;
         Inputs(workflow, "KN_Denoise")["seed"] = seed;
         Inputs(workflow, "KN_Save")["filename_prefix"] = filenamePrefix;
-        if (removeBackground)
+
+        // Freistellen und auf Weiss setzen (gibt sauberere Formen). Liefert den Ausgang mit dem fertigen Bild.
+        JsonArray Prepared(JsonArray image, int baseId)
         {
-            var source = new JsonArray(NodeId(workflow, "KN_Source"), 0);
-            AddNode(workflow, "20", "LoadBackgroundRemovalModel", "KN_BackgroundModel", new JsonObject { ["bg_removal_name"] = ImageEditRequest.BackgroundRemovalModel });
-            AddNode(workflow, "21", "RemoveBackground", "KN_RemoveBackground", new JsonObject { ["bg_removal_model"] = new JsonArray("20", 0), ["image"] = source.DeepClone() });
-            AddNode(workflow, "22", "GetImageSize", "KN_Size", new JsonObject { ["image"] = source.DeepClone() });
-            AddNode(workflow, "23", "EmptyImage", "KN_White", new JsonObject
+            if (!removeBackground)
             {
-                ["width"] = new JsonArray("22", 0), ["height"] = new JsonArray("22", 1), ["batch_size"] = 1, ["color"] = 0xFFFFFF,
-            });
-            AddNode(workflow, "24", "ImageCompositeMasked", "KN_OnWhite", new JsonObject
+                return image;
+            }
+
+            string Id(int offset) => (baseId + offset).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var suffix = baseId == 20 ? "" : $"_{baseId}"; // vorne behält die alten Namen
+            AddNode(workflow, Id(0), "LoadBackgroundRemovalModel", $"KN_BackgroundModel{suffix}", new JsonObject { ["bg_removal_name"] = ImageEditRequest.BackgroundRemovalModel });
+            AddNode(workflow, Id(1), "RemoveBackground", $"KN_RemoveBackground{suffix}", new JsonObject { ["bg_removal_model"] = new JsonArray(Id(0), 0), ["image"] = image.DeepClone() });
+            AddNode(workflow, Id(2), "GetImageSize", $"KN_Size{suffix}", new JsonObject { ["image"] = image.DeepClone() });
+            AddNode(workflow, Id(3), "EmptyImage", $"KN_White{suffix}", new JsonObject
             {
-                ["destination"] = new JsonArray("23", 0), ["source"] = source.DeepClone(), ["x"] = 0, ["y"] = 0, ["resize_source"] = false, ["mask"] = new JsonArray("21", 0),
+                ["width"] = new JsonArray(Id(2), 0), ["height"] = new JsonArray(Id(2), 1), ["batch_size"] = 1, ["color"] = 0xFFFFFF,
             });
-            Inputs(workflow, "KN_VisionEncode")["image"] = new JsonArray("24", 0);
+            AddNode(workflow, Id(4), "ImageCompositeMasked", $"KN_OnWhite{suffix}", new JsonObject
+            {
+                ["destination"] = new JsonArray(Id(3), 0), ["source"] = image.DeepClone(), ["x"] = 0, ["y"] = 0, ["resize_source"] = false, ["mask"] = new JsonArray(Id(1), 0),
+            });
+            return new JsonArray(Id(4), 0);
+        }
+
+        Inputs(workflow, "KN_VisionEncode")["image"] = Prepared(new JsonArray(NodeId(workflow, "KN_Source"), 0), 20);
+        if (views is null || views.All(v => v is null))
+        {
+            return workflow;
+        }
+
+        // Mehrfach-Ansicht: gleicher Ablauf, anderes Modell, Conditioning aus bis zu vier Ansichten.
+        Inputs(workflow, "KN_Checkpoint")["ckpt_name"] = ImageEditRequest.Model3DMulti;
+        var conditioning = workflow[NodeId(workflow, "KN_Conditioning")]!.AsObject();
+        conditioning["class_type"] = "Hunyuan3Dv2ConditioningMultiView";
+        conditioning["inputs"] = new JsonObject { ["front"] = new JsonArray(NodeId(workflow, "KN_VisionEncode"), 0) };
+        string[] slots = ["left", "back", "right"];
+        for (var i = 0; i < Math.Min(3, views.Count); i++)
+        {
+            if (views[i] is not { } view)
+            {
+                continue;
+            }
+
+            var load = (40 + (i * 20)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var encode = (41 + (i * 20)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            AddNode(workflow, load, "LoadImage", $"KN_View_{slots[i]}", new JsonObject { ["image"] = view });
+            var image = Prepared(new JsonArray(load, 0), 45 + (i * 20));
+            AddNode(workflow, encode, "CLIPVisionEncode", $"KN_VisionEncode_{slots[i]}", new JsonObject
+            {
+                ["clip_vision"] = new JsonArray(NodeId(workflow, "KN_Checkpoint"), 1), ["image"] = image, ["crop"] = "none",
+            });
+            conditioning["inputs"]!.AsObject()[slots[i]] = new JsonArray(encode, 0);
         }
 
         return workflow;

@@ -29,6 +29,7 @@ Studio → Bearbeiten → Aktion **3D-Modell erzeugen**.
 - In der Vorschau dreht sich das Modell langsam um sich selbst. Mit der Maus ziehen dreht es von Hand, loslassen und es dreht weiter. „3D-Modell öffnen“ öffnet die `.glb` (z.B. im 3D-Viewer von Windows).
 - Ist die Hintergrundentfernung eingerichtet, wird das Objekt zuerst freigestellt und auf Weiss gesetzt. Das gibt sauberere Formen.
 - Am besten: ein einzelnes Objekt, ganz im Bild, gut beleuchtet.
+- **Mehrere Ansichten** (genauer, z.B. für echte Gegenstände): unter „Weitere Ansichten“ Fotos von links, hinten und rechts dazu (je freiwillig, das Ausgangsbild ist vorne). Dann rechnet Hunyuan3D-2mv statt dem Mini-Modell. Einrichten: `.\scripts\setup-video.ps1 -Model3DMulti` (ca. 4.9 GB, gleiche Lizenz). Gemessen: 69 s statt 43 s.
 
 Einrichten: `.\scripts\setup-video.ps1 -Model3D` (Hunyuan3D-2mini, ca. 3.6 GB, mit Prüfsumme, nach `models\image\checkpoints`).
 

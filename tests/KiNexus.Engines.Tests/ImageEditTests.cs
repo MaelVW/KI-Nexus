@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using KiNexus.Core.Chats;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Tests;
@@ -176,6 +176,28 @@ public sealed class ImageEditTests
         Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
         Assert.True(bytes.Length > 50_000, $"GLB zu klein: {bytes.Length} Bytes");
         TestContext.Current.TestOutputHelper?.WriteLine($"3D: {bytes.Length / 1024} KB in {done.Seconds:0.0} s, {model}");
+
+        // Mehrere Ansichten (Hunyuan3D-2mv): hier dreimal dasselbe Bild, prüft den Ablauf.
+        var multi = await Run(backend.GenerateImageEditAsync(new ImageEditRequest(ImageEditOperation.To3D, photo) { Views3D = [photo, null, photo] }, null, ct), "3D mehrfach");
+        var multiBytes = await File.ReadAllBytesAsync(multi.ImagePaths[0], ct);
+        Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(multiBytes, 0, 4));
+        TestContext.Current.TestOutputHelper?.WriteLine($"3D mehrfach: {multiBytes.Length / 1024} KB in {multi.Seconds:0.0} s");
+    }
+
+    [Fact]
+    public void Build3D_UsesMultiViewModelWhenViewsAreThere()
+    {
+        var workflow = ComfyWorkflowBuilder.Build3D("vorne.png", "3d/x", 5, removeBackground: true, ["links.png", null, "rechts.png"]);
+        var nodes = workflow.Select(n => n.Value!.AsObject()).ToList();
+
+        Assert.Equal(ImageEditRequest.Model3DMulti, nodes.Single(n => n["class_type"]!.GetValue<string>() == "ImageOnlyCheckpointLoader")["inputs"]!["ckpt_name"]!.GetValue<string>());
+        var conditioning = nodes.Single(n => n["class_type"]!.GetValue<string>() == "Hunyuan3Dv2ConditioningMultiView")["inputs"]!.AsObject();
+        Assert.Equal(["front", "left", "right"], conditioning.Select(p => p.Key));
+        Assert.Equal(3, nodes.Count(n => n["class_type"]!.GetValue<string>() == "CLIPVisionEncode"));
+        Assert.Equal(3, nodes.Count(n => n["class_type"]!.GetValue<string>() == "RemoveBackground"));
+
+        var single = ComfyWorkflowBuilder.Build3D("vorne.png", "3d/x", 5, removeBackground: false);
+        Assert.Contains(single, n => n.Value!["class_type"]!.GetValue<string>() == "Hunyuan3Dv2Conditioning");
     }
 
     [Fact]

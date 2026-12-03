@@ -1,4 +1,4 @@
-namespace KiNexus.Core.Video;
+﻿namespace KiNexus.Core.Video;
 
 public enum ImageEditOperation
 {
@@ -19,6 +19,14 @@ public sealed record ImageEditRequest(
     int Width = 1024,
     int Height = 1024)
 {
+    /// <summary>3D aus mehreren Ansichten: links, hinten, rechts (je null = fehlt). Das Ausgangsbild ist „vorne“.</summary>
+    public IReadOnlyList<string?> Views3D { get; init; } = [];
+
+    public bool HasViews3D => Operation == ImageEditOperation.To3D && Views3D.Any(v => v is not null);
+
+    /// <summary>Hunyuan3D-2mv: wie das Mini-Modell, nimmt aber bis zu vier Ansichten.</summary>
+    public const string Model3DMulti = "hunyuan3d-dit-v2-mv.safetensors";
+
     public const string BackgroundRemovalModel = "birefnet.safetensors";
     public const string UpscaleModel = "RealESRGAN_x4.pth";
     public const string Model3D = "hunyuan3d-dit-v2-mini.safetensors";
@@ -38,6 +46,11 @@ public sealed record ImageEditRequest(
         if (!Enum.IsDefined(Operation))
         {
             return "Unbekannte Bildbearbeitung.";
+        }
+
+        if (Views3D.FirstOrDefault(v => v is not null && (!File.Exists(v) || !VideoRequest.ImageExtensions.Contains(Path.GetExtension(v).ToLowerInvariant()))) is { } badView)
+        {
+            return $"Die Ansicht „{Path.GetFileName(badView)}“ fehlt oder ist kein Bild (PNG, JPG, WEBP, BMP).";
         }
 
         if (Operation != ImageEditOperation.Inpaint)

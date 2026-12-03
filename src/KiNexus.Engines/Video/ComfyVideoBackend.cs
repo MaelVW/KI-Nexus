@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
@@ -294,6 +294,9 @@ public sealed class ComfyVideoBackend(
         {
             ImageEditOperation.RemoveBackground => MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "Hintergrundentfernung"),
             ImageEditOperation.Upscale2x or ImageEditOperation.Upscale4x => MissingEditFile(ImageEditRequest.UpscaleModel, "Hochskalierung"),
+            ImageEditOperation.To3D when request.HasViews3D => options.ImageModelsDirectory is { } dir && File.Exists(Path.Combine(dir, "checkpoints", ImageEditRequest.Model3DMulti))
+                ? null
+                : "3D aus mehreren Ansichten ist noch nicht eingerichtet. Laden mit: scripts\\setup-video.ps1 -Model3DMulti (ca. 4.9 GB).",
             ImageEditOperation.To3D => options.ImageModelsDirectory is { } dir && File.Exists(Path.Combine(dir, "checkpoints", ImageEditRequest.Model3D))
                 ? null
                 : "3D aus Bild ist noch nicht eingerichtet. Laden mit: scripts\\setup-video.ps1 -Model3D (ca. 3.6 GB).",
@@ -421,8 +424,9 @@ public sealed class ComfyVideoBackend(
                 break;
             case ImageEditOperation.To3D:
                 var withBackgroundRemoval = MissingEditFile(ImageEditRequest.BackgroundRemovalModel, "") is null;
+                var views = request.Views3D.Select((view, i) => view is null ? null : CopyImageInput(view, $"{Path.GetFileNameWithoutExtension(source)}_ansicht{i + 1}")).ToList();
                 workflow = ComfyWorkflowBuilder.Build3D(source, prefix.Replace("bilder/", "3d/", StringComparison.Ordinal), Random.Shared.NextInt64(1, int.MaxValue),
-                    withBackgroundRemoval);
+                    withBackgroundRemoval, views);
                 kind = "3D aus Bild";
                 break;
             default:
