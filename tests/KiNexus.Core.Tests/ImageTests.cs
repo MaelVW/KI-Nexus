@@ -95,6 +95,37 @@ public class ImageTests
         var loaded = Assert.Single(await library.LoadAllAsync(Ct));
         Assert.Equal(entry.SourceImagePath, loaded.SourceImagePath);
         Assert.Equal(3, library.FilesOf(loaded).Count);
+        Assert.Equal(Path.Combine(root.Combine("images"), "bearbeitung", "hochskaliert"), Path.GetDirectoryName(entry.VideoPath));
+        Assert.Equal(GalleryFiles.Upscaled, loaded.Category);
+
+        // Privat und zurück: der Unterordner bleibt.
+        var hidden = await library.SetPrivateAsync(loaded, true, Ct);
+        Assert.Equal(Path.Combine(library.PrivateDirectory, "bearbeitung", "hochskaliert"), Path.GetDirectoryName(hidden.VideoPath));
+        Assert.True(File.Exists(hidden.SourceImagePath));
+        var back = await library.SetPrivateAsync(hidden, false, Ct);
+        Assert.Equal(Path.GetDirectoryName(entry.VideoPath), Path.GetDirectoryName(back.VideoPath));
+    }
+
+    [Fact]
+    public async Task Library_MovesOld3DModelIntoItsFolder()
+    {
+        using var root = new TempDirectory();
+        var images = root.Combine("images");
+        Directory.CreateDirectory(images);
+        var library = new ImageLibrary(images, NullLogger<ImageLibrary>.Instance);
+        File.WriteAllText(Path.Combine(images, "alt.png"), "png");
+        File.WriteAllText(Path.Combine(images, "alt.glb"), "glb");
+        File.WriteAllText(Path.Combine(images, "alt_vorlage.png"), "png");
+        File.WriteAllText(Path.Combine(images, "alt.json"), """{"id":"alt","kind":"bild","prompt":"3D-Modell (alt.glb)","sourceImage":"alt_vorlage.png"}""");
+
+        var loaded = Assert.Single(await library.LoadAllAsync(Ct));
+
+        Assert.Equal(GalleryFiles.Model3D, loaded.Category);
+        Assert.True(File.Exists(Path.Combine(images, "3d", "alt.glb")));
+        Assert.True(File.Exists(Path.Combine(images, "3d", "alt_vorlage.png")));
+        Assert.False(File.Exists(Path.Combine(images, "alt.json")));
+        Assert.True(loaded.HasModel3D);
+        Assert.Single(await library.LoadAllAsync(Ct));
     }
 
     [Fact]

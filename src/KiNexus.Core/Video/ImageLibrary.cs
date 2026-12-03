@@ -28,7 +28,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         for (var i = 0; i < done.ImagePaths.Count; i++)
         {
             var source = done.ImagePaths[i];
-            var id = UniqueId(VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)) + (done.ImagePaths.Count > 1 ? $"_{i + 1}" : ""));
+            var id = UniqueId(directory, VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)) + (done.ImagePaths.Count > 1 ? $"_{i + 1}" : ""));
             var path = Path.Combine(directory, id + ".png");
             File.Move(source, path);
 
@@ -99,9 +99,11 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
             throw new ArgumentException(problem, nameof(request));
         }
 
+        var category = CategoryOf(request.Operation);
+        var directory = GalleryFiles.Folder(Directory, category);
         System.IO.Directory.CreateDirectory(directory);
         var source = done.ImagePaths[0];
-        var id = UniqueId(VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)));
+        var id = UniqueId(directory, VideoLibrary.CleanName(Path.GetFileNameWithoutExtension(source)));
         var path = Path.Combine(directory, id + ".png");
         if (request.Operation == ImageEditOperation.To3D)
         {
@@ -129,6 +131,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         {
             Id = id,
             Kind = VideoEntry.ImageKind,
+            Category = category,
             Prompt = prompt,
             Width = request.Width * request.UpscaleFactor,
             Height = request.Height * request.UpscaleFactor,
@@ -154,23 +157,77 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
     public async Task<IReadOnlyList<VideoEntry>> LoadAllAsync(CancellationToken ct)
     {
         var entries = new List<VideoEntry>();
-        foreach (var (folder, isPrivate) in new[] { (directory, false), (PrivateDirectory, true) })
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (root, isPrivate) in new[] { (directory, false), (PrivateDirectory, true) })
         {
-            if (!System.IO.Directory.Exists(folder))
+            foreach (var category in GalleryFiles.ImageCategories)
             {
-                continue;
-            }
-
-            foreach (var file in System.IO.Directory.EnumerateFiles(folder, "*.json"))
-            {
-                if (await LoadOneAsync(folder, Path.GetFileNameWithoutExtension(file), isPrivate, ct).ConfigureAwait(false) is { } entry)
+                var folder = GalleryFiles.Folder(root, category);
+                if (!System.IO.Directory.Exists(folder))
                 {
+                    continue;
+                }
+
+                foreach (var file in System.IO.Directory.EnumerateFiles(folder, "*.json").ToList())
+                {
+                    if (!seen.Add(Path.GetFullPath(file)))
+                    {
+                        continue;
+                    }
+
+                    if (await LoadOneAsync(folder, Path.GetFileNameWithoutExtension(file), isPrivate, category, ct).ConfigureAwait(false) is not { } entry)
+                    {
+                        continue;
+                    }
+
+                    // Ältere Bearbeitungen und 3D-Modelle lagen im Hauptordner: einmal in ihren Unterordner verschieben.
+                    if (category.Length == 0 && GuessCategory(entry) is { Length: > 0 } guessed)
+                    {
+                        entry = await MoveToCategoryAsync(entry, root, guessed, ct).ConfigureAwait(false);
+                    }
+
+                    seen.Add(Path.GetFullPath(Path.ChangeExtension(entry.VideoPath, ".json")));
                     entries.Add(entry);
                 }
             }
         }
 
         return [.. entries.OrderByDescending(e => e.CreatedAt)];
+    }
+
+    /// <summary>Unterordner für eine Bearbeitung.</summary>
+    public static string CategoryOf(ImageEditOperation operation) => operation switch
+    {
+        ImageEditOperation.To3D => GalleryFiles.Model3D,
+        ImageEditOperation.RemoveBackground => GalleryFiles.RemovedBackground,
+        ImageEditOperation.Inpaint => GalleryFiles.Inpainted,
+        _ => GalleryFiles.Upscaled,
+    };
+
+    /// <summary>Für alte Einträge im Hauptordner: woran man eine Bearbeitung erkennt. "Stellen ersetzen" ist nicht sicher erkennbar und bleibt.</summary>
+    internal static string GuessCategory(VideoEntry entry) =>
+        entry.HasModel3D ? GalleryFiles.Model3D
+        : entry.SourceImage is null ? ""
+        : entry.Prompt switch
+        {
+            "Hintergrund entfernt" => GalleryFiles.RemovedBackground,
+            "2× hochskaliert" or "4× hochskaliert" => GalleryFiles.Upscaled,
+            _ => "",
+        };
+
+    private async Task<VideoEntry> MoveToCategoryAsync(VideoEntry entry, string root, string category, CancellationToken ct)
+    {
+        var target = GalleryFiles.Folder(root, category);
+        try
+        {
+            GalleryFiles.Move(FilesOf(entry), target);
+            return await LoadOneAsync(target, entry.Id, entry.IsPrivate, category, ct).ConfigureAwait(false) ?? entry;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Bild {Id} liess sich nicht nach {Category} verschieben.", entry.Id, category);
+            return entry;
+        }
     }
 
     /// <summary>In den Privatordner oder zurück. PNG, JSON, Referenzen und Vorlage werden verschoben.</summary>
@@ -182,14 +239,14 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
             return entry;
         }
 
-        var target = isPrivate ? PrivateDirectory : directory;
+        var target = GalleryFiles.Folder(isPrivate ? PrivateDirectory : directory, entry.Category);
         GalleryFiles.Move(FilesOf(entry), target);
         logger.LogInformation("Bild {Id} {Where}.", entry.Id, isPrivate ? "in den Privatordner verschoben" : "aus dem Privatordner geholt");
-        return await LoadOneAsync(target, entry.Id, isPrivate, ct).ConfigureAwait(false)
+        return await LoadOneAsync(target, entry.Id, isPrivate, entry.Category, ct).ConfigureAwait(false)
             ?? throw new IOException($"Bild {entry.Id} ist nach dem Verschieben nicht lesbar.");
     }
 
-    private async Task<VideoEntry?> LoadOneAsync(string folder, string id, bool isPrivate, CancellationToken ct)
+    private async Task<VideoEntry?> LoadOneAsync(string folder, string id, bool isPrivate, string category, CancellationToken ct)
     {
         var file = Path.Combine(folder, id + ".json");
         try
@@ -207,6 +264,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
                 Id = id,
                 Kind = VideoEntry.ImageKind,
                 IsPrivate = isPrivate,
+                Category = category,
                 VideoPath = image,
                 ThumbnailPath = image,
                 ReferenceImagePaths = [.. entry.ReferenceImages.Select(name => Path.Combine(folder, name)).Where(File.Exists)],
@@ -223,7 +281,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
     /// <summary>PNG, JSON, Referenzbilder und Vorlage eines Bilds, z.B. zum Löschen oder Verschieben.</summary>
     public IReadOnlyList<string> FilesOf(VideoEntry entry)
     {
-        var folder = entry.IsPrivate ? PrivateDirectory : directory;
+        var folder = GalleryFiles.Folder(entry.IsPrivate ? PrivateDirectory : directory, entry.Category);
         return
         [
             .. new[] { ".png", ".json", ".glb" }.Select(ext => Path.Combine(folder, entry.Id + ext)).Where(File.Exists),
@@ -232,7 +290,7 @@ public sealed class ImageLibrary(string directory, ILogger<ImageLibrary> logger)
         ];
     }
 
-    private string UniqueId(string baseName)
+    private static string UniqueId(string directory, string baseName)
     {
         var id = baseName;
         for (var i = 2; File.Exists(Path.Combine(directory, id + ".png")) || File.Exists(Path.Combine(directory, id + ".json")); i++)

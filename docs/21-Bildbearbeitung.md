@@ -26,7 +26,7 @@ Braucht NVIDIA (wie Bild und Video). Bauplan: [Bauplan-Module.md](Bauplan-Module
 
 Studio → Bearbeiten → Aktion **3D-Modell erzeugen**.
 - Aus einem Bild entsteht ein 3D-Modell als `.glb`, für Blender oder den 3D-Viewer von Windows.
-- In der Galerie steht das Ausgangsbild als Vorschau. „3D-Modell öffnen“ öffnet die `.glb`.
+- In der Vorschau dreht sich das Modell langsam um sich selbst. Mit der Maus ziehen dreht es von Hand, loslassen und es dreht weiter. „3D-Modell öffnen“ öffnet die `.glb` (z.B. im 3D-Viewer von Windows).
 - Ist die Hintergrundentfernung eingerichtet, wird das Objekt zuerst freigestellt und auf Weiss gesetzt. Das gibt sauberere Formen.
 - Am besten: ein einzelnes Objekt, ganz im Bild, gut beleuchtet.
 
@@ -52,6 +52,7 @@ Vor dem Start fragt es nach. Stellen ersetzen geht nur im Studio, weil man dort 
 | Stellen ersetzen | Bildmodell rechnet nur unter der Maske neu (`SetLatentNoiseMask`), in einer Grösse mit gleichem Seitenverhältnis (lange Seite bis 1536). Danach auf Originalgrösse gebracht und nur unter der leicht vergrösserten, weichen Maske ins Original gesetzt (`GrowMask`, `ImageCompositeMasked`) | Originalgrösse, Rest Pixel für Pixel unverändert |
 
 Vorlagen: `src/KiNexus.Engines/Video/Workflows/bild-hintergrund-entfernen.json`, `bild-hochskalieren.json`. Stellen ersetzen baut `ComfyWorkflowBuilder.BuildInpaint` aus der Bildvorlage.
+Ablage: Bearbeitungen in `data\images\bearbeitung\hintergrund`, `…\hochskaliert` und `…\ersetzt`, 3D-Modelle in `data\images\3d`. Im Privatordner gleich (`data\images\privat\bearbeitung\…`, `…\privat\3d`). Filme aus Szenen liegen in `data\videos\szenen` (privat: `data\videos\privat\szenen`). Ältere Einträge werden beim Start einmal dorthin verschoben.
 Gemalte Masken liegen bis zum Ende ihres Auftrags in `%TEMP%\KiNexus\masken` und werden danach gelöscht.
 
 ## Messwerte (RTX 5070 Laptop, 8 GB)

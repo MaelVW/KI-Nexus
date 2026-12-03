@@ -4,13 +4,18 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
-## [Unreleased]
+## [1.18.0] – 2026-12-03 – 3D aus Bild, externe Tools (MCP), Export
 
 ### Neu
 - **3D aus Bild:** Studio → Bearbeiten → „3D-Modell erzeugen“ (Hunyuan3D-2mini, `.glb`). Einrichten: `setup-video.ps1 -Model3D`.
+- **3D-Vorschau:** Das Modell dreht sich in der Vorschau; mit der Maus ziehen dreht es von Hand.
+- **Unterordner in der Galerie:** Bearbeitungen (`bearbeitung\hintergrund`, `…\hochskaliert`, `…\ersetzt`), `3d` und bei Videos `szenen`, auch im Privatordner. Ältere Einträge werden einmal verschoben.
 - **Externe Tools (MCP):** MCP-Server (Befehl oder http-Adresse) in Einstellungen → Tools hinzufügen und testen; ihre Werkzeuge nutzt das Tool „Externe Tools“ im Chat, mit Nachfrage vor jedem Aufruf.
 - **Export:** Chat als PDF oder als Markdown mit Medienordner (Knopf in der Chat-Liste).
 - Trainingsset-Generator merkt sich KI, Anzahl und Stil.
+
+### Behoben
+- KN-520 „Get-FileHash wurde nicht erkannt“ beim Einrichten aus der App (geerbter Modulpfad von PowerShell 7).
 
 ## [1.17.0] – 2026-12-03 – Wissen, Code, Bildbearbeitung, Protokoll, Texterkennung, Trainingsset
 

@@ -727,7 +727,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             var request = new VideoRequest(prompt.Length > 500 ? prompt[..500] : prompt, project.Width, project.Height,
                 (int)Math.Round(seconds * FrameRate), FrameRate, project.Scenes[0].Seed, project.WithAudio);
             var entries = await MaybePrivateAsync([await _library.AddAsync(new VideoDone(copy, Math.Round(project.Scenes.Sum(s => s.GenerationSeconds)), thumbnail), request, Models,
-                CancellationToken.None)], job ?? new VideoJob(request, Models) { Private = SaveToPrivate });
+                CancellationToken.None, GalleryFiles.Scenes)], job ?? new VideoJob(request, Models) { Private = SaveToPrivate });
             AddEntries(entries);
 
             // Der Film ist in der Galerie: die einzelnen Szenen kommen weg. Ändert man danach Prompts oder Einstellungen,
@@ -2225,7 +2225,7 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
             AddEntries(entries);
             ShowStatus(entries[0].IsPrivate
                 ? "Das bearbeitete Bild liegt im Privatordner (Galerie → „Privat“)."
-                : $"Das bearbeitete Bild ist in der Galerie. Datei: data\\images\\{entries[0].Id}.png");
+                : $"Das bearbeitete Bild ist in der Galerie. Datei: {Path.GetRelativePath(_paths.Root, entries[0].Model3DPath ?? entries[0].VideoPath)}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -2358,7 +2358,9 @@ public sealed partial class VideoViewModel : TabViewModel, IAsyncDisposable
     }
 
     [RelayCommand]
-    private void OpenFolder() => _shell.OpenFolder(SelectedVideo switch
+    private void OpenFolder() => _shell.OpenFolder(SelectedVideo is { VideoPath.Length: > 0 } selected && Path.GetDirectoryName(selected.VideoPath) is { } folder
+        ? folder
+        : SelectedVideo switch
     {
         { IsImage: true, IsPrivate: true } => _images.PrivateDirectory,
         { IsImage: true } => _images.Directory,

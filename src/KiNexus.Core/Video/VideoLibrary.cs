@@ -25,6 +25,9 @@ public sealed record VideoEntry
     /// <summary>Liegt im Privatordner (data/videos/privat bzw. data/images/privat): nur in der Galerie unter „Privat“ sichtbar.</summary>
     [JsonIgnore] public bool IsPrivate { get; init; }
 
+    /// <summary>Unterordner in der Galerie, z.B. "3d", "bearbeitung/hochskaliert" oder "szenen". "" = Hauptordner. Kommt vom Speicherort.</summary>
+    [JsonIgnore] public string Category { get; init; } = "";
+
     /// <summary>Bild: das wievielte aus demselben Auftrag (ab 0) und wie viele es waren. Gleicher Seed braucht dieselbe Anzahl.</summary>
     public int BatchIndex { get; init; }
 
@@ -108,13 +111,15 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
     public string PrivateDirectory => Path.Combine(directory, PrivateFolderName);
 
     /// <summary>Nimmt ein fertiges Video auf. Die Dateien werden aus dem Rohordner verschoben.</summary>
-    public async Task<VideoEntry> AddAsync(VideoDone done, VideoRequest request, VideoModelSet models, CancellationToken ct)
+    /// <param name="category">Unterordner, z.B. <see cref="GalleryFiles.Scenes"/> für Filme aus Szenen. "" = Hauptordner.</param>
+    public async Task<VideoEntry> AddAsync(VideoDone done, VideoRequest request, VideoModelSet models, CancellationToken ct, string category = "")
     {
         ArgumentNullException.ThrowIfNull(done);
         ArgumentNullException.ThrowIfNull(request);
+        var directory = GalleryFiles.Folder(Directory, category);
         System.IO.Directory.CreateDirectory(directory);
 
-        var id = UniqueId(CleanName(Path.GetFileNameWithoutExtension(done.VideoPath)));
+        var id = UniqueId(directory, CleanName(Path.GetFileNameWithoutExtension(done.VideoPath)));
         var videoPath = Path.Combine(directory, id + ".mp4");
         File.Move(done.VideoPath, videoPath);
         string? thumbnailPath = null;
@@ -135,6 +140,7 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
         var entry = new VideoEntry
         {
             Id = id,
+            Category = category,
             Prompt = request.Prompt.Trim(),
             Width = request.Width,
             Height = request.Height,
@@ -163,23 +169,57 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
     public async Task<IReadOnlyList<VideoEntry>> LoadAllAsync(CancellationToken ct)
     {
         var entries = new List<VideoEntry>();
-        foreach (var (folder, isPrivate) in new[] { (directory, false), (PrivateDirectory, true) })
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (root, isPrivate) in new[] { (directory, false), (PrivateDirectory, true) })
         {
-            if (!System.IO.Directory.Exists(folder))
+            foreach (var category in GalleryFiles.VideoCategories)
             {
-                continue;
-            }
-
-            foreach (var file in System.IO.Directory.EnumerateFiles(folder, "*.json"))
-            {
-                if (await LoadOneAsync(folder, Path.GetFileNameWithoutExtension(file), isPrivate, ct).ConfigureAwait(false) is { } entry)
+                var folder = GalleryFiles.Folder(root, category);
+                if (!System.IO.Directory.Exists(folder))
                 {
+                    continue;
+                }
+
+                foreach (var file in System.IO.Directory.EnumerateFiles(folder, "*.json").ToList())
+                {
+                    if (!seen.Add(Path.GetFullPath(file)))
+                    {
+                        continue;
+                    }
+
+                    if (await LoadOneAsync(folder, Path.GetFileNameWithoutExtension(file), isPrivate, category, ct).ConfigureAwait(false) is not { } entry)
+                    {
+                        continue;
+                    }
+
+                    // Ältere Filme aus Szenen lagen im Hauptordner: einmal in den Unterordner "szenen" verschieben.
+                    if (category.Length == 0 && entry.Prompt.StartsWith("Szenen „", StringComparison.Ordinal))
+                    {
+                        entry = await MoveToCategoryAsync(entry, root, GalleryFiles.Scenes, ct).ConfigureAwait(false);
+                    }
+
+                    seen.Add(Path.GetFullPath(Path.ChangeExtension(entry.VideoPath, ".json")));
                     entries.Add(entry);
                 }
             }
         }
 
         return [.. entries.OrderByDescending(e => e.CreatedAt)];
+    }
+
+    private async Task<VideoEntry> MoveToCategoryAsync(VideoEntry entry, string root, string category, CancellationToken ct)
+    {
+        var target = GalleryFiles.Folder(root, category);
+        try
+        {
+            GalleryFiles.Move(FilesOf(entry), target);
+            return await LoadOneAsync(target, entry.Id, entry.IsPrivate, category, ct).ConfigureAwait(false) ?? entry;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Video {Id} liess sich nicht nach {Category} verschieben.", entry.Id, category);
+            return entry;
+        }
     }
 
     /// <summary>In den Privatordner oder zurück. Alle Dateien des Eintrags werden verschoben.</summary>
@@ -191,14 +231,14 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
             return entry;
         }
 
-        var target = isPrivate ? PrivateDirectory : directory;
+        var target = GalleryFiles.Folder(isPrivate ? PrivateDirectory : directory, entry.Category);
         GalleryFiles.Move(FilesOf(entry), target);
         logger.LogInformation("Video {Id} {Where}.", entry.Id, isPrivate ? "in den Privatordner verschoben" : "aus dem Privatordner geholt");
-        return await LoadOneAsync(target, entry.Id, isPrivate, ct).ConfigureAwait(false)
+        return await LoadOneAsync(target, entry.Id, isPrivate, entry.Category, ct).ConfigureAwait(false)
             ?? throw new IOException($"Video {entry.Id} ist nach dem Verschieben nicht lesbar.");
     }
 
-    private async Task<VideoEntry?> LoadOneAsync(string folder, string id, bool isPrivate, CancellationToken ct)
+    private async Task<VideoEntry?> LoadOneAsync(string folder, string id, bool isPrivate, string category, CancellationToken ct)
     {
         var file = Path.Combine(folder, id + ".json");
         try
@@ -217,6 +257,7 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
             {
                 Id = id,
                 IsPrivate = isPrivate,
+                Category = category,
                 VideoPath = video,
                 ThumbnailPath = File.Exists(thumbnail) ? thumbnail : null,
                 StartImagePath = start is not null && File.Exists(start) ? start : null,
@@ -232,7 +273,7 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
     /// <summary>Alle Dateien eines Videos (MP4, Vorschaubild, JSON, Startbild), z.B. zum Löschen oder Verschieben.</summary>
     public IReadOnlyList<string> FilesOf(VideoEntry entry)
     {
-        var folder = entry.IsPrivate ? PrivateDirectory : directory;
+        var folder = GalleryFiles.Folder(entry.IsPrivate ? PrivateDirectory : directory, entry.Category);
         return
         [
             .. new[] { ".mp4", ".png", ".json" }.Select(ext => Path.Combine(folder, entry.Id + ext)).Where(File.Exists),
@@ -247,7 +288,7 @@ public sealed partial class VideoLibrary(string directory, ILogger<VideoLibrary>
         return clean.Length > 0 ? clean : "video";
     }
 
-    private string UniqueId(string baseName)
+    private static string UniqueId(string directory, string baseName)
     {
         var id = baseName;
         for (var i = 2; File.Exists(Path.Combine(directory, id + ".mp4")) || File.Exists(Path.Combine(directory, id + ".json")); i++)

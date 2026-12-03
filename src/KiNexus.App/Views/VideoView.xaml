@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:app="clr-namespace:KiNexus.App"
+             xmlns:controls="clr-namespace:KiNexus.App.Controls"
              xmlns:vm="clr-namespace:KiNexus.App.ViewModels"
              xmlns:conv="clr-namespace:KiNexus.App.Converters"
              xmlns:video="clr-namespace:KiNexus.Core.Video;assembly=KiNexus.Core"
@@ -547,6 +548,8 @@
                                     <Image Source="{Binding SelectedVideo.VideoPath, Converter={StaticResource Thumbnail}, ConverterParameter=1400}" Stretch="Uniform"
                                            Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}"
                                            AutomationProperties.Name="Gewähltes Bild" AutomationProperties.AutomationId="StudioImageView" />
+                                    <controls:RotatingModelView ModelPath="{Binding SelectedVideo.Model3DPath}" AutomationProperties.AutomationId="Studio3DView"
+                                                                Visibility="{Binding SelectedVideo.HasModel3D, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                                     <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="8,2" CornerRadius="3" Background="#B0000000" IsHitTestVisible="False"
                                             Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibility}}">
                                         <TextBlock Foreground="White" Text="Vorschau" />
