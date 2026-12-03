@@ -59,7 +59,7 @@ public sealed partial class ToolCategoryViewModel(string name, string hint, IRea
     [
         ("Sinne und Medien", "Bild, Bildbearbeitung, Video, Szenen, Musik, Sprechen", ["bild", "bildbearbeitung", "video", "szenen", "musik", "sprechen"]),
         ("Recherche", "Websuche, Browser, Rechner, Code", ["websuche", "browser", "rechner", "code"]),
-        ("Gedächtnis", "Gedächtnis, Wissen, Dateien", ["gedaechtnis", "wissen", "dateien"]),
+        ("Gedächtnis", "Gedächtnis, Wissen, Dateien", ["gedaechtnis", "wissen", "protokoll", "dateien"]),
     ];
 
     public static IReadOnlyList<ToolCategoryViewModel> Build(IReadOnlyList<ToolToggleViewModel> tools) =>

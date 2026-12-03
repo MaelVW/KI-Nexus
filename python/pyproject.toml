@@ -16,6 +16,10 @@ dependencies = [
     "numpy>=2.0",
 ]
 
+[project.optional-dependencies]
+# Protokoll (Bauplan N4): Sprecher trennen mit sherpa-onnx (Apache 2.0). Einrichten: scripts/setup-protokoll.ps1.
+protokoll = ["sherpa-onnx>=1.12"]
+
 [tool.uv]
 # Kein installierbares Paket, nur Skripte.
 package = false

@@ -11,6 +11,7 @@ using KiNexus.Core.Knowledge;
 using KiNexus.Core.Models;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Processes;
+using KiNexus.Core.Protocols;
 using KiNexus.Core.Resources;
 using KiNexus.Core.Settings;
 using KiNexus.Core.Tools;
@@ -304,6 +305,15 @@ public static class ServiceRegistration
         services.AddSingleton(provider => new KnowledgeBase(new KnowledgeStore(Path.Combine(paths.DataDirectory, "wissen.db")),
             provider.GetRequiredService<LlamaEmbeddingService>(), () => Settings(provider).Tools.KnowledgeFolders));
         services.AddSingleton<ITool>(provider => new KnowledgeTool(provider.GetRequiredService<KnowledgeBase>(), () => Settings(provider).Tools.MaxSteps));
+        // Protokoll (Bauplan Module N4): Aufnahme → Transkript mit Sprechern → Zusammenfassung, Ablage in data\protokolle.
+        services.AddSingleton(new ProtocolStore(Path.Combine(paths.DataDirectory, "protokolle")));
+        services.AddSingleton<IProtocolTranscriber>(provider => new WhisperProtocolTranscriber(
+            () => VoiceInstallation.For(paths, paths.Resolve(Settings(provider).Paths.Models)), () => Settings(provider).Voice.WhisperModel,
+            provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<WhisperProtocolTranscriber>>()));
+        services.AddSingleton(provider => new ProtocolMaker(provider.GetRequiredService<IProtocolTranscriber>(), provider.GetRequiredService<ProtocolStore>()));
+        services.AddSingleton<ITool>(provider => new ProtocolTool(provider.GetRequiredService<ProtocolMaker>(), provider.GetRequiredService<ProtocolStore>(),
+            () => [Path.Combine(paths.DataDirectory, "arbeitsordner"), .. Settings(provider).Tools.AllowedFolders],
+            () => Settings(provider).Tools.MaxSteps));
         // Code ausführen (Bauplan Module N2): Python in python\code\.venv, ein Prozess pro Lauf, Ordner pro Chat in data\code.
         services.AddSingleton<ICodeRunner>(provider => new PythonCodeRunner(Path.Combine(paths.Root, "python", "code"),
             provider.GetRequiredService<ProcessSupervisor>(), provider.GetRequiredService<ILogger<PythonCodeRunner>>()));

@@ -111,7 +111,9 @@ Write-Host "1/3  Python-Umgebung (uv) ..."
 Install-KnUv
 Push-Location $PythonDir
 try {
-    uv sync --python 3.12
+    # Ist das Protokoll eingerichtet (setup-protokoll.ps1), bleibt sherpa-onnx drin (uv sync entfernt sonst, was nicht verlangt ist).
+    $extras = if (Test-Path (Join-Path $VoiceDir "sprecher\embedding.onnx")) { @("--extra", "protokoll") } else { @() }
+    uv sync --python 3.12 @extras
     if ($LASTEXITCODE -ne 0) { throw "uv sync ist fehlgeschlagen." }
 }
 finally { Pop-Location }
