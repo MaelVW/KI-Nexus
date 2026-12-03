@@ -33,9 +33,9 @@ Stand: 2. Dezember 2026. Mael hat Reihenfolge und Auswahl festgelegt.
 | **N1** | Wissen (RAG) | Eigene Dokumente durchsuchen, Antwort mit Quellen | 🔧 gebaut (97b2dc5), Abnahme offen, Doku [19-Wissen.md](19-Wissen.md) |
 | **N2** | Code ausführen | Python rechnet, wertet Tabellen aus, zeichnet Diagramme | 🔧 gebaut, Abnahme offen, Doku [20-Code.md](20-Code.md) |
 | **N3** | Bildbearbeitung | Hintergrund weg, hochskalieren, Stellen ersetzen | 🔧 gebaut (Grundlage Mael, fertig Claude), Abnahme offen, Doku [21-Bildbearbeitung.md](21-Bildbearbeitung.md) |
-| **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 📝 als Nächstes |
-| **N5** | Texterkennung | Fotos, Scans, Handschrift zu Text, auch für Wissen | 📝 |
-| **N6** | Trainingsset mit KI | Im Training-Tab lässt eine KI Beispiele erzeugen, mit Vorschau | 📝 (Wunsch von Mael, 2.12.2026) |
+| **N4** | Protokoll | Aufnahme mitschreiben, Sprecher trennen, zusammenfassen | 🔧 gebaut, Abnahme offen, Doku [22-Protokoll.md](22-Protokoll.md) |
+| **N5** | Texterkennung | Fotos, Scans, Handschrift zu Text, auch für Wissen | 🔧 gebaut (Stufe 1, Windows-OCR), Abnahme offen, Doku [23-Texterkennung.md](23-Texterkennung.md) |
+| **N6** | Trainingsset mit KI | Im Training-Tab lässt eine KI Beispiele erzeugen, mit Vorschau | 🔧 gebaut, Abnahme offen, Doku [06-Training.md](06-Training.md) |
 
 Wer baut: N3 macht zuerst eine andere KI (oder später Claude). Die Reihenfolge N3 → N4 → N5 → N6 gilt weiter. Will Mael N6 früher, geht das: N6 hängt von nichts anderem ab.
 
@@ -174,7 +174,7 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | Dolmetscher | Sprechen → übersetzen → vorlesen, fast live | Whisper (vorhanden) → Kopf-KI übersetzt → Piper oder Chatterbox. Eigener Modus im Gespräch, Sprachen wählbar |
 | Video veredeln | Flüssiger (mehr Bilder pro Sekunde), grösser | RIFE und Upscaler als ComfyUI-Abläufe, Knopf im Studio an jedem Video |
 | MCP-Anschluss ✅ ([24-Externe-Tools.md](24-Externe-Tools.md)) | KI-Nexus nutzt fremde Tools (MCP-Server) | MCP-Client (stdio und HTTP). Ein Tool „Externe Tools“ mit allen Servern im Unter-Chat. Einstellungen: Server hinzufügen, testen, nachfragen, nur bestimmte Werkzeuge |
-| 3D aus Bild 🔧 (gebaut 2026-12-03, siehe 21-Bildbearbeitung.md) | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
+| 3D aus Bild 🔧 (v1.18.0, mit drehender Vorschau, siehe 21-Bildbearbeitung.md) | Bild → 3D-Modell (.glb) | Hunyuan3D-mini oder TripoSR, knapp unter 8 GB. Vorher messen. Ausgabe für Blender |
 | Aufgaben mit Zeitplan | Die KI erledigt etwas zu fester Zeit (z.B. Morgen-Zusammenfassung) | Planer in der App (nur solange sie läuft), Aufgabe = KI + Auftrag + Tools, Ergebnis als neuer Chat. Windows-Aufgabenplanung nur mit Zustimmung |
 | Agenten-Rezepte (Skills) | Abläufe aus mehreren Tools als Knopf speichern | Entspricht W2 in `Bauplan-Kompatibilitaet-und-Tools.md`. Rezept = Markdown mit Schritten, im + wählbar |
 | Bildschirm-Frage | Bildschirmfoto auf Knopfdruck in den Chat | Nur auf Klick oder Tastenkürzel, nie automatisch. Ausschnitt wählen, nur mit Bild-KIs |
