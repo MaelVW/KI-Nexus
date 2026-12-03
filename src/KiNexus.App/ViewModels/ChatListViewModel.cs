@@ -1,4 +1,5 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
+using System.IO;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -61,11 +62,13 @@ public sealed partial class ChatListViewModel : ObservableObject
     private readonly ChatSessionViewModel _session;
     private readonly IDialogService _dialogs;
     private readonly ISettingsService _settings;
+    private readonly IShellService _shell;
     private CancellationTokenSource? _searchDelay;
     private bool _selectingFromSession;
 
-    public ChatListViewModel(ChatService chats, ChatSessionViewModel session, IDialogService dialogs, ISettingsService settings)
+    public ChatListViewModel(ChatService chats, ChatSessionViewModel session, IDialogService dialogs, ISettingsService settings, IShellService shell)
     {
+        _shell = shell;
         _chats = chats;
         _session = session;
         _dialogs = dialogs;
@@ -187,6 +190,60 @@ public sealed partial class ChatListViewModel : ObservableObject
         if (_session.Chat?.Id == item.Id)
         {
             NewChat();
+        }
+    }
+
+    /// <summary>Export (Bauplan Module): als PDF (Bilder eingebettet) oder als Markdown mit Medienordner.</summary>
+    [RelayCommand]
+    private async Task ExportAsync(ChatListItem item)
+    {
+        var target = _dialogs.PickExportFile(ChatExporter.FileName(item.Title));
+        if (target is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var messages = await _chats.GetMessagesAsync(item.Id, CancellationToken.None);
+            string message;
+            if (Path.GetExtension(target).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                var temp = Path.Combine(Path.GetTempPath(), "KiNexus", "export", Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var markdown = await ChatExporter.WriteMarkdownAsync(item.Chat, messages, Path.Combine(temp, "chat.md"), false, CancellationToken.None);
+                    await ChatPdfPrinter.PrintAsync(markdown.MarkdownPath, target, item.Title);
+                    message = $"Gespeichert als PDF:\n{target}";
+                }
+                finally
+                {
+                    try
+                    {
+                        Directory.Delete(temp, recursive: true);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                }
+            }
+            else
+            {
+                var result = await ChatExporter.WriteMarkdownAsync(item.Chat, messages, target, true, CancellationToken.None);
+                message = $"Gespeichert als Markdown:\n{target}"
+                    + (result.MediaFolder is null ? "" : $"\n\n{result.MediaCount} Medien im Ordner {Path.GetFileName(result.MediaFolder)} daneben.")
+                    + (result.SkippedMedia > 0 ? $"\n{result.SkippedMedia} Dateien gibt es nicht mehr." : "");
+            }
+
+            if (_dialogs.Confirm("Chat exportiert", message, "Ordner öffnen"))
+            {
+                _shell.OpenFolder(Path.GetDirectoryName(target)!);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException or Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException)
+        {
+            _dialogs.Confirm("Export fehlgeschlagen", $"Der Chat liess sich nicht exportieren: {ex.Message}", "OK");
         }
     }
 

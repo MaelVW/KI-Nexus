@@ -162,6 +162,9 @@
                                                             <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Rename}" FontSize="12"
                                                                     Command="{Binding DataContext.StartRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}" ToolTip="Umbenennen (F2)" AutomationProperties.Name="Umbenennen" />
+                                                            <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Download}" FontSize="12"
+                                                                    Command="{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" ToolTip="Exportieren (PDF oder Markdown)" AutomationProperties.Name="Exportieren" />
                                                             <Button Style="{StaticResource Button.Icon}" Width="26" Content="{x:Static app:Glyphs.Delete}" FontSize="12"
                                                                     Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}" ToolTip="Löschen (Entf)" AutomationProperties.Name="Löschen" />

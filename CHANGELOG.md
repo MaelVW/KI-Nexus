@@ -4,6 +4,14 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [Unreleased]
+
+### Neu
+- **3D aus Bild:** Studio → Bearbeiten → „3D-Modell erzeugen“ (Hunyuan3D-2mini, `.glb`). Einrichten: `setup-video.ps1 -Model3D`.
+- **Externe Tools (MCP):** MCP-Server (Befehl oder http-Adresse) in Einstellungen → Tools hinzufügen und testen; ihre Werkzeuge nutzt das Tool „Externe Tools“ im Chat, mit Nachfrage vor jedem Aufruf.
+- **Export:** Chat als PDF oder als Markdown mit Medienordner (Knopf in der Chat-Liste).
+- Trainingsset-Generator merkt sich KI, Anzahl und Stil.
+
 ## [1.17.0] – 2026-12-03 – Wissen, Code, Bildbearbeitung, Protokoll, Texterkennung, Trainingsset
 
 ### Neu

@@ -50,6 +50,9 @@ public interface IDialogService
 
     /// <summary>Lässt Unterlagen wählen (PDF, Word, Text, Markdown). Null, wenn abgebrochen.</summary>
     string? PickTextDocument() => null;
+
+    /// <summary>Fragt, wohin ein Chat exportiert wird (Markdown oder PDF). Null, wenn abgebrochen.</summary>
+    string? PickExportFile(string fileName) => null;
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -143,6 +146,18 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         {
             Title = "Unterlagen wählen",
             Filter = "Unterlagen|*.pdf;*.docx;*.txt;*.md;*.html;*.htm|Alle Dateien|*.*",
+        };
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
+    }
+
+    public string? PickExportFile(string fileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Chat exportieren",
+            FileName = fileName,
+            Filter = "PDF|*.pdf|Markdown (mit Medienordner)|*.md",
+            AddExtension = true,
         };
         return dialog.ShowDialog(Application.Current.MainWindow) == true ? dialog.FileName : null;
     }

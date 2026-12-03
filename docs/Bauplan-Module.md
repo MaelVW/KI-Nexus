@@ -182,7 +182,7 @@ Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Te
 | KI-Bewertung | Fragenkatalog pro KI, nach Training oder neuem Prompt prüfen | Katalog in `kis\<id>.tests.json`, Bewertung durch die Kopf-KI, Verlauf pro Version |
 | Diktat überall | Tastenkürzel, sprechen, Text landet in jedem Programm | Globales Tastenkürzel, Whisper, Text über die Zwischenablage einfügen |
 | Zwischenablage-KI | Kopierten Text übersetzen, kürzen, umformulieren | Tastenkürzel öffnet ein kleines Fenster mit Aktionen |
-| Export 📝 (freigegeben, danach) | Chats als Markdown oder PDF, Medien gesammelt | Menü am Chat, PDF über WebView2-Druck |
+| Export ✅ ([25-Export.md](25-Export.md)) | Chats als Markdown oder PDF, Medien gesammelt | Knopf am Chat in der Chat-Liste, PDF über WebView2-Druck |
 | Schnellstarter | Kleines Fenster mit Tastenkürzel für schnelle Fragen | Eigenes randloses Fenster, nutzt die geladene KI |
 
 ---
