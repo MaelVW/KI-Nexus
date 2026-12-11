@@ -295,6 +295,14 @@ public static class ServiceRegistration
             return new BrowserTool(provider.GetRequiredService<IBrowserSession>(), ki => engines.SupportsImagesAsync(ki, CancellationToken.None),
                 () => Settings(provider).Tools.MaxSteps, () => DateTime.Now);
         });
+        // PC steuern: Maus, Tastatur und Fenster auf dem echten PC (Win32 + UI Automation). Esc stoppt.
+        services.AddSingleton<IDesktopSession, KiNexus.App.Desktop.DesktopSession>();
+        services.AddSingleton<ITool>(provider =>
+        {
+            var engines = provider.GetRequiredService<EngineManager>();
+            return new DesktopTool(provider.GetRequiredService<IDesktopSession>(), ki => engines.SupportsImagesAsync(ki, CancellationToken.None),
+                () => Settings(provider).Tools.MaxSteps, () => Settings(provider).Tools.DesktopSafeguards);
+        });
         // Wissen (Bauplan Module N1): eigene Dokumente durchsuchen, Index in data\wissen.db.
         services.AddSingleton(provider => new LlamaEmbeddingService(() => new EmbeddingOptions(
                 ServerExe: Path.Combine(paths.Resolve(Settings(provider).Paths.Engines), "llama.cpp", "llama-server.exe"),

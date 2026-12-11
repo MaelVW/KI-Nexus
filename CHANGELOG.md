@@ -9,13 +9,15 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 ### Neu
 - **Nachfragen vor Aktionen:** Einstellung für alle Tools (Einstellungen → Tools im Chat und Knopf „Nachfragen: …“ unter dem Eingabefeld). Manuell = immer fragen, Auto = Harmloses selbst erlauben (Dateien im Arbeitsordner, Code ohne Internet, Bildbearbeitung, Notiz vergessen), Heikles fragen (Kaufen/Senden im Browser, fremde Dateien überschreiben, externe Tools), Immer erlauben = nie fragen. Fragen der KI an dich kommen immer. Was ohne Nachfrage lief, steht in der Tool-Karte („auto“).
 - **Datei-Änderungen sichtbar:** Die Tool-Karte zeigt geänderte Dateien mit +/− und Diff (grün/rot), auch zugeklappt. Die Bestätigung zeigt den Diff statt nur die ersten 600 Zeichen.
+- **PC steuern (neues Tool):** Die KI bedient Programme auf dem echten PC: Fenster auflisten und wechseln, Programme starten, Fenster lesen (Windows-Bedienungshilfe, nummerierte Elemente), klicken, tippen, Tastenkürzel, scrollen; KIs mit Bildverständnis auch Bildschirmfoto und Klick auf Pixel. Esc stoppt. Vor dem ersten Eingriff fragt es (je nach „Nachfragen vor Aktionen“). Passwortfelder tippt es nie.
+- **Schutzregeln für PC steuern** (Standard an, in den Einstellungen abschaltbar): Rückfrage vor Speichern, vor Ersetzen/Löschen nach Ctrl+A, vor endgültigem Löschen und vor Knöpfen wie Senden, Kaufen, Löschen; vorhandene Dateien nicht ohne Auftrag ändern.
 - **Dateien: ersetzen:** Neues Werkzeug ersetzt eine genaue Textstelle, statt die ganze Datei neu zu schreiben.
 
 ### Behoben
 - **Dateien:** Grössere Dateien wurden beim Schreiben abgeschnitten (Antwort höchstens 4096 Token, jetzt 16'384). Anhängen sichert jetzt auch als .bak.
 
 ### Getestet
-- Build 0/0, alle Unit-Tests grün (neu: Ersetzen, Diff, Modi). In der App geprüft: Knopf wechselt den Modus, im Modus Auto ändert die KI eine Datei im Arbeitsordner mit ersetzen ohne Nachfrage, die Tool-Karte zeigt den Diff. Nicht geprüft: Browser-Klicks und externe Tools im Modus Auto.
+- Build 0/0, alle Unit-Tests grün (neu: Ersetzen, Diff, Modi). In der App geprüft: Knopf wechselt den Modus, im Modus Auto ändert die KI eine Datei im Arbeitsordner mit ersetzen ohne Nachfrage, die Tool-Karte zeigt den Diff. Nicht geprüft: Browser-Klicks und externe Tools im Modus Auto. PC steuern in der App geprüft: Editor starten, neuen Tab öffnen, tippen, Rückfrage vor Löschen nach Ctrl+A. Beim ersten Test (noch ohne Schutzregeln) hat die KI eine offene Datei mit Ctrl+A überschrieben und gespeichert; sie wurde wiederhergestellt. Im zweiten Test kam statt „2 von KI-Nexus“ nur „ssss…“ an, Ursache noch offen.
 
 ## [1.19.1] – 2026-12-03 – Lizenzabfrage für Hunyuan3D
 

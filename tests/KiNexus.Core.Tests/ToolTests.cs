@@ -357,6 +357,37 @@ public sealed class ToolTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => tool.Resolve("bild.exe", mustBeTextFile: true));
     }
 
+    [Theory]
+    [InlineData("Senden", true)]
+    [InlineData("Datei löschen", true)]
+    [InlineData("Deinstallieren", true)]
+    [InlineData("Speichern", false)]
+    [InlineData("Datei", false)]
+    public void DesktopTool_IsRisky(string label, bool expected) => Assert.Equal(expected, DesktopTool.IsRisky(label));
+
+    [Fact]
+    public void DesktopTool_RiskyKeys()
+    {
+        Assert.NotNull(DesktopTool.RiskyKeys("ctrl+s", allSelected: false));
+        Assert.NotNull(DesktopTool.RiskyKeys("Strg + S", allSelected: false));
+        Assert.NotNull(DesktopTool.RiskyKeys("delete", allSelected: true));
+        Assert.Null(DesktopTool.RiskyKeys("delete", allSelected: false));
+        Assert.Null(DesktopTool.RiskyKeys("ctrl+n", allSelected: true));
+        Assert.True(DesktopTool.IsSelectAll("ctrl+a"));
+    }
+
+    [Fact]
+    public void DesktopTool_DescribesViewAndClickKinds()
+    {
+        var text = DesktopTool.Describe(new DesktopView("Editor", "notepad", "Hallo",
+            [new DesktopElement(1, "button", "Speichern"), new DesktopElement(2, "edit", "Kennwort", Sensitive: true)]));
+        Assert.Contains("[1] button „Speichern“", text, StringComparison.Ordinal);
+        Assert.Contains("Passwort: nur der Benutzer", text, StringComparison.Ordinal);
+        Assert.Equal(ClickKind.Double, DesktopTool.Kind("doppel"));
+        Assert.Equal(ClickKind.Right, DesktopTool.Kind("rechts"));
+        Assert.Equal(ClickKind.Left, DesktopTool.Kind(""));
+    }
+
     [Fact]
     public async Task FileTool_Replace_ChangesOnlyThePlaceAndReportsDiff()
     {

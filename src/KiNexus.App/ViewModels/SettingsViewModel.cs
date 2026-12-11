@@ -214,6 +214,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _toolMaxSteps = "8";
 
     [ObservableProperty] private string _confirmMode = ConfirmModes.Manual;
+    [ObservableProperty] private bool _desktopSafeguards = true;
 
     public IReadOnlyList<SettingChoice> ConfirmModeChoices { get; } =
     [
@@ -624,6 +625,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         CodeAskBeforeRun = settings.Tools.CodeAskBeforeRun;
+        DesktopSafeguards = settings.Tools.DesktopSafeguards;
         ConfirmMode = ConfirmModeChoices.FirstOrDefault(c => c.Value == settings.Tools.ConfirmMode)?.Value ?? ConfirmModes.Manual;
         CodeTimeout = CodeTimeoutChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.CodeTimeoutSeconds))?.Value ?? "60";
         McpServers.Clear();
@@ -679,6 +681,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.Tools.McpServers = [.. McpServers.Select(s => s.ToConfig()).Where(s => s.Name.Length > 0 && s.Command.Length > 0)];
         settings.Tools.CodeAskBeforeRun = CodeAskBeforeRun;
         settings.Tools.ConfirmMode = ConfirmMode;
+        settings.Tools.DesktopSafeguards = DesktopSafeguards;
         settings.Tools.CodeTimeoutSeconds = int.Parse(CodeTimeout.Length == 0 ? "60" : CodeTimeout, CultureInfo.InvariantCulture);
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
         settings.Tools.SearchProvider = "duckduckgo";

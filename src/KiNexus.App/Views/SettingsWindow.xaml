@@ -329,6 +329,12 @@
                         <ComboBox Width="420" HorizontalAlignment="Left" ItemsSource="{Binding ConfirmModeChoices}" DisplayMemberPath="Name" SelectedValuePath="Value"
                                   SelectedValue="{Binding ConfirmMode}" AutomationProperties.Name="Nachfragen vor Aktionen" Margin="0,0,0,14" />
 
+                        <TextBlock Text="PC steuern: Schutzregeln" Style="{StaticResource Text.Label}" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Fragt vor Speichern, Inhalt ersetzen (Ctrl+A), endgültigem Löschen und Knöpfen wie Senden, Kaufen, Löschen. Die KI ändert keine vorhandenen Dateien ohne Auftrag. Ausgeschaltet macht sie das ohne Nachfrage. Passwortfelder und Esc zum Stoppen bleiben immer; die Frage vor dem ersten Eingriff richtet sich nach „Nachfragen vor Aktionen“." />
+                        <CheckBox Style="{StaticResource ToggleSwitch}" Content="Schutzregeln für PC steuern (empfohlen)" IsChecked="{Binding DesktopSafeguards}"
+                                  AutomationProperties.Name="Schutzregeln für PC steuern" Margin="0,0,0,14" />
+
                         <TextBlock Text="Websuche" Style="{StaticResource Text.Label}" />
                         <ComboBox Width="320" HorizontalAlignment="Left" Margin="0,4,0,0" SelectedIndex="0" AutomationProperties.Name="Suchanbieter">
                             <ComboBoxItem Content="DuckDuckGo (ohne Konto, nur Suchbegriffe gehen raus)" />
