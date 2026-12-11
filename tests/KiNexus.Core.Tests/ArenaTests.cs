@@ -188,4 +188,19 @@ public sealed class ArenaTests
         player.Stop();
         Assert.Equal("p1", await gone.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct));
     }
+
+    [Fact]
+    public void Check_NewPartsCostTheSameAsInTheBrowser()
+    {
+        var plan = Plan("axt", "leicht", "mittel");
+        plan["antrieb"] = "stark";
+        plan["aufrichter"] = "nein";
+        plan["zusatz"] = "sporne";
+        var check = Catalog().Check(plan, "gleich");
+        Assert.True(check.Ok, string.Join("; ", check.Errors));
+        Assert.Equal(91, check.Points); // „Holzfäller“ in katalog.js
+        Assert.Equal(52, check.Mass);
+        plan["zusatz"] = "raketen";
+        Assert.Contains(Catalog().Check(plan, "gleich").Errors, e => e.StartsWith("zusatz:", StringComparison.Ordinal));
+    }
 }

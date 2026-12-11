@@ -16,7 +16,10 @@ public sealed record ArenaCheck(IReadOnlyList<string> Errors, int Points, double
 /// </summary>
 public sealed class ArenaCatalog
 {
-    public static readonly string[] PartKinds = ["rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter"];
+    public static readonly string[] PartKinds = ["rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter", "zusatz"];
+
+    /// <summary>Teile, die ältere Baupläne noch nicht kennen, bekommen diesen Standard (wie STANDARD in katalog.js).</summary>
+    private static readonly Dictionary<string, string> Defaults = new() { ["zusatz"] = "keine" };
     private static readonly string[] Flags = ["waffeBereit", "nahAnWand", "grubeOffen", "nahAnGrube", "aufDemRuecken"];
 
     private readonly JsonObject _root;
@@ -58,7 +61,7 @@ public sealed class ArenaCatalog
         var parts = new Dictionary<string, JsonObject>();
         foreach (var kind in PartKinds)
         {
-            var id = Text(plan[kind]);
+            var id = Text(plan[kind]) ?? Defaults.GetValueOrDefault(kind);
             if (Part(kind, id) is { } part)
             {
                 parts[kind] = part;
@@ -232,7 +235,7 @@ public sealed class ArenaCatalog
             properties[kind] = Enum(kind);
         }
 
-        var required = new JsonArray("idee", "name", "farbe", "rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter", "verhalten");
+        var required = new JsonArray("idee", "name", "farbe", "rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter", "zusatz", "verhalten");
         if (mode == "frei")
         {
             properties["form"] = new JsonObject
@@ -269,7 +272,7 @@ public sealed class ArenaCatalog
             foreach (var p in Parts(kind))
             {
                 text.Append(CultureInfo.InvariantCulture, $"- {p["id"]}: {p["punkte"]} Punkte, {p["masse"]} kg");
-                foreach (var key in new[] { "leben", "tempo", "schaden", "schutz", "laden" })
+                foreach (var key in new[] { "leben", "tempo", "schub", "schaden", "reichweite", "schutz", "laden" })
                 {
                     if (p[key] is not null)
                     {

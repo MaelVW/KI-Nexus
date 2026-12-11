@@ -141,11 +141,17 @@ export class Match {
     if (w.art === "drehbalken") {
       sensorDesc = R.ColliderDesc.cylinder(0.1, w.radius).setTranslation(0, w.hoehe, 0);
     } else if (w.art !== "keine") {
-      sensorDesc = R.ColliderDesc.cuboid(w.reichweite / 2, 0.25, hull.breite / 2).setTranslation(hull.laenge / 2 - w.reichweite / 2 + 0.15, 0.35, 0);
+      // Flammen reichen nach vorne hinaus, alle anderen Waffen sitzen an der Front.
+      const x = w.art === "flamme" ? hull.laenge / 2 + w.reichweite / 2 - 0.1 : hull.laenge / 2 - w.reichweite / 2 + 0.15;
+      sensorDesc = R.ColliderDesc.cuboid(w.reichweite / 2, 0.25, hull.breite / 2).setTranslation(x, 0.35, 0);
     }
     const sensor = sensorDesc ? this.world.createCollider(sensorDesc.setSensor(true).setMass(0), body) : null;
+    // Rammsporne: schmaler Fühler direkt vor der Front.
+    const spikes = spec.sporne
+      ? this.world.createCollider(R.ColliderDesc.cuboid(0.08, 0.15, hull.breite / 2).setTranslation(hull.laenge / 2 + 0.06, 0.25, 0).setSensor(true).setMass(0), body)
+      : null;
     return {
-      spec, body, chassis, sensor,
+      spec, body, chassis, sensor, spikes, spikeCooldown: 0, burn: 0, burnBy: null, flame: 0,
       hp: spec.leben, maxHp: spec.leben,
       energy: 1, cooldown: 0, flip: 0, spin: 0,
       // Teams (A3): 2 gegen 2 = gleiche Zahl; ohne Angabe ist jeder sein eigenes Team (jeder gegen jeden).
@@ -295,10 +301,32 @@ export class Match {
         bot.body.setAngvel({ x: av.x, y: av.y + (ctrl.turn * s.drehen - av.y) * 0.25, z: av.z }, true);
       }
       // Waffe aufladen und auslösen
-      bot.energy = s.waffe.art === "keine" ? 0 : Math.min(1, bot.energy + (dt * (s.laden ?? 1)) / s.waffe.aufladen);
+      bot.energy = s.waffe.art === "keine" ? 0 : Math.min(1, bot.energy + (dt * (s.laden ?? 1)) / (s.waffe.nachladen ?? s.waffe.aufladen));
       bot.cooldown = Math.max(0, bot.cooldown - dt);
       bot.flip = Math.max(0, bot.flip - dt * 4);
-      bot.spin = s.waffe.art === "drehbalken" ? bot.energy : 0;
+      bot.spin = ["drehbalken", "trommel", "vertikal"].includes(s.waffe.art) ? bot.energy : s.waffe.art === "saege" ? 1 : 0;
+      bot.flame = Math.max(0, bot.flame - 1);
+      // Brennen (Flammenwerfer): jede halbe Sekunde 2 Schaden, solange es brennt.
+      if (bot.burn > 0) {
+        bot.burn--;
+        if (bot.burn % 30 === 0 && bot.burnBy) this.damage(bot, 2, bot.burnBy);
+        if (bot.reason) continue;
+      }
+      // Rammsporne: Schaden nach Tempo, höchstens einmal pro Sekunde.
+      bot.spikeCooldown = Math.max(0, bot.spikeCooldown - dt);
+      if (bot.spikes && bot.spikeCooldown <= 0) {
+        const vel = bot.body.linvel();
+        const speed = vel.x * v.fwd.x + vel.z * v.fwd.z;
+        for (const enemy of this.bots) {
+          if (enemy.team === bot.team || enemy.reason || speed < 1.5) continue;
+          if (this.world.intersectionPair(bot.spikes, enemy.chassis)) {
+            this.damage(enemy, speed * 4.5, bot);
+            bot.spikeCooldown = 1;
+            this.events.push({ tick: this.tick, art: "sporn", von: s.id, an: enemy.spec.id, staerke: speed });
+            break;
+          }
+        }
+      }
       // Ein Mensch löst die Waffe selbst aus (Leertaste), sonst feuert sie, sobald der Gegner in Reichweite ist.
       if (bot.sensor && (bot.control?.art !== "mensch" || bot.control.feuer)) {
         for (const enemy of this.bots) {
@@ -342,6 +370,45 @@ export class Match {
       bot.body.applyImpulse({ x: -dir.x * w.wucht * 0.35 * power * bot.spec.masse, y: 0, z: -dir.z * w.wucht * 0.35 * power * bot.spec.masse }, true);
       bot.energy = 0;
       this.events.push({ tick: this.tick, art: "treffer", von: bot.spec.id, an: enemy.spec.id, staerke: power });
+    } else if (w.art === "trommel" || w.art === "vertikal") {
+      // Schwungmasse wie der Drehbalken: Wucht nach Ladung. Trommel schleudert nach vorne-oben, Vertikalscheibe vor allem hoch und dreht.
+      if (bot.energy < 0.35) return;
+      const power = bot.energy;
+      this.damage(enemy, w.schaden * power, bot);
+      const up = w.art === "vertikal" ? w.wucht : w.wucht * 0.6;
+      const forward = w.art === "vertikal" ? 1.5 : w.wucht;
+      enemy.body.applyImpulse({ x: v.fwd.x * forward * power * m, y: up * power * m, z: v.fwd.z * forward * power * m }, true);
+      if (w.art === "vertikal") enemy.body.applyTorqueImpulse({ x: -v.fwd.z * power * m * 1.6, y: 0, z: v.fwd.x * power * m * 1.6 }, true);
+      bot.body.applyImpulse({ x: -v.fwd.x * 1.5 * power * bot.spec.masse, y: 0, z: -v.fwd.z * 1.5 * power * bot.spec.masse }, true);
+      bot.energy = 0;
+      this.events.push({ tick: this.tick, art: "treffer", von: bot.spec.id, an: enemy.spec.id, staerke: power });
+    } else if (w.art === "flamme") {
+      // Tank (Energie) leert sich beim Brennen und lädt langsam nach.
+      if (bot.cooldown > 0 || bot.energy < 0.05) return;
+      bot.energy = Math.max(0, bot.energy - 0.04);
+      this.damage(enemy, w.schaden, bot);
+      enemy.burn = 2 * TICK_RATE;
+      enemy.burnBy = bot;
+      bot.cooldown = w.aufladen;
+      bot.flame = 8;
+      if (this.tick % 12 === 0) this.events.push({ tick: this.tick, art: "flamme", von: bot.spec.id, an: enemy.spec.id, staerke: 0.2 });
+    } else if (w.art === "zange") {
+      // Zupacken: Schaden, Gegner heranziehen und bremsen.
+      if (bot.cooldown > 0) return;
+      this.damage(enemy, w.schaden, bot);
+      const ev = enemy.body.linvel();
+      enemy.body.setLinvel({ x: ev.x * 0.4, y: ev.y, z: ev.z * 0.4 }, true);
+      enemy.body.applyImpulse({ x: -dir.x * w.wucht * m, y: 0, z: -dir.z * w.wucht * m }, true);
+      bot.cooldown = w.aufladen / (bot.spec.laden ?? 1);
+      bot.flip = 1;
+      this.events.push({ tick: this.tick, art: "zange", von: bot.spec.id, an: enemy.spec.id, staerke: 0.6 });
+    } else if (w.art === "heber") {
+      if (bot.cooldown > 0) return;
+      this.damage(enemy, w.schaden, bot);
+      enemy.body.applyImpulse({ x: v.fwd.x * 1.2 * m, y: w.wucht * m, z: v.fwd.z * 1.2 * m }, true);
+      bot.cooldown = w.aufladen / (bot.spec.laden ?? 1);
+      bot.flip = 1;
+      this.events.push({ tick: this.tick, art: "flip", von: bot.spec.id, an: enemy.spec.id, staerke: 0.5 });
     } else if (w.art === "hammer") {
       if (bot.cooldown > 0) return;
       this.damage(enemy, w.schaden, bot);
@@ -469,7 +536,7 @@ export class Match {
     return this.bots.map((b) => ({
       id: b.spec.id, name: b.spec.name, farbe: b.spec.farbe,
       p: b.body.translation(), q: b.body.rotation(),
-      hp: b.hp, maxHp: b.maxHp, energy: b.energy, spin: b.spin, flip: b.flip, reason: b.reason,
+      hp: b.hp, maxHp: b.maxHp, energy: b.energy, spin: b.spin, flip: b.flip, reason: b.reason, flame: b.flame > 0, burn: b.burn > 0,
     }));
   }
 

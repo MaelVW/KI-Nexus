@@ -104,62 +104,155 @@ function part(name) {
   return node;
 }
 
+/** Lackierte Teile (Material „Lack…“) in der Bot-Farbe, Akzente etwas dunkler. */
+function paint(root, farbe) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const out = mats.map((m) => {
+      if (!m.name?.startsWith("Lack")) return m;
+      const c = m.clone();
+      c.color.set(farbe);
+      if (m.name.includes("Akzent")) c.color.multiplyScalar(0.55);
+      return c;
+    });
+    o.material = Array.isArray(o.material) ? out : out[0];
+  });
+}
+
+const RUMPF = Object.fromEntries(katalog.rumpf.map((r) => [r.id, r]));
+
 function buildModel(spec) {
   const root = new THREE.Group();
   const r = spec.rumpf;
   const L = r.laenge, W = r.breite, H = r.hoehe, top = BODEN + H;
-  const body = part(r.form === "keil" ? "rumpf_keil" : "rumpf_quader");
-  body.scale.set(L, H, W);
-  body.position.y = r.form === "keil" ? BODEN : BODEN + H / 2;
-  body.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(spec.farbe); } });
+  const base = RUMPF[spec.teile.rumpf] ?? r;
+  const body = part(`rumpf_${spec.teile.rumpf}`);
+  body.scale.set(L / base.laenge, H / base.hoehe, W / base.breite);
+  body.position.y = BODEN;
   root.add(body);
-  for (const [x, z] of [[0.3, 1], [-0.3, 1], [0.3, -1], [-0.3, -1]]) {
-    const wheel = part("rad");
-    wheel.position.set(x * L, 0.15, z * (W / 2 + 0.06));
-    root.add(wheel);
+  // Antrieb: Ketten oder vier Räder
+  if (spec.teile.antrieb === "ketten") {
+    for (const z of [1, -1]) {
+      const track = part("kette");
+      track.scale.set(L * 0.95, 1, 1);
+      track.position.set(0, 0.15, z * (W / 2 + 0.07));
+      root.add(track);
+    }
+  } else {
+    for (const [x, z] of [[0.3, 1], [-0.3, 1], [0.3, -1], [-0.3, -1]]) {
+      const wheel = part("rad");
+      wheel.position.set(x * L, 0.15, z * (W / 2 + 0.07));
+      root.add(wheel);
+    }
   }
   if (spec.teile.panzerung !== "keine") {
     const t = spec.teile.panzerung === "schwer" ? 0.06 : 0.03;
     for (const z of [1, -1]) {
       const plate = part("panzer_platte");
       plate.scale.set(L * 0.85, H * 0.9, t);
-      plate.position.set(0, BODEN + H * 0.45, z * (W / 2 + 0.14));
+      plate.position.set(0, BODEN + H * 0.45, z * (W / 2 + 0.15 + t / 2));
       root.add(plate);
     }
   }
   if (spec.aufrichter) {
     const arm = part("aufrichter_arm");
-    arm.position.set(-L / 2 + 0.06, top + 0.03, 0);
+    arm.position.set(-L / 2 + 0.04, top + 0.03, 0);
+    arm.rotation.y = Math.PI;
     root.add(arm);
   }
+  if (spec.sporne) {
+    const spikes = part("zusatz_sporne");
+    spikes.scale.set(1, 1, W / 0.85);
+    spikes.position.set(L / 2 + 0.03, BODEN + H * 0.4, 0);
+    root.add(spikes);
+  }
   const w = spec.waffe;
-  let weapon = null, base = 0;
+  const id = spec.teile.waffe;
+  const view = { root, weapons: [], jaws: [], base: 0, nozzle: null };
+  const mount = (y, x = L / 2 + 0.02) => {
+    const h = part("halter_front");
+    h.scale.set(1, 1, W / 0.8);
+    h.position.set(x, y, 0);
+    root.add(h);
+  };
+  const add = (name, x, y, z = 0, scaleZ = 1) => {
+    const node = part(name);
+    node.position.set(x, y, z);
+    node.scale.z = scaleZ;
+    root.add(node);
+    view.weapons.push(node);
+    return node;
+  };
   if (w.art === "drehbalken") {
-    weapon = part("waffe_drehbalken");
-    weapon.position.y = w.hoehe;
+    add("waffe_drehbalken", 0, w.hoehe);
+  } else if (w.art === "trommel") {
+    mount(BODEN + H * 0.45);
+    add("waffe_trommel", L / 2 + 0.14, BODEN + H * 0.45, 0, W / 0.8);
+  } else if (w.art === "vertikal") {
+    mount(0.34, L / 2 + 0.05);
+    add("waffe_vertikal", L / 2 + 0.2, 0.34);
+  } else if (w.art === "saege") {
+    mount(0.3, L / 2 + 0.03);
+    if (id === "doppelsaege") { add("waffe_saege", L / 2 + 0.15, 0.3, W * 0.22); add("waffe_saege", L / 2 + 0.15, 0.3, -W * 0.22); }
+    else add("waffe_saege", L / 2 + 0.15, 0.3);
   } else if (w.art === "flipper") {
-    weapon = part("waffe_flipper");
+    const plate = add("waffe_flipper", -0.1, top + 0.02);
     if (r.form === "keil") {
       const slope = Math.atan2(H * 0.9, L * 0.95);
       const x = -L * 0.18;
-      weapon.position.set(x, BODEN + H - (x + L / 2) * Math.tan(slope) + 0.03, 0);
-      base = -slope;
-    } else {
-      weapon.position.set(-0.1, top + 0.02, 0);
+      plate.position.set(x, BODEN + H - (x + L / 2) * Math.tan(slope) + 0.03, 0);
+      view.base = -slope;
     }
+    plate.scale.z = W / 0.85;
   } else if (w.art === "hammer") {
-    weapon = part("waffe_hammer");
-    weapon.position.set(-L * 0.15, top + 0.06, 0);
-    base = 1.2;
-  } else if (w.art === "saege") {
-    weapon = part("waffe_saege");
-    weapon.position.set(L / 2 + 0.12, BODEN + H * 0.6, 0);
+    add(id === "axt" ? "waffe_axt" : "waffe_hammer", -L * 0.15, top + 0.06);
+    view.base = 1.2;
+  } else if (w.art === "flamme") {
+    add("waffe_flammenwerfer", L * 0.12, top - 0.01);
+    view.nozzle = new THREE.Vector3(L * 0.12 + 0.5, top + 0.11, 0);
+  } else if (w.art === "zange") {
+    add("waffe_zange", L / 2 + 0.06, BODEN + H * 0.45);
+    for (const [name, z, sign] of [["zange_links", -0.12, 1], ["zange_rechts", 0.12, -1]]) {
+      const jaw = part(name);
+      jaw.position.set(L / 2 + 0.11, BODEN + H * 0.45, z);
+      root.add(jaw);
+      view.jaws.push({ jaw, sign });
+    }
+  } else if (w.art === "heber") {
+    const fork = add("waffe_heber", L / 2 - 0.03, BODEN + 0.06);
+    fork.scale.z = W / 0.85;
   }
-  if (weapon) {
-    weapon.rotation.z = base;
-    root.add(weapon);
+  for (const node of view.weapons) node.rotation.z = view.base;
+  paint(root, spec.farbe);
+  return view;
+}
+
+// ------------------------------------------------------------------ Flammen (nur Optik)
+const flameGeo = new THREE.SphereGeometry(0.07, 8, 8);
+const flameParts = [];
+function flames(pos, dir, count, speed = 4) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(pos);
+    m.userData.v = dir.clone().multiplyScalar(speed * (0.7 + Math.random() * 0.6)).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.6, (Math.random() - 0.5) * 0.8));
+    m.userData.life = m.userData.max = 0.35 + Math.random() * 0.25;
+    scene.add(m);
+    flameParts.push(m);
   }
-  return { root, weapon, base };
+}
+function updateFlames(dt) {
+  for (let i = flameParts.length - 1; i >= 0; i--) {
+    const f = flameParts[i];
+    f.userData.life -= dt;
+    const t = 1 - f.userData.life / f.userData.max;
+    f.position.addScaledVector(f.userData.v, dt);
+    f.userData.v.y += 2.5 * dt;
+    f.scale.setScalar(1 + t * 2.2);
+    f.material.color.setRGB(1, 0.75 - t * 0.6, 0.25 - t * 0.25);
+    f.material.opacity = 0.9 * (1 - t);
+    if (f.userData.life <= 0) { scene.remove(f); f.material.dispose(); flameParts.splice(i, 1); }
+  }
 }
 
 // ------------------------------------------------------------------ Funken bei Treffern
@@ -647,12 +740,18 @@ function draw(dt) {
     v.root.position.set(b.p.x, b.p.y, b.p.z);
     v.root.quaternion.set(b.q.x, b.q.y, b.q.z, b.q.w);
     const art = v.spec.waffe.art;
-    if (v.weapon) {
-      if (art === "drehbalken") v.weapon.rotateY(b.spin * dt * 45);
-      else if (art === "saege") v.weapon.rotateZ(-dt * 40);
-      else if (art === "hammer") v.weapon.rotation.z = v.base * (1 - b.flip);
-      else v.weapon.rotation.z = v.base + b.flip * 0.9;
+    for (const weapon of v.weapons) {
+      if (art === "drehbalken") weapon.rotateY(b.spin * dt * 45);
+      else if (art === "saege") weapon.rotateZ(-dt * 40);
+      else if (art === "trommel" || art === "vertikal") weapon.rotateZ(-(0.15 + b.spin) * dt * 40);
+      else if (art === "hammer") weapon.rotation.z = v.base * (1 - b.flip);
+      else if (art === "flipper") weapon.rotation.z = v.base + b.flip * 0.9;
+      else if (art === "heber") weapon.rotation.z = b.flip * 0.5;
     }
+    for (const { jaw, sign } of v.jaws) jaw.rotation.y = sign * 0.45 * (1 - b.flip);
+    // Flammen aus der Düse, Gegner brennen nach
+    if (b.flame && v.nozzle && dt > 0) flames(v.root.localToWorld(v.nozzle.clone()), new THREE.Vector3(1, 0.05, 0).applyQuaternion(v.root.quaternion), 6);
+    if (b.burn && dt > 0 && Math.random() < 0.5) flames(v.root.position.clone().add(new THREE.Vector3(0, 0.45, 0)), new THREE.Vector3(0, 1, 0), 1, 0.6);
     $(`hp_${b.id}`).textContent = b.reason ? b.reason : `${b.hp}`;
     $(`bar_${b.id}`).style.width = `${(100 * b.hp) / b.maxHp}%`;
     $(`en_${b.id}`).style.width = `${100 * b.energy}%`;
@@ -666,7 +765,8 @@ function draw(dt) {
     const e = match.events[eventIndex];
     const target = views.find((v) => v.spec.id === e.an);
     if (target) {
-      const color = e.art === "flip" ? 0xffd24a : e.art === "saege" ? 0xffa040 : 0xfff3c0;
+      if (e.art === "flamme" || e.art === "grube" || e.art === "aufrichten") continue;
+      const color = e.art === "flip" ? 0xffd24a : e.art === "saege" ? 0xffa040 : e.art === "zange" ? 0xd0d8ff : 0xfff3c0;
       burst(target.root.position.clone().add(new THREE.Vector3(0, 0.5, 0)), color, e.art === "ko" ? 60 : e.art === "saege" ? 6 : 24);
     }
   }
@@ -700,6 +800,7 @@ function showResult() {
 }
 
 function begin(useSeed, inputs = null, specs = null) {
+  vitrine = false;
   newMatch(useSeed, inputs, specs);
   if (!match) return;
   running = true;
@@ -714,12 +815,26 @@ renderPrep();
 renderNet();
 $("ranglisteKnopf").onclick = () => { rangliste.offen = !rangliste.offen; renderRangliste(); if (rangliste.offen) loadRangliste(); };
 newMatch(seed);
-window.arenaDebug = () => ({ match, slots, katalog });
+// Zum Prüfen (Entwicklung): window.arenaDebug().zeige(2, 7) stellt Vorlage 2 gegen 7 auf, die Kamera schaut nah auf Bot 1.
+window.arenaDebug = () => ({
+  match, slots, katalog,
+  zeige(a, b) {
+    slots[0].bauplan = VORLAGEN[a]; slots[1].bauplan = VORLAGEN[b];
+    newMatch(seed);
+    controls.autoRotate = false;
+    vitrine = true;
+    const p = views[0].root.position;
+    controls.target.set(p.x, 0.25, p.z);
+    camera.position.set(p.x - 1.3, 1.1, p.z + 1.5);
+    return VORLAGEN[a].name + " / " + VORLAGEN[b].name;
+  },
+});
 
 // Kamera schaut weich auf die Mitte zwischen den Bots (nur Optik).
 const focus = new THREE.Vector3();
+let vitrine = false;
 function follow() {
-  if (!match) return;
+  if (!match || vitrine) return;
   const alive = views.filter((v, i) => !match.bots[i].reason);
   if (alive.length === 0) return;
   focus.set(0, 0, 0);
@@ -779,6 +894,7 @@ renderer.setAnimationLoop(() => {
   draw(running ? dt * speed : 0);
   follow();
   updateSparks(dt);
+  updateFlames(dt);
   controls.update();
   renderer.render(scene, camera);
 });

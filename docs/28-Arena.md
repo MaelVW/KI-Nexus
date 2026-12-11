@@ -9,6 +9,18 @@ Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI b
 - **1× / 2× / 4×:** Tempo der Wiedergabe. Maus: drehen (links ziehen), zoomen (Rad). Die Kamera folgt den Bots.
 - Sieg: Gegner kaputt (Leben 0), aus der Arena geflogen oder 5 s auf dem Rücken (der Kreisel ist invertierbar). Nach 2 Minuten gewinnt, wer mehr Leben übrig hat.
 
+## Teile (Katalog Version 2)
+
+| Art | Teile |
+|---|---|
+| Rumpf | leicht, mittel, schwer (Quader, invertierbar), keil |
+| Antrieb | einfach, schnell, stark, ketten |
+| Waffe | keine, drehbalken, flipper, hammer, axt, saege, doppelsaege, trommel, vertikal, flammenwerfer, zange, heber |
+| Panzerung, Batterie, Aufrichter | wie bisher |
+| Zusatz | keine, sporne (Rammschaden nach Tempo) |
+
+Modelle: `scripts/blender/arena_build.py` baut `teile.glb` (mit `-- teile` nur die Teile). Lackierte Teile heissen „Lack…“ und bekommen die Bot-Farbe. Prüfen der Optik im Browser: `window.arenaDebug().zeige(6, 7)` (Vorlage 6 gegen 7, Kamera nah).
+
 ## Vorbereitung (A1)
 
 - **Gleiches Modell:** Alle bauen mit Qwen3 1.7B (`models\qwen3-1.7b`), nur Teile aus dem Katalog. **Frei:** eigene KI, zusätzlich Grösse und Form (`form`).

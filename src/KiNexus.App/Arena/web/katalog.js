@@ -2,7 +2,9 @@
 // Prüft alles: Bots sind nur Daten, nie Code. Dieselben Regeln prüft KI-Nexus in C# (ArenaCatalog), bevor ein Bot die Seite erreicht.
 
 export const BODEN = 0.12; // Bodenfreiheit: Unterkante Rumpf über dem Boden
-const TEILE = ["rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter"];
+const TEILE = ["rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter", "zusatz"];
+/** Teile, die ein älterer Bauplan noch nicht kennt, bekommen diesen Standard. */
+const STANDARD = { zusatz: "keine" };
 
 const round2 = (v) => Math.round(v * 100) / 100;
 
@@ -14,7 +16,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
  */
 export function compile(bauplan, katalog, modus = "gleich") {
   const fehler = [];
-  const b = bauplan && typeof bauplan === "object" ? bauplan : {};
+  const b = bauplan && typeof bauplan === "object" ? { ...STANDARD, ...bauplan } : {};
   const teil = {};
   for (const art of TEILE) {
     teil[art] = katalog[art].find((t) => t.id === b[art]);
@@ -88,7 +90,7 @@ export function compile(bauplan, katalog, modus = "gleich") {
     id: "", name, farbe,
     masse, leben: Math.round(r.leben * Math.sqrt(scale)),
     tempo: teil.antrieb.tempo, drehen: teil.antrieb.drehen, schub: teil.antrieb.schub,
-    invertierbar: r.invertierbar, aufrichter: teil.aufrichter.id === "ja",
+    invertierbar: r.invertierbar, aufrichter: teil.aufrichter.id === "ja", sporne: teil.zusatz.id === "sporne",
     schutz: teil.panzerung.schutz, laden: teil.batterie.laden,
     rumpf: r.form === "keil"
       ? { form: "keil", laenge: L, breite: W, hoehe: H, boden: BODEN }
@@ -138,6 +140,75 @@ export const VORLAGEN = [
     name: "Säger", farbe: "#3fcf6a", rumpf: "leicht", antrieb: "schnell", waffe: "saege", panzerung: "leicht", batterie: "gross", aufrichter: "nein",
     verhalten: [
       { wenn: { grubeOffen: true, nahAnGrube: true }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Feuerteufel", farbe: "#ff7a1a", rumpf: "leicht", antrieb: "schnell", waffe: "flammenwerfer", panzerung: "leicht", batterie: "gross", aufrichter: "nein", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { gegnerDistanz: { max: 0.9 } }, dann: { fahren: -0.5, drehen: "zumGegner" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Trommelwirbel", farbe: "#9b5cff", rumpf: "mittel", antrieb: "stark", waffe: "trommel", panzerung: "keine", batterie: "gross", aufrichter: "nein", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { waffeBereit: false, gegnerDistanz: { max: 2 } }, dann: { fahren: -0.6, drehen: "zumGegner" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Kopfstand", farbe: "#20c9b8", rumpf: "leicht", antrieb: "schnell", waffe: "vertikal", panzerung: "leicht", batterie: "gross", aufrichter: "nein", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { waffeBereit: false, gegnerDistanz: { max: 2 } }, dann: { fahren: -0.6, drehen: "zumGegner" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Kneifzange", farbe: "#c8a032", rumpf: "schwer", antrieb: "ketten", waffe: "zange", panzerung: "leicht", batterie: "klein", aufrichter: "nein", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Gabelstapler", farbe: "#f2c230", rumpf: "keil", antrieb: "ketten", waffe: "heber", panzerung: "leicht", batterie: "klein", aufrichter: "ja", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Holzfäller", farbe: "#8b5a2b", rumpf: "mittel", antrieb: "stark", waffe: "axt", panzerung: "leicht", batterie: "klein", aufrichter: "nein", zusatz: "sporne",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { gegnerDistanz: { max: 1.2 } }, dann: { fahren: 0.3, drehen: "zumGegner" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Doppelte Lotte", farbe: "#e8457a", rumpf: "leicht", antrieb: "schnell", waffe: "doppelsaege", panzerung: "leicht", batterie: "gross", aufrichter: "nein", zusatz: "keine",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
+      { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
+    ],
+  },
+  {
+    name: "Rammbock", farbe: "#5a6b7d", rumpf: "schwer", antrieb: "ketten", waffe: "keine", panzerung: "schwer", batterie: "klein", aufrichter: "nein", zusatz: "sporne",
+    verhalten: [
+      { wenn: { grubeOffen: true, nahAnGrube: true, gegnerDistanz: { min: 1.5 } }, dann: { fahren: 0.8, drehen: "vonGrubeWeg" } },
+      { wenn: { gegnerDistanz: { max: 1.0 } }, dann: { fahren: -0.8, drehen: "zumGegner" } },
       { wenn: { nahAnWand: true, gegnerDistanz: { min: 2.5 } }, dann: { fahren: 0.6, drehen: "zurMitte" } },
       { wenn: {}, dann: { fahren: 1, drehen: "zumGegner" } },
     ],

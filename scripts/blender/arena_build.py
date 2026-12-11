@@ -23,7 +23,7 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def material(name, tex=None, color=(0.5, 0.5, 0.5, 1), metal=0.0, rough=0.6, emit=None, emit_strength=3.0):
+def material(name, tex=None, color=(0.5, 0.5, 0.5, 1), metal=0.0, rough=0.6, emit=None, emit_strength=3.0, normal_only=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -33,11 +33,12 @@ def material(name, tex=None, color=(0.5, 0.5, 0.5, 1), metal=0.0, rough=0.6, emi
     bsdf.inputs["Metallic"].default_value = metal
     bsdf.inputs["Roughness"].default_value = rough
     if tex:
-        diff = nodes.new("ShaderNodeTexImage")
-        diff.image = bpy.data.images.load(os.path.join(TEX, f"{tex}_Diffuse.jpg"))
-        links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
+        if not normal_only:
+            diff = nodes.new("ShaderNodeTexImage")
+            diff.image = bpy.data.images.load(os.path.join(TEX, f"{tex}_Diffuse.jpg"))
+            links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
         rough_path = os.path.join(TEX, f"{tex}_Rough.jpg")
-        if os.path.exists(rough_path):
+        if os.path.exists(rough_path) and not normal_only:
             r = nodes.new("ShaderNodeTexImage")
             r.image = bpy.data.images.load(rough_path)
             r.image.colorspace_settings.name = "Non-Color"
@@ -245,60 +246,361 @@ def build_rome():
 
 
 # ------------------------------------------------------------------ Bots
-def build_parts():
-    """Alle Bot-Teile in einer Datei. Die Seite setzt daraus jeden Bot zusammen und färbt den Rumpf in seiner Farbe.
-    Grössen: Rumpf als Einheitskörper (wird skaliert), alles andere in Metern. Vorne ist +X."""
-    reset()
-    m_body = material("Rumpf", "boden", color=(1, 1, 1, 1), metal=0.6, rough=0.45)
-    m_tire = material("Reifen", color=(0.03, 0.03, 0.03, 1), rough=0.9)
-    m_steel = material("Stahl", color=(0.75, 0.75, 0.8, 1), metal=1.0, rough=0.25)
-    m_yellow = material("Flipper", color=(0.9, 0.75, 0.1, 1), metal=0.8, rough=0.35)
-    m_dark = material("Panzer", "wand", color=(0.6, 0.6, 0.6, 1), metal=0.7, rough=0.5)
-    # Rumpf Quader: Würfel 1 m, Mitte im Ursprung
-    finish(box("rumpf_quader", (1, 1, 1), (0, 0, 0)), m_body, uv_scale=0.8, bevel=0.03)
-    # Rumpf Keil: Einheit, hinten 1 hoch, vorne 0.1, Unterkante bei z=0
-    mesh = bpy.data.meshes.new("rumpf_keil")
-    bm = bmesh.new()
-    v = [bm.verts.new(p) for p in ((-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0),
-                                    (-0.5, -0.5, 1), (0.45, -0.5, 0.1), (0.45, 0.5, 0.1), (-0.5, 0.5, 1))]
-    for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        bm.faces.new([v[k] for k in f])
+def _mesh_obj(name, bm):
+    mesh = bpy.data.meshes.new(name)
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
-    keil = bpy.data.objects.new("rumpf_keil", mesh)
-    bpy.context.collection.objects.link(keil)
-    finish(keil, m_body, uv_scale=0.8)
-    finish(cylinder("rad", 0.15, 0.12, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_tire, smooth=True)
-    # Drehbalken mit Nabe
-    blade = box("waffe_drehbalken", (1.3, 0.14, 0.06), (0, 0, 0))
-    finish(blade, m_steel, bevel=0.015)
-    hub = cylinder("drehbalken_nabe", 0.12, 0.12, (0, 0, -0.05), vertices=24)
-    finish(hub, m_steel, smooth=True)
-    hub.parent = blade
-    # Flipper: Platte, Drehpunkt an der hinteren Kante
-    plate = box("waffe_flipper", (0.7, 0.7, 0.03), (0, 0, 0))
-    for vert in plate.data.vertices:
-        vert.co.x += 0.35
-    finish(plate, m_yellow, bevel=0.01)
-    # Hammer: Arm nach vorne (+X), Kopf am Ende, Drehpunkt im Ursprung
-    arm = box("waffe_hammer", (0.75, 0.08, 0.08), (0, 0, 0))
-    for vert in arm.data.vertices:
-        vert.co.x += 0.375
-    finish(arm, m_steel)
-    head = box("hammer_kopf", (0.16, 0.3, 0.22), (0.72, 0, -0.05))
-    finish(head, m_dark, bevel=0.02)
-    head.parent = arm
-    # Kreissäge: senkrechte Scheibe
-    saw = cylinder("waffe_saege", 0.26, 0.025, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=32)
-    finish(saw, m_steel, smooth=True)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def _join(name, parts, origin=(0, 0, 0)):
+    """Mehrere Objekte zu einem (Materialien bleiben pro Fläche). Ursprung danach auf 'origin' (Standard: Weltmitte)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.name = name
+    # Drehung und Grösse fest in die Punkte übernehmen: Die Seite setzt die Drehung der Teile zurück.
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    _origin(obj, origin)
+    return obj
+
+
+def _origin(obj, point):
+    """Ursprung eines Objekts auf einen Punkt (Weltkoordinaten) setzen, ohne es zu verschieben."""
+    import mathutils
+    offset = mathutils.Vector(point) - obj.location
+    for v in obj.data.vertices:
+        v.co -= offset
+    obj.location = mathutils.Vector(point)
+
+
+def _panel_box(name, size, loc, mat, bevel=0.02, inset=0.0, uv=0.8):
+    """Quader mit Fase. Mit inset: oben eine eingelassene Platte (Fuge rundherum)."""
+    o = box(name, size, loc)
+    if inset > 0:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        top = [f for f in bm.faces if f.normal.z > 0.9]
+        res = bmesh.ops.inset_individual(bm, faces=top, thickness=inset, depth=-0.006)
+        bm.to_mesh(o.data)
+        bm.free()
+    return finish(o, mat, uv_scale=uv, bevel=bevel)
+
+
+def _bolts(prefix, points, mat, r=0.018, h=0.012, axis="z"):
+    rot = {"z": (0, 0, 0), "y": (math.pi / 2, 0, 0), "x": (0, math.pi / 2, 0)}[axis]
+    out = []
+    for i, p in enumerate(points):
+        c = cylinder(f"{prefix}_{i}", r, h, p, rot=rot, vertices=8)
+        out.append(finish(c, mat, bevel=0.004))
+    return out
+
+
+def _teeth_disc(name, r, thickness, teeth, depth, mat, hook=0.35):
+    """Sägeblatt / Scheibe mit Zähnen, Achse Y (in three: Z). Zähne als Sägezahn-Profil."""
+    bm = bmesh.new()
+    top, bottom = [], []
+    n = teeth * 2
+    for i in range(n):
+        a = 2 * math.pi * i / n + (hook * math.pi / teeth if i % 2 else 0)
+        rr = r if i % 2 == 0 else r - depth
+        x, z = rr * math.cos(a), rr * math.sin(a)
+        top.append(bm.verts.new((x, thickness / 2, z)))
+        bottom.append(bm.verts.new((x, -thickness / 2, z)))
+    bm.faces.new(top)
+    bm.faces.new(list(reversed(bottom)))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((top[j], top[i], bottom[i], bottom[j]))
+    o = _mesh_obj(name, bm)
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.select_set(False)
+    return finish(o, mat)
+
+
+def _wheel(name, r, width, m_tire, m_rim, m_bolt):
+    """Rad mit Profil, Felge und Radschrauben. Achse Y, Mitte im Ursprung."""
+    parts = [finish(cylinder(f"{name}_reifen", r, width, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=32), m_tire, bevel=0.025, smooth=True)]
+    for k in range(18):  # Profilstollen
+        a = 2 * math.pi * k / 18
+        lug = box(f"{name}_stollen_{k}", (0.035, width * 0.9, 0.022), (r * math.cos(a), 0, r * math.sin(a)))
+        lug.rotation_euler = (0, -a + math.pi / 2, 0)
+        bpy.context.view_layer.objects.active = lug
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        parts.append(finish(lug, m_tire, bevel=0.005))
+    for side in (1, -1):
+        rim = cylinder(f"{name}_felge_{side}", r * 0.62, 0.012, (0, side * (width / 2 + 0.002), 0), rot=(math.pi / 2, 0, 0), vertices=24)
+        parts.append(finish(rim, m_rim, bevel=0.004, smooth=True))
+        hub = cylinder(f"{name}_nabe_{side}", r * 0.22, 0.03, (0, side * (width / 2 + 0.012), 0), rot=(math.pi / 2, 0, 0), vertices=16)
+        parts.append(finish(hub, m_bolt, bevel=0.004, smooth=True))
+        parts += _bolts(f"{name}_schraube_{side}", [(r * 0.38 * math.cos(2 * math.pi * k / 5), side * (width / 2 + 0.01), r * 0.38 * math.sin(2 * math.pi * k / 5)) for k in range(5)],
+                        m_bolt, r=0.009, h=0.012, axis="y")
+    return _join(name, parts)
+
+
+def _track(name, m_tire, m_rim, m_bolt):
+    """Kette für Länge 1 m (wird skaliert), Höhe 0.3 m, Breite 0.11 m. Mitte im Ursprung."""
+    parts = []
+    for x in (-0.38, 0.38):
+        parts.append(finish(cylinder(f"{name}_rolle_{x}", 0.12, 0.1, (x, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_rim, bevel=0.01, smooth=True))
+    for x in (-0.13, 0.13):
+        parts.append(finish(cylinder(f"{name}_laufrad_{x}", 0.09, 0.1, (x, 0, -0.03), rot=(math.pi / 2, 0, 0), vertices=20), m_rim, bevel=0.01, smooth=True))
+    # Kettenglieder rundherum: oben und unten gerade, an den Enden im Halbkreis
+    links_ = []
+    for k in range(16):
+        links_.append((-0.38 + 0.76 * k / 15, 0.135, 0))
+        links_.append((-0.38 + 0.76 * k / 15, -0.135, math.pi))
+    for end, sign in ((0.38, 1), (-0.38, -1)):
+        for k in range(1, 6):
+            a = math.pi / 2 - sign * math.pi * k / 6 if sign > 0 else math.pi / 2 + math.pi * k / 6
+            links_.append((end + 0.135 * math.cos(a), 0.135 * math.sin(a), math.pi / 2 - a))
+    for i, (x, z, rot) in enumerate(links_):
+        g = box(f"{name}_glied_{i}", (0.045, 0.12, 0.022), (x, 0, z))
+        g.rotation_euler = (0, rot, 0)
+        bpy.context.view_layer.objects.active = g
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        parts.append(finish(g, m_tire, bevel=0.004))
+    return _join(name, parts)
+
+
+def _wedge_mesh(name, L, W, H, front):
+    """Keil: hinten H hoch, vorne 'front' hoch, Unterkante z=0, vorne +X."""
+    bm = bmesh.new()
+    v = [bm.verts.new(p) for p in (
+        (-L / 2, -W / 2, 0), (L / 2, -W / 2, 0), (L / 2, W / 2, 0), (-L / 2, W / 2, 0),
+        (-L / 2, -W / 2, H), (L / 2 - 0.04, -W / 2, front), (L / 2 - 0.04, W / 2, front), (-L / 2, W / 2, H))]
+    for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        bm.faces.new([v[i] for i in f])
+    return _mesh_obj(name, bm)
+
+
+def build_parts():
+    """Alle Bot-Teile in einer Datei (teile.glb). Die Seite setzt daraus jeden Bot zusammen.
+    Rümpfe in der Standardgrösse aus katalog.json, Ursprung an der Unterkante (die Seite hebt um die Bodenfreiheit).
+    Materialien, deren Name mit "Lack" beginnt, färbt die Seite in der Bot-Farbe. Vorne ist +X (in three ebenfalls +X)."""
+    reset()
+    m_lack = material("Lack", "boden", color=(1, 1, 1, 1), metal=0.35, rough=0.35, normal_only=True)
+    m_lack2 = material("Lack Akzent", color=(0.85, 0.85, 0.85, 1), metal=0.3, rough=0.4)
+    m_frame = material("Rahmen", "wand", color=(0.35, 0.35, 0.37, 1), metal=0.8, rough=0.5)
+    m_dark = material("Stahl dunkel", color=(0.12, 0.12, 0.13, 1), metal=0.9, rough=0.35)
+    m_steel = material("Stahl blank", color=(0.78, 0.78, 0.82, 1), metal=1.0, rough=0.18)
+    m_tire = material("Gummi", color=(0.025, 0.025, 0.028, 1), rough=0.85)
+    m_rim = material("Felge", color=(0.55, 0.56, 0.6, 1), metal=0.9, rough=0.3)
+    m_bolt = material("Schraube", color=(0.7, 0.7, 0.72, 1), metal=1.0, rough=0.25)
+    m_yellow = material("Warngelb", color=(0.95, 0.72, 0.08, 1), metal=0.4, rough=0.35)
+    m_light = material("Licht weiss", color=(0.9, 0.95, 1, 1), emit=(0.85, 0.92, 1, 1), emit_strength=6)
+    m_red = material("Licht rot", color=(1, 0.08, 0.05, 1), emit=(1, 0.06, 0.03, 1), emit_strength=5)
+    m_flame = material("Zuendflamme", color=(1, 0.45, 0.1, 1), emit=(1, 0.4, 0.05, 1), emit_strength=8)
+
+    def hull_box(rid, L, W, H, top_deck, skirts, extra):
+        parts = []
+        # Unterbau (Rahmen) und lackierter Aufbau
+        parts.append(_panel_box(f"{rid}_rahmen", (L, W * 0.92, H * 0.35), (0, 0, H * 0.175), m_frame, bevel=0.015))
+        parts.append(_panel_box(f"{rid}_aufbau", (L * 0.96, W, H * 0.68), (0, 0, H * 0.35 + H * 0.33), m_lack, bevel=0.035, inset=0.045))
+        if top_deck:
+            parts.append(_panel_box(f"{rid}_deck", (L * 0.5, W * 0.62, 0.035), (-L * 0.08, 0, H + 0.012), m_lack2, bevel=0.01, inset=0.02))
+            parts += _bolts(f"{rid}_deckschraube", [(-L * 0.08 + sx * L * 0.22, sy * W * 0.27, H + 0.03) for sx in (-1, 1) for sy in (-1, 1)], m_bolt)
+        if skirts:
+            for sy in (-1, 1):
+                parts.append(_panel_box(f"{rid}_schuerze_{sy}", (L * 0.8, 0.025, H * 0.42), (0, sy * (W / 2 + 0.005), H * 0.5), m_dark, bevel=0.008))
+        # Ecken-Schrauben, Lichter vorne, Rücklicht, Lüftungsschlitze
+        parts += _bolts(f"{rid}_eckschraube", [(sx * L * 0.43, sy * W * 0.43, H + 0.002) for sx in (-1, 1) for sy in (-1, 1)], m_bolt)
+        for sy in (-1, 1):
+            parts.append(finish(box(f"{rid}_scheinwerfer_{sy}", (0.02, 0.09, 0.035), (L * 0.48 + 0.006, sy * W * 0.3, H * 0.72)), m_light, bevel=0.005))
+        parts.append(finish(box(f"{rid}_ruecklicht", (0.02, W * 0.5, 0.025), (-L * 0.48 - 0.006, 0, H * 0.75)), m_red, bevel=0.004))
+        for k in range(4):
+            parts.append(finish(box(f"{rid}_schlitz_{k}", (0.11, 0.012, 0.008), (-L * 0.25 + k * 0.035 - 0.05, W * 0.18, H + 0.002)), m_dark))
+        parts += extra
+        return _join(f"rumpf_{rid}", parts)
+
+    # leicht: flink, vorne abgeschrägte Nase
+    L, W, H = 0.9, 0.7, 0.28
+    nose = _wedge_mesh("leicht_nase_m", 0.22, W * 0.98, H * 0.66, 0.04)
+    nose.location = (L / 2 - 0.08, 0, H * 0.34)
+    finish(nose, m_lack2, bevel=0.01)
+    hull_box("leicht", L, W, H, top_deck=False, skirts=False, extra=[nose])
+    # mittel: Deck oben, Seitenschürzen
+    hull_box("mittel", 1.0, 0.8, 0.3, top_deck=True, skirts=True, extra=[])
+    # schwer: dicke Frontplatte, Auspuffrohre hinten, Nietenreihe
+    L, W, H = 1.1, 0.9, 0.34
+    front = _panel_box("schwer_front", (0.06, W * 1.02, H * 0.9), (L / 2 - 0.01, 0, H * 0.48), m_dark, bevel=0.012)
+    pipes = [finish(cylinder(f"schwer_auspuff_{sy}", 0.03, 0.14, (-L / 2 + 0.06, sy * W * 0.3, H + 0.06), vertices=16), m_steel, bevel=0.004, smooth=True) for sy in (-1, 1)]
+    rivets = _bolts("schwer_niete", [(L / 2 + 0.025, y, z) for y in (-0.33, -0.11, 0.11, 0.33) for z in (0.1, 0.24)], m_bolt, r=0.014, axis="x")
+    hull_box("schwer", L, W, H, top_deck=True, skirts=True, extra=[front, *pipes, *rivets])
+    # keil: Keilform, Stahllippe vorne, Seitenplatten, Luke
+    L, W, H = 1.1, 0.85, 0.35
+    parts = [finish(_wedge_mesh("keil_koerper", L, W, H, 0.04), m_lack, uv_scale=0.8, bevel=0.012)]
+    lip = _wedge_mesh("keil_lippe", 0.18, W * 1.01, 0.045, 0.004)
+    lip.location = (L / 2 - 0.05, 0, 0)
+    parts.append(finish(lip, m_steel, bevel=0.003))
+    for sy in (-1, 1):
+        side = _wedge_mesh(f"keil_seite_{sy}", L * 0.9, 0.02, H * 0.92, 0.03)
+        side.location = (-L * 0.04, sy * (W / 2 + 0.008), 0)
+        parts.append(finish(side, m_dark, bevel=0.004))
+    parts.append(_panel_box("keil_luke", (0.2, 0.3, 0.02), (-L * 0.32, 0, H * 0.86), m_lack2, bevel=0.006, inset=0.015))
+    parts += _bolts("keil_schraube", [(-L * 0.45, sy * W * 0.4, H + 0.004) for sy in (-1, 1)], m_bolt)
+    parts.append(finish(box("keil_ruecklicht", (0.02, W * 0.5, 0.03), (-L / 2 - 0.006, 0, H * 0.8)), m_red, bevel=0.004))
+    _join("rumpf_keil", parts)
+
+    # Antrieb
+    _wheel("rad", 0.15, 0.12, m_tire, m_rim, m_bolt)
+    _track("kette", m_tire, m_rim, m_bolt)
+
+    # ---------------- Waffen (Ursprung = Dreh- oder Befestigungspunkt)
+    # Drehbalken: Balken mit verjüngten Enden, Schlagzähne, Nabe mit Schrauben
+    bar = box("waffe_drehbalken", (1.3, 0.16, 0.06), (0, 0, 0))
+    for v in bar.data.vertices:
+        if abs(v.co.x) > 0.5:
+            v.co.y *= 0.55
+    parts = [finish(bar, m_steel, bevel=0.012)]
+    for sx in (-1, 1):
+        parts.append(finish(box(f"balken_zahn_{sx}", (0.08, 0.06, 0.09), (sx * 0.62, sx * 0.03, 0)), m_dark, bevel=0.01))
+    parts.append(finish(cylinder("balken_nabe", 0.12, 0.1, (0, 0, -0.03), vertices=24), m_dark, bevel=0.01, smooth=True))
+    parts += _bolts("balken_schraube", [(0.07 * math.cos(2 * math.pi * k / 6), 0.07 * math.sin(2 * math.pi * k / 6), 0.035) for k in range(6)], m_bolt, r=0.01)
+    _join("waffe_drehbalken", parts)
+
+    # Trommel: Walze mit drei Zahnreihen (Achse Y)
+    parts = [finish(cylinder("trommel_walze", 0.13, 0.6, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_dark, bevel=0.015, smooth=True)]
+    for row in range(3):
+        a = 2 * math.pi * row / 3
+        for y in (-0.2, 0.0, 0.2):
+            t = box(f"trommel_zahn_{row}_{y}", (0.07, 0.08, 0.05), (0.15 * math.cos(a), y + (0.1 if row == 1 else 0), 0.15 * math.sin(a)))
+            t.rotation_euler = (0, -a, 0)
+            bpy.context.view_layer.objects.active = t
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+            parts.append(finish(t, m_steel, bevel=0.008))
+    for sy in (-1, 1):
+        parts.append(finish(cylinder(f"trommel_deckel_{sy}", 0.135, 0.02, (0, sy * 0.3, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_lack2, bevel=0.005, smooth=True))
+    _join("waffe_trommel", parts)
+
+    # Vertikalscheibe: dicke Scheibe mit zwei Schlagzähnen
+    parts = [finish(cylinder("vertikal_scheibe", 0.3, 0.06, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=40), m_steel, bevel=0.012, smooth=True)]
+    for sx in (-1, 1):
+        parts.append(finish(box(f"vertikal_zahn_{sx}", (0.09, 0.07, 0.07), (sx * 0.31, 0, 0.02 * sx)), m_dark, bevel=0.01))
+    parts.append(finish(cylinder("vertikal_nabe", 0.08, 0.1, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=20), m_dark, bevel=0.01, smooth=True))
+    _join("waffe_vertikal", parts)
+
+    # Kreissäge: Blatt mit 24 Zähnen und Nabe
+    blade = _teeth_disc("saege_blatt", 0.26, 0.02, 24, 0.035, m_steel)
+    hub = finish(cylinder("saege_nabe", 0.06, 0.04, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=16), m_dark, bevel=0.006, smooth=True)
+    _join("waffe_saege", [blade, hub])
+
+    # Halter für Waffen vorne (steht still, die Waffe dreht darin): zwei Arme
+    parts = []
+    for sy in (-1, 1):
+        parts.append(_panel_box(f"halter_arm_{sy}", (0.3, 0.035, 0.07), (-0.12, sy * 0.34, 0), m_frame, bevel=0.008))
+        parts.append(finish(cylinder(f"halter_lager_{sy}", 0.045, 0.05, (0, sy * 0.34, 0), rot=(math.pi / 2, 0, 0), vertices=16), m_dark, bevel=0.005, smooth=True))
+    _join("halter_front", parts)
+
+    # Flipper: Platte mit Rippen und Scharnier (Drehpunkt hinten)
+    plate = box("flipper_platte", (0.7, 0.7, 0.03), (0.35, 0, 0))
+    parts = [finish(plate, m_yellow, bevel=0.01)]
+    for y in (-0.25, 0, 0.25):
+        parts.append(finish(box(f"flipper_rippe_{y}", (0.6, 0.025, 0.03), (0.35, y, -0.025)), m_dark, bevel=0.005))
+    parts.append(finish(cylinder("flipper_scharnier", 0.03, 0.66, (0, 0, -0.01), rot=(math.pi / 2, 0, 0), vertices=16), m_steel, smooth=True))
+    for k in range(3):
+        parts.append(finish(box(f"flipper_streifen_{k}", (0.06, 0.66, 0.004), (0.12 + k * 0.2, 0, 0.016)), m_dark))
+    _join("waffe_flipper", parts)
+
+    # Hammer: Arm mit Kopf und Dorn (Drehpunkt hinten)
+    parts = [finish(box("hammer_arm", (0.75, 0.07, 0.07), (0.375, 0, 0)), m_steel, bevel=0.01)]
+    parts.append(_panel_box("hammer_kopf", (0.16, 0.3, 0.2), (0.72, 0, -0.05), m_dark, bevel=0.02))
+    parts.append(finish(cylinder("hammer_dorn", 0.035, 0.1, (0.72, 0, -0.19), vertices=12), m_steel, smooth=True))
+    parts.append(finish(cylinder("hammer_lager", 0.05, 0.12, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=16), m_dark, smooth=True))
+    _join("waffe_hammer", parts)
+
+    # Axt: langer Stiel, breite gebogene Klinge
+    parts = [finish(box("axt_stiel", (0.85, 0.06, 0.06), (0.425, 0, 0)), m_frame, bevel=0.01)]
+    bm = bmesh.new()
+    prof = [(0.72, 0.0), (0.98, 0.02), (1.02, -0.12), (0.98, -0.26), (0.72, -0.24), (0.8, -0.12)]
+    top = [bm.verts.new((x, 0.018, z)) for x, z in prof]
+    bot = [bm.verts.new((x, -0.018, z)) for x, z in prof]
+    bm.faces.new(top)
+    bm.faces.new(list(reversed(bot)))
+    for i in range(len(prof)):
+        j = (i + 1) % len(prof)
+        bm.faces.new((top[j], top[i], bot[i], bot[j]))
+    blade = _mesh_obj("axt_klinge", bm)
+    bpy.context.view_layer.objects.active = blade
+    blade.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    blade.select_set(False)
+    parts.append(finish(blade, m_steel, bevel=0.004))
+    parts.append(finish(cylinder("axt_lager", 0.05, 0.12, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=16), m_dark, smooth=True))
+    _join("waffe_axt", parts)
+
+    # Flammenwerfer: Tank, Rohr, Düse mit Zündflamme (Düse bei x = 0.42)
+    parts = [finish(cylinder("flamme_tank", 0.07, 0.22, (-0.08, 0, 0.11), vertices=20), m_red if False else m_lack2, bevel=0.015, smooth=True)]
+    parts.append(finish(cylinder("flamme_tankband", 0.073, 0.03, (-0.08, 0, 0.16), vertices=20), m_dark, smooth=True))
+    parts.append(finish(cylinder("flamme_rohr", 0.025, 0.44, (0.18, 0, 0.12), rot=(0, math.pi / 2, 0), vertices=12), m_steel, smooth=True))
+    nozzle = cylinder("flamme_duese", 0.045, 0.08, (0.42, 0, 0.12), rot=(0, math.pi / 2, 0), vertices=16)
+    for v in nozzle.data.vertices:
+        if v.co.z > 0:  # vor der Drehung: z = Achse -> vorne aufweiten
+            v.co.x *= 1.3
+            v.co.y *= 1.3
+    parts.append(finish(nozzle, m_dark, bevel=0.005, smooth=True))
+    parts.append(finish(box("flamme_zuender", (0.02, 0.02, 0.02), (0.47, 0, 0.165)), m_flame))
+    _join("waffe_flammenwerfer", parts)
+
+    # Quetschzange: Sockel und zwei Backen (eigene Teile zum Bewegen)
+    _panel_box("waffe_zange", (0.16, 0.32, 0.12), (0, 0, 0), m_frame, bevel=0.015)
+    for sy, name in ((1, "zange_links"), (-1, "zange_rechts")):
+        jaw_parts = [finish(box(f"{name}_arm", (0.36, 0.05, 0.08), (0.18, sy * 0.03, 0)), m_dark, bevel=0.012)]
+        tip = box(f"{name}_spitze", (0.1, 0.05, 0.08), (0.39, -sy * 0.03, 0))
+        tip.rotation_euler = (0, 0, -sy * 0.6)
+        bpy.context.view_layer.objects.active = tip
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        jaw_parts.append(finish(tip, m_steel, bevel=0.01))
+        for k in range(3):
+            jaw_parts.append(finish(box(f"{name}_zahn_{k}", (0.03, 0.025, 0.05), (0.1 + k * 0.08, -sy * 0.005, 0)), m_steel))
+        jaw = _join(name, jaw_parts)
+        _origin(jaw, (0.05, sy * 0.12, 0))
+    # Hebegabel: zwei Zinken und Querträger (Drehpunkt hinten)
+    parts = [finish(box("heber_traeger", (0.06, 0.6, 0.06), (0, 0, 0)), m_frame, bevel=0.01)]
+    for sy in (-1, 1):
+        prong = box(f"heber_zinke_{sy}", (0.55, 0.07, 0.035), (0.3, sy * 0.2, -0.02))
+        for v in prong.data.vertices:
+            if v.co.x > 0.2:
+                v.co.z *= 0.35
+        parts.append(finish(prong, m_yellow, bevel=0.006))
+    _join("waffe_heber", parts)
+
+    # Rammsporne: Platte mit vier Stahlspitzen nach vorne (Breite 0.85, wird skaliert)
+    parts = [_panel_box("sporne_platte", (0.04, 0.85, 0.16), (0, 0, 0), m_dark, bevel=0.008)]
+    for k, y in enumerate((-0.3, -0.1, 0.1, 0.3)):
+        spike = bpy.ops.mesh.primitive_cone_add(radius1=0.035, depth=0.13, vertices=12, location=(0.085, y, 0), rotation=(0, math.pi / 2, 0))
+        parts.append(finish(bpy.context.active_object, m_steel, smooth=True))
+    _join("zusatz_sporne", parts)
+
     # Panzerplatte (Einheit, wird an die Seiten skaliert) und Aufrichter-Arm
-    finish(box("panzer_platte", (1, 1, 1), (0, 0, 0)), m_dark, uv_scale=0.8, bevel=0.01)
-    finish(box("aufrichter_arm", (0.08, 0.4, 0.05), (0, 0, 0)), m_yellow)
+    parts = [_panel_box("panzer_platte_k", (1, 1, 1), (0, 0, 0), m_dark, bevel=0.01)]
+    _join("panzer_platte", parts)
+    parts = [finish(box("aufrichter_stange", (0.3, 0.04, 0.04), (0.15, 0, 0)), m_steel, bevel=0.006),
+             finish(box("aufrichter_kissen", (0.06, 0.22, 0.03), (0.3, 0, 0)), m_yellow, bevel=0.008)]
+    _join("aufrichter_arm", parts)
     export(os.path.join(OUT, "teile.glb"))
 
 
-build_colosseum()
-build_rome()
+import sys
+# Mit "-- teile" nur die Bot-Teile bauen (schneller).
+if "teile" not in sys.argv:
+    build_colosseum()
+    build_rome()
 build_parts()
 print("Fertig.")
