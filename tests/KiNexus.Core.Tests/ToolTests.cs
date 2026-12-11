@@ -357,6 +357,48 @@ public sealed class ToolTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => tool.Resolve("bild.exe", mustBeTextFile: true));
     }
 
+    [Fact]
+    public async Task FileTool_Replace_ChangesOnlyThePlaceAndReportsDiff()
+    {
+        var tool = Files();
+        var file = _temp.Combine("arbeitsordner", "seite.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "a\nb\nc\nb\n", Ct);
+        var host = new ScriptedHost();
+
+        Assert.Contains("2-mal", await tool.ReplaceAsync("seite.html", "b", "x", host, Ct), StringComparison.Ordinal);
+        Assert.Contains("nicht vor", await tool.ReplaceAsync("seite.html", "zzz", "x", host, Ct), StringComparison.Ordinal);
+        Assert.Empty(host.Questions);
+
+        await tool.ReplaceAsync("seite.html", "c\nb", "c\nneu", host, Ct);
+        Assert.Equal("a\nb\nc\nneu\n", await File.ReadAllTextAsync(file, Ct));
+        Assert.Equal("a\nb\nc\nb\n", await File.ReadAllTextAsync(file + ".bak", Ct));
+        var change = Assert.Single(host.Steps, s => s.Kind == "änderung");
+        Assert.Contains("+1 −1", change.Title, StringComparison.Ordinal);
+        Assert.Contains("- b", change.Detail, StringComparison.Ordinal);
+        Assert.Contains("+ neu", change.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LineDiff_ShowsOnlyChangedLinesWithContext()
+    {
+        var diff = LineDiff.Compute("1\n2\n3\n4\n5\n6\n7\n8", "1\n2\n3\nvier\n5\n6\n7\n8\n9");
+        Assert.Equal(2, diff.Added);
+        Assert.Equal(1, diff.Removed);
+        Assert.Equal("  3\n- 4\n+ vier\n  5\n…\n  8\n+ 9", diff.Text);
+        Assert.False(LineDiff.Compute("x", "x").Changed);
+        Assert.Equal(2, LineDiff.Compute("", "a\nb").Added);
+    }
+
+    [Theory]
+    [InlineData("manuell", ConfirmRisk.Low, false)]
+    [InlineData("auto", ConfirmRisk.Low, true)]
+    [InlineData("auto", ConfirmRisk.High, false)]
+    [InlineData("immer", ConfirmRisk.High, true)]
+    [InlineData("immer", ConfirmRisk.Question, false)]
+    [InlineData(null, ConfirmRisk.Low, false)]
+    public void ConfirmModes_AutoAllows(string? mode, ConfirmRisk risk, bool expected) => Assert.Equal(expected, ConfirmModes.AutoAllows(mode, risk));
+
     [Theory]
     [InlineData(@"C:\a\b", @"C:\a", true)]
     [InlineData(@"C:\a", @"C:\a\", true)]

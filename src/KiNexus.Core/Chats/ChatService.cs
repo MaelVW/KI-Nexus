@@ -296,7 +296,7 @@ public sealed class ChatService(
                 yield return new ToolStarted(tool.Name, tool.DisplayName, task);
                 var steps = new List<ToolStep>();
                 var channel = System.Threading.Channels.Channel.CreateUnbounded<ToolStep>();
-                var host = new ChatToolHost(engines, progress, Confirm, channel.Writer);
+                var host = new ChatToolHost(engines, progress, Confirm, channel.Writer, () => settings.Current.Tools.ConfirmMode);
                 var timer = Stopwatch.StartNew();
                 var invocation = new ToolInvocation(chat.Id, ki, task,
                     [.. previous.SelectMany(m => m.ToolRuns).Concat(runs).Where(r => r.Tool == tool.Name)])

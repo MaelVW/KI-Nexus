@@ -98,7 +98,7 @@ public sealed partial class McpTool(McpHub hub, Func<int> maxSteps) : ITool
                     var shown = args.ValueKind == System.Text.Json.JsonValueKind.Object ? args.GetRawText() : "{}";
                     if (config.AskBeforeCall && !await host.ConfirmAsync("Externes Tool ausführen?",
                             $"Die KI möchte beim MCP-Server „{config.Name}“ das Werkzeug „{info.Name}“ ausführen mit:\n\n{(shown.Length > 1500 ? shown[..1500] + " …" : shown)}",
-                            "Ausführen").ConfigureAwait(false))
+                            "Ausführen", ConfirmRisk.High).ConfigureAwait(false))
                     {
                         host.Report(new ToolStep("hinweis", $"Abgelehnt: {config.Name} → {info.Name}"));
                         return new SubToolOutput("Der Benutzer hat diesen Aufruf abgelehnt. Nichts ausgeführt.");

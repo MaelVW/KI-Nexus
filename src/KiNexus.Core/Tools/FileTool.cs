@@ -14,6 +14,9 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
     public const long MaxFileBytes = 1024 * 1024;
     public const int MaxListEntries = 200;
 
+    /// <summary>Beim Schreiben steckt die ganze Datei in der Antwort der KI. Mit 4096 war bei etwa 12 KB Schluss.</summary>
+    public const int MaxAnswerTokens = 16_384;
+
     /// <summary>Erst einmal Textdateien (Wunsch von Mael: Text, später HTML, C# und Ähnliches; die sind schon dabei).</summary>
     public static readonly IReadOnlySet<string> TextExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -38,9 +41,11 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
         Erlaubte Ordner (nur dort): {string.Join("; ", Roots)}
         Relative Pfade gelten im ersten Ordner (Arbeitsordner).
         Nur Textdateien: {string.Join(" ", TextExtensions.Order())}.
-        Werkzeuge: liste(ordner), lesen(pfad), schreiben(pfad, inhalt), anhaengen(pfad, inhalt).
-        - schreiben ersetzt die ganze Datei. Schreib immer den vollständigen Inhalt, nie "…" oder "Rest wie vorher".
-        - Vor dem Ändern einer bestehenden Datei zuerst lesen.
+        Werkzeuge: liste(ordner), lesen(pfad), ersetzen(pfad, alt, neu), schreiben(pfad, inhalt), anhaengen(pfad, inhalt).
+        - Bestehende Datei ändern: zuerst lesen, dann ersetzen (alt = genaue Stelle aus der Datei, kommt genau einmal vor).
+          Für mehrere Stellen ersetzen mehrmals aufrufen. So bleibt der Rest der Datei sicher gleich.
+        - schreiben nur für neue Dateien oder wenn sich fast alles ändert. Dann immer den vollständigen Inhalt, nie "…" oder "Rest wie vorher".
+        - Prüf nach dem Ändern selbst, ob der Code stimmt (Syntax, Klammern, ob alles zusammenpasst). Bei Bedarf nochmals lesen.
         - Der Benutzer bestätigt jedes Schreiben. Sagt er nein, versuch es nicht nochmals.
         Antwort am Ende (ohne Werkzeug): kurz auf Deutsch, was du gelesen oder geschrieben hast (mit vollem Pfad),
         und beim Lesen den Inhalt oder das, wonach gefragt wurde.
@@ -61,6 +66,10 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
                 ToolSchema.Object(("pfad", "Datei", true), ("inhalt", "Vollständiger neuer Inhalt", true)),
                 async (args, token) => new SubToolOutput(await WriteAsync(ToolSchema.GetText(args, "pfad"), ToolSchema.GetText(args, "inhalt"), append: false, host, token)
                     .ConfigureAwait(false))),
+            new("ersetzen", "Ersetzt eine Textstelle in einer Datei (alt muss genau einmal vorkommen).",
+                ToolSchema.Object(("pfad", "Datei", true), ("alt", "Genauer Text aus der Datei", true), ("neu", "Neuer Text an seiner Stelle", true)),
+                async (args, token) => new SubToolOutput(await ReplaceAsync(ToolSchema.GetText(args, "pfad"), ToolSchema.GetText(args, "alt"), ToolSchema.GetText(args, "neu"),
+                    host, token).ConfigureAwait(false))),
             new("anhaengen", "Hängt Text ans Ende einer Textdatei an.",
                 ToolSchema.Object(("pfad", "Datei", true), ("inhalt", "Text zum Anhängen", true)),
                 async (args, token) => new SubToolOutput(await WriteAsync(ToolSchema.GetText(args, "pfad"), ToolSchema.GetText(args, "inhalt"), append: true, host, token)
@@ -68,7 +77,7 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
         };
 
         var result = await SubAgent.RunAsync(invocation.Ki, Instructions(), invocation.Task, tools, host,
-            new SubAgentLimits(MaxSteps: maxSteps(), MaxToolResultChars: 60_000, MaxAnswerTokens: 4096), ct).ConfigureAwait(false);
+            new SubAgentLimits(MaxSteps: maxSteps(), MaxToolResultChars: 60_000, MaxAnswerTokens: MaxAnswerTokens), ct).ConfigureAwait(false);
         return result.Text.Length == 0 ? ToolResult.Error("Das Tool Dateien hat kein Ergebnis geliefert.") : new ToolResult(result.Text);
     }
 
@@ -152,16 +161,93 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
     public async Task<string> WriteAsync(string path, string content, bool append, IToolHost host, CancellationToken ct)
     {
         var full = Resolve(path, mustBeTextFile: true);
-        if (Encoding.UTF8.GetByteCount(content) > MaxFileBytes)
+        var exists = File.Exists(full);
+        var old = exists ? await ReadTextAsync(full, ct).ConfigureAwait(false) : null;
+        if (old is null && exists)
+        {
+            return $"{full} ist grösser als 1 MB. So grosse Dateien ändert das Tool nicht.";
+        }
+
+        var updated = append ? (old ?? "") + content : content;
+        return await CommitAsync(full, old, updated, append ? "anhängen an" : exists ? "ändern" : "neu anlegen", host, ct).ConfigureAwait(false);
+    }
+
+    public async Task<string> ReplaceAsync(string path, string oldText, string newText, IToolHost host, CancellationToken ct)
+    {
+        var full = Resolve(path, mustBeTextFile: true);
+        if (!File.Exists(full))
+        {
+            return $"Die Datei {full} gibt es nicht. Neue Dateien mit schreiben anlegen.";
+        }
+
+        if (oldText.Length == 0)
+        {
+            return "alt ist leer. Gib die genaue Stelle aus der Datei an.";
+        }
+
+        var current = await ReadTextAsync(full, ct).ConfigureAwait(false);
+        if (current is null)
+        {
+            return $"{full} ist grösser als 1 MB. So grosse Dateien ändert das Tool nicht.";
+        }
+
+        // Die KI schreibt oft \n, die Datei hat \r\n: dann im Stil der Datei suchen.
+        if (!current.Contains(oldText, StringComparison.Ordinal) && current.Contains("\r\n", StringComparison.Ordinal))
+        {
+            oldText = oldText.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+            newText = newText.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+        }
+
+        var count = Count(current, oldText);
+        if (count != 1)
+        {
+            return count == 0
+                ? $"Die Stelle kommt in {full} nicht vor. Lies die Datei nochmals und nimm den Text genau so (Leerzeichen, Einrückung)."
+                : $"Die Stelle kommt in {full} {count}-mal vor. Nimm mehr Text rundherum dazu, damit sie eindeutig ist.";
+        }
+
+        var index = current.IndexOf(oldText, StringComparison.Ordinal);
+        var updated = string.Concat(current.AsSpan(0, index), newText, current.AsSpan(index + oldText.Length));
+        return await CommitAsync(full, current, updated, "ändern", host, ct).ConfigureAwait(false);
+    }
+
+    private static int Count(string text, string part)
+    {
+        var count = 0;
+        for (var i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static async Task<string?> ReadTextAsync(string full, CancellationToken ct) =>
+        new FileInfo(full).Length > MaxFileBytes ? null : await File.ReadAllTextAsync(full, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// Fragt (mit Diff statt nur dem Anfang der Datei), sichert die alte Fassung als .bak, schreibt
+    /// und meldet der Tool-Karte einen Schritt "änderung" mit dem Diff.
+    /// </summary>
+    private async Task<string> CommitAsync(string full, string? old, string updated, string action, IToolHost host, CancellationToken ct)
+    {
+        if (Encoding.UTF8.GetByteCount(updated) > MaxFileBytes)
         {
             return "Der Inhalt ist grösser als 1 MB. So grosse Dateien schreibt das Tool nicht.";
         }
 
-        var exists = File.Exists(full);
-        var preview = content.Length > 600 ? content[..600] + "\n…" : content;
-        var action = append ? "anhängen an" : exists ? "überschreiben (Sicherung als .bak)" : "neu anlegen";
+        var diff = LineDiff.Compute(old ?? "", updated);
+        if (old is not null && !diff.Changed && old == updated)
+        {
+            return $"Nichts geändert: {full} hat schon genau diesen Inhalt.";
+        }
+
+        var name = Path.GetFileName(full);
+        var insideWorkspace = IsInside(full, Roots[0]);
+        var risk = insideWorkspace || old is null ? ConfirmRisk.Low : ConfirmRisk.High;
         var allowed = await host.ConfirmAsync("Datei schreiben?",
-            $"Die KI möchte {full} {action}.\n\n{preview}", append ? "Anhängen" : "Schreiben").ConfigureAwait(false);
+            $"Die KI möchte {full} {action} ({diff.Counts} Zeilen){(old is null ? "" : ", alte Fassung als .bak")}.\n\n{diff.Text}",
+            "Schreiben", risk).ConfigureAwait(false);
         if (!allowed)
         {
             host.Report(new ToolStep("hinweis", $"Abgelehnt: {full}"));
@@ -169,18 +255,13 @@ public sealed class FileTool(string workspace, Func<IReadOnlyList<string>> allow
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        if (append)
-        {
-            await File.AppendAllTextAsync(full, content, ct).ConfigureAwait(false);
-            return $"Angehängt an {full} ({content.Length} Zeichen).";
-        }
-
-        if (exists)
+        if (old is not null)
         {
             File.Copy(full, full + ".bak", overwrite: true);
         }
 
-        await File.WriteAllTextAsync(full, content, new UTF8Encoding(false), ct).ConfigureAwait(false);
-        return $"Geschrieben: {full} ({content.Length} Zeichen){(exists ? ", alte Fassung als .bak gesichert" : "")}.";
+        await File.WriteAllTextAsync(full, updated, new UTF8Encoding(false), ct).ConfigureAwait(false);
+        host.Report(new ToolStep("änderung", $"{name}  {diff.Counts}{(old is null ? "  (neu)" : "")}", diff.Text));
+        return $"Geschrieben: {full} ({diff.Counts} Zeilen){(old is null ? "" : ", alte Fassung als .bak gesichert")}.";
     }
 }

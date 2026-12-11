@@ -38,6 +38,7 @@ public sealed partial class ChatSessionViewModel : ObservableObject
         _chats = chats;
         _engines = engines;
         _settings = settings;
+        _settings.Saved += (_, _) => OnPropertyChanged(nameof(ConfirmModeText));
         _dialogs = dialogs;
         _shell = shell;
         _kis = kis;

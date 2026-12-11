@@ -52,6 +52,9 @@ public sealed class ToolSettings
     /// <summary>Code ausführen (N2): vor jedem Lauf nachfragen und den Code zeigen.</summary>
     public bool CodeAskBeforeRun { get; set; } = true;
 
+    /// <summary>Wann Tools nachfragen: "manuell" (immer fragen), "auto" (Harmloses ohne Nachfrage, Heikles fragen) oder "immer" (alles erlauben).</summary>
+    public string ConfirmMode { get; set; } = KiNexus.Core.Tools.ConfirmModes.Manual;
+
     /// <summary>So viele Werkzeug-Schritte höchstens pro Tool-Lauf.</summary>
     public int MaxSteps { get; set; } = 8;
 

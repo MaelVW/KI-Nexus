@@ -9,7 +9,8 @@ namespace KiNexus.Core.Tools;
 /// Was ein Tool im Chat bekommt: die Engine (für den Unter-Chat), die Rückfrage an den Benutzer
 /// und einen Kanal für die Schritte der Tool-Karte. Zählt die Token im Unter-Chat.
 /// </summary>
-public sealed class ChatToolHost(EngineManager engines, IProgress<string>? progress, ToolConfirmation? confirm, ChannelWriter<ToolStep> steps) : IToolHost
+public sealed class ChatToolHost(EngineManager engines, IProgress<string>? progress, ToolConfirmation? confirm, ChannelWriter<ToolStep> steps,
+    Func<string>? confirmMode = null) : IToolHost
 {
     private int _subTokens;
 
@@ -30,7 +31,18 @@ public sealed class ChatToolHost(EngineManager engines, IProgress<string>? progr
     }
 
     public Task<bool> ConfirmAsync(string title, string message, string confirmText) =>
-        confirm is null ? Task.FromResult(false) : confirm(title, message, confirmText);
+        ConfirmAsync(title, message, confirmText, ConfirmRisk.High);
+
+    public Task<bool> ConfirmAsync(string title, string message, string confirmText, ConfirmRisk risk)
+    {
+        if (ConfirmModes.AutoAllows(confirmMode?.Invoke(), risk))
+        {
+            Report(new ToolStep("auto", $"Ohne Nachfrage erlaubt: {title.TrimEnd('?')}"));
+            return Task.FromResult(true);
+        }
+
+        return confirm is null ? Task.FromResult(false) : confirm(title, message, confirmText);
+    }
 
     public void Report(ToolStep step) => steps.TryWrite(step);
 }

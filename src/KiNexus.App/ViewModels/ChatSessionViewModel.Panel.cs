@@ -18,6 +18,29 @@ public sealed record EnvironmentItem(string Label, string Value, string ToolTip 
 /// </summary>
 public sealed partial class ChatSessionViewModel
 {
+    /// <summary>Kurz für den Knopf unter dem Eingabefeld: wann Tools nachfragen.</summary>
+    public string ConfirmModeText => _settings.Current.Tools.ConfirmMode switch
+    {
+        ConfirmModes.Auto => "Fragen: Auto",
+        ConfirmModes.Always => "Fragen: nie",
+        _ => "Fragen: immer",
+    };
+
+    /// <summary>Wechselt Manuell → Auto → Immer erlauben → Manuell (gilt für alle Chats, wie in den Einstellungen).</summary>
+    [RelayCommand]
+    private async Task CycleConfirmModeAsync()
+    {
+        var settings = Core.JsonDefaults.Clone(_settings.Current);
+        settings.Tools.ConfirmMode = settings.Tools.ConfirmMode switch
+        {
+            ConfirmModes.Manual => ConfirmModes.Auto,
+            ConfirmModes.Auto => ConfirmModes.Always,
+            _ => ConfirmModes.Manual,
+        };
+        await _settings.SaveAsync(settings, CancellationToken.None).ConfigureAwait(true);
+        OnPropertyChanged(nameof(ConfirmModeText));
+    }
+
     private ToolRunViewModel? _currentTool;
 
     /// <summary>Alle Tools zum Ein- und Ausschalten. Gespeichert pro Chat.</summary>

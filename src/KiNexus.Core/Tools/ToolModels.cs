@@ -47,12 +47,47 @@ public interface IToolHost
     /// <summary>Fragt den Benutzer (z.B. vor dem Schreiben einer Datei). True = erlaubt.</summary>
     Task<bool> ConfirmAsync(string title, string message, string confirmText);
 
+    /// <summary>
+    /// Wie oben, mit Risiko: Je nach Einstellung (Manuell / Auto / Immer erlauben) erlaubt die App das ohne Nachfrage.
+    /// Hosts ohne Modus (z.B. in Tests) fragen einfach.
+    /// </summary>
+    Task<bool> ConfirmAsync(string title, string message, string confirmText, ConfirmRisk risk) => ConfirmAsync(title, message, confirmText);
+
     /// <summary>Ein Schritt für die Tool-Karte (live).</summary>
     void Report(ToolStep step);
 }
 
+/// <summary>Wie heikel eine Aktion ist, die der Benutzer bestätigen soll.</summary>
+public enum ConfirmRisk
+{
+    /// <summary>Leicht rückgängig oder abgeschottet (Datei im Arbeitsordner mit .bak, Code ohne Internet). „Auto“ erlaubt das.</summary>
+    Low,
+
+    /// <summary>Kann etwas kaufen, senden oder fremde Dateien ändern. „Auto“ fragt, nur „Immer erlauben“ nicht.</summary>
+    High,
+
+    /// <summary>Eine echte Frage der KI an den Benutzer (ja/nein). Wird immer gefragt.</summary>
+    Question,
+}
+
+/// <summary>Einstellung, wann Tools nachfragen (<see cref="Settings.ToolSettings.ConfirmMode"/>).</summary>
+public static class ConfirmModes
+{
+    public const string Manual = "manuell";
+    public const string Auto = "auto";
+    public const string Always = "immer";
+
+    /// <summary>True = ohne Nachfrage erlauben.</summary>
+    public static bool AutoAllows(string? mode, ConfirmRisk risk) => risk switch
+    {
+        ConfirmRisk.Question => false,
+        ConfirmRisk.Low => mode is Auto or Always,
+        _ => mode is Always,
+    };
+}
+
 /// <summary>Ein Schritt im Unter-Chat, für die Tool-Karte.</summary>
-/// <param name="Kind">"aufruf", "ergebnis", "hinweis" oder "fehler".</param>
+/// <param name="Kind">"aufruf", "ergebnis", "hinweis", "fehler", "auto" (ohne Nachfrage erlaubt) oder "änderung" (Datei, Detail = Diff).</param>
 public sealed record ToolStep(string Kind, string Title, string Detail = "");
 
 /// <summary>Ergebnis eines Tools.</summary>

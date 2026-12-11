@@ -93,6 +93,9 @@ public sealed partial class ToolRunViewModel : ObservableObject
     public string Task { get; }
     public ObservableCollection<ToolStep> Steps { get; } = [];
 
+    /// <summary>Geänderte Dateien mit Diff: sichtbar auch bei zugeklappter Karte (wie in Claude Code).</summary>
+    public ObservableCollection<FileChangeViewModel> Changes { get; } = [];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Header))]
     private bool _isRunning;
@@ -116,15 +119,31 @@ public sealed partial class ToolRunViewModel : ObservableObject
     public void Add(ToolStep step)
     {
         Steps.Add(step);
+        AddChange(step);
         OnPropertyChanged(nameof(Header));
+    }
+
+    private void AddChange(ToolStep step)
+    {
+        if (step.Kind != "änderung")
+        {
+            return;
+        }
+
+        var lines = step.Detail.Split('\n')
+            .Select(l => new DiffLineViewModel(l, l.Length == 0 ? " " : l[0] is '+' or '-' ? l[0].ToString() : l.StartsWith('…') ? "…" : " "))
+            .ToList();
+        Changes.Add(new FileChangeViewModel(step.Title, lines));
     }
 
     public void Finish(ToolRun run)
     {
         Steps.Clear();
+        Changes.Clear();
         foreach (var step in run.Steps)
         {
             Steps.Add(step);
+            AddChange(step);
         }
 
         Result = run.Result;
@@ -133,6 +152,12 @@ public sealed partial class ToolRunViewModel : ObservableObject
         IsRunning = false;
     }
 }
+
+/// <summary>Eine geänderte Datei in der Tool-Karte: Name mit +/− und die Diff-Zeilen.</summary>
+public sealed record FileChangeViewModel(string Title, IReadOnlyList<DiffLineViewModel> Lines);
+
+/// <summary>Eine Diff-Zeile. Kind: "+" neu, "-" weg, " " gleich, "…" Lücke.</summary>
+public sealed record DiffLineViewModel(string Text, string Kind);
 
 /// <summary>Ein Stück im Kontext-Balken der Seitenleiste.</summary>
 public sealed record ContextPartViewModel(string Key, string Label, int Tokens, string Detail, double Share)

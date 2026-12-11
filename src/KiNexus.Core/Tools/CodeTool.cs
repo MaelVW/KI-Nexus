@@ -101,7 +101,7 @@ public sealed class CodeTool(ICodeRunner runner, AttachmentStore attachments, st
         {
             var preview = code.Length > 1500 ? code[..1500] + "\n…" : code;
             if (!await host.ConfirmAsync("Code ausführen?", $"Die KI möchte diesen Python-Code ausführen (im Ordner {folder}, ohne Internet, höchstens {settings.TimeoutSeconds} s):\n\n{preview}",
-                    "Ausführen").ConfigureAwait(false))
+                    "Ausführen", ConfirmRisk.Low).ConfigureAwait(false))
             {
                 host.Report(new ToolStep("hinweis", "Ausführen abgelehnt"));
                 return "Der Benutzer hat das Ausführen abgelehnt. Nichts ausgeführt.";

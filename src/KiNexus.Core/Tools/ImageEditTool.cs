@@ -130,7 +130,7 @@ public sealed class ImageEditTool(StudioRunner studio, Func<string?> hardwarePro
             _ => throw new ArgumentOutOfRangeException(nameof(operation)),
         };
         if (!await host.ConfirmAsync("Bild bearbeiten?", $"Die KI möchte {action}. Das Original bleibt unverändert; das Ergebnis kommt als neuer Anhang in diesen Chat.",
-                "Bearbeiten").ConfigureAwait(false))
+                "Bearbeiten", ConfirmRisk.Low).ConfigureAwait(false))
         {
             host.Report(new ToolStep("hinweis", "Bildbearbeitung abgelehnt"));
             return new SubToolOutput("Der Benutzer hat die Bildbearbeitung abgelehnt. Nichts wurde geändert.", Finish: true);

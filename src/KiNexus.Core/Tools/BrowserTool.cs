@@ -131,7 +131,7 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
                     return new SubToolOutput(string.Create(CultureInfo.InvariantCulture, $"{seconds} Sekunden gewartet."));
                 }),
             new("fragen", "Fragt den Benutzer (ja/nein), z.B. vor dem Buchen.", ToolSchema.Object(("frage", ToolSchema.Text("Frage"), true)),
-                async (args, _) => new SubToolOutput(await host.ConfirmAsync("Die KI im Browser fragt", ToolSchema.GetText(args, "frage"), "Ja").ConfigureAwait(false)
+                async (args, _) => new SubToolOutput(await host.ConfirmAsync("Die KI im Browser fragt", ToolSchema.GetText(args, "frage"), "Ja", ConfirmRisk.Question).ConfigureAwait(false)
                     ? "Der Benutzer sagt ja."
                     : "Der Benutzer sagt nein. Nicht weitermachen mit diesem Schritt.")),
             new("uebergeben", "Gibt das Fenster dem Benutzer (Bezahlen, Anmelden, Captcha, fertig zum Selbermachen).",
@@ -209,7 +209,7 @@ public sealed partial class BrowserTool(IBrowserSession browser, Func<KiProfile,
 
         if (element.Kind is "button" or "input:submit" or "link" && IsCommitting(element.Label)
             && !await host.ConfirmAsync("KI möchte im Browser klicken", $"Die KI möchte auf „{element.Label}“ klicken ({page.Title}). Das kann etwas buchen, kaufen oder senden.",
-                "Klicken lassen").ConfigureAwait(false))
+                "Klicken lassen", ConfirmRisk.High).ConfigureAwait(false))
         {
             return new SubToolOutput($"Der Benutzer will nicht, dass „{element.Label}“ geklickt wird. Frag nach, was stattdessen, oder übergib.");
         }

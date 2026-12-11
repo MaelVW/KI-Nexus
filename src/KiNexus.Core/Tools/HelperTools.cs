@@ -174,7 +174,7 @@ public sealed class MemoryTool(string file, Func<DateTime> now) : ITool
         }
 
         var entry = all[number - 1];
-        if (!await host.ConfirmAsync("Aus dem Gedächtnis löschen?", $"Die KI möchte diese Notiz vergessen:\n\n{entry}", "Vergessen").ConfigureAwait(false))
+        if (!await host.ConfirmAsync("Aus dem Gedächtnis löschen?", $"Die KI möchte diese Notiz vergessen:\n\n{entry}", "Vergessen", ConfirmRisk.Low).ConfigureAwait(false))
         {
             return "Der Benutzer will das nicht vergessen. Nichts gelöscht.";
         }

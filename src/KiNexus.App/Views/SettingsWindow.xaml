@@ -323,6 +323,12 @@
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,10"
                                    Text="Ein- und ausschalten pro Chat über das + unter dem Eingabefeld oder im Terminal mit /tool." />
 
+                        <TextBlock Text="Nachfragen vor Aktionen" Style="{StaticResource Text.Label}" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Gilt für alle Tools: Dateien schreiben, Code ausführen, Browser-Klicks, externe Tools. Was ohne Nachfrage lief, steht in der Tool-Karte. Fragen der KI an dich kommen immer." />
+                        <ComboBox Width="420" HorizontalAlignment="Left" ItemsSource="{Binding ConfirmModeChoices}" DisplayMemberPath="Name" SelectedValuePath="Value"
+                                  SelectedValue="{Binding ConfirmMode}" AutomationProperties.Name="Nachfragen vor Aktionen" Margin="0,0,0,14" />
+
                         <TextBlock Text="Websuche" Style="{StaticResource Text.Label}" />
                         <ComboBox Width="320" HorizontalAlignment="Left" Margin="0,4,0,0" SelectedIndex="0" AutomationProperties.Name="Suchanbieter">
                             <ComboBoxItem Content="DuckDuckGo (ohne Konto, nur Suchbegriffe gehen raus)" />
@@ -378,7 +384,8 @@
 
                         <TextBlock Text="Rezepte (Abläufe aus mehreren Tools)" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
-                                   Text="Ein Rezept ist eine kurze Anleitung in Markdown. Im Chat unter + → Rezepte einschalten, dann z.B. „Mach einen Recherche-Bericht über …“. Eigene liegen in dataezepte." />
+                                   Text="Ein Rezept ist eine kurze Anleitung in Markdown. Im Chat unter + → Rezepte einschalten, dann z.B. „Mach einen Recherche-Bericht über …“. Eigene liegen in data
+ezepte." />
                         <ItemsControl ItemsSource="{Binding Recipes}" AutomationProperties.AutomationId="Recipes">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

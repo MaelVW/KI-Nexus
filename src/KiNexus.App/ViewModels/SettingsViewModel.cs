@@ -9,6 +9,7 @@ using KiNexus.Core;
 using KiNexus.Core.Hardware;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Knowledge;
+using KiNexus.Core.Tools;
 using KiNexus.Core.Paths;
 using KiNexus.Core.Settings;
 using KiNexus.Engines.Updates;
@@ -211,6 +212,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<string> AllowedFolders { get; } = [];
 
     [ObservableProperty] private string _toolMaxSteps = "8";
+
+    [ObservableProperty] private string _confirmMode = ConfirmModes.Manual;
+
+    public IReadOnlyList<SettingChoice> ConfirmModeChoices { get; } =
+    [
+        new(ConfirmModes.Manual, "Manuell: vor jeder Aktion fragen (Standard)"),
+        new(ConfirmModes.Auto, "Auto: Harmloses selbst erlauben, Heikles fragen"),
+        new(ConfirmModes.Always, "Immer erlauben: nie fragen (auch Kaufen/Senden)"),
+    ];
 
     public IReadOnlyList<SettingChoice> ToolStepChoices { get; } =
     [
@@ -614,6 +624,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         CodeAskBeforeRun = settings.Tools.CodeAskBeforeRun;
+        ConfirmMode = ConfirmModeChoices.FirstOrDefault(c => c.Value == settings.Tools.ConfirmMode)?.Value ?? ConfirmModes.Manual;
         CodeTimeout = CodeTimeoutChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.CodeTimeoutSeconds))?.Value ?? "60";
         McpServers.Clear();
         foreach (var server in settings.Tools.McpServers)
@@ -667,6 +678,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.Tools.KnowledgeFolders = [.. KnowledgeFolders];
         settings.Tools.McpServers = [.. McpServers.Select(s => s.ToConfig()).Where(s => s.Name.Length > 0 && s.Command.Length > 0)];
         settings.Tools.CodeAskBeforeRun = CodeAskBeforeRun;
+        settings.Tools.ConfirmMode = ConfirmMode;
         settings.Tools.CodeTimeoutSeconds = int.Parse(CodeTimeout.Length == 0 ? "60" : CodeTimeout, CultureInfo.InvariantCulture);
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
         settings.Tools.SearchProvider = "duckduckgo";
