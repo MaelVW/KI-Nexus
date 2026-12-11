@@ -202,7 +202,14 @@ Neuer Tab **Arena**. Wie Robot Wars, in einfachem 3D: Jede KI baut in einer Vorb
 | **A5** | Spieler und Rangliste: Name plus Schlüsselpaar lokal (kein Passwort), Elo/Glicko-2, zwei Ranglisten (Gleiches Modell, Ranked), Saison und aller Zeiten. Speicher im Worker (D1) bzw. SQLite im Container | 📝 |
 | **A6** | Feinschliff: Arena-Gefahren (Sägen, Grube, Hammer), Zuschauer, Replays teilen, Kameras, Sound | 📝 |
 
-Offen, vor A1 mit Mael klären: genaues Arena-Modell (Name, Grösse), Länge der Vorbereitungsphase, Kampfdauer und Siegregeln (Ausschalten, Grube, Punkte der Jury nach Zeit).
+Entscheide für A1 (Mael, 11.12.2026):
+
+| Frage | Entscheid |
+|---|---|
+| Arena-Modell (Modus „Gleiches Modell“) | **Qwen3 1.7B** (2.1 GB, läuft fast überall; Mael hat es schon in `models\qwen3-1.7b`) |
+| Vorbereitungsphase | **3 Minuten** |
+| Siegregeln | Wie A0 (Leben 0, aus der Arena, 5 s auf dem Rücken, nach 2 Minuten mehr Leben) **plus Grube in der Mitte**: öffnet sich nach 1 Minute, wer hineinfällt, verliert sofort |
+| Was die KI wählt | **Gleiches Modell:** nur Teile aus dem Katalog (Rumpf, Räder, Waffen, Panzerung, Batterie, Punktebudget) plus Regeln. **Freie/Ranked Matches:** zusätzlich Grösse und Form in Grenzen (Länge, Breite, Höhe, Keilwinkel) |
 
 ---
 
