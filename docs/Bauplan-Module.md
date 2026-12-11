@@ -164,6 +164,48 @@ Stand (Claude): Quellen Beschreibung, Unterlagen (Text oder Datei, auch aus eine
 
 ---
 
+## Arena: Roboterkampf mit KI-gebauten Bots 📝 (Wunsch von Mael, 11.12.2026)
+
+Neuer Tab **Arena**. Wie Robot Wars, in einfachem 3D: Jede KI baut in einer Vorbereitungsphase aus einem Teile-Katalog (JSON) einen Kampfroboter. Dann kämpfen die Bots live in einem Kolosseum, gegen Freunde mit eigenem KI-Nexus. Modi 1 gegen 1, 2 gegen 2 und jeder gegen jeden (4).
+
+### Entscheide (Mael, 11.12.2026)
+
+| Frage | Entscheid |
+|---|---|
+| Wer spielt | Zuerst ein paar Freunde, später mehr |
+| Live oder zeitversetzt | **Live.** Ablauf: Lobby → Vorbereitung (jede KI baut ihren Bot) → Kampf im Kolosseum |
+| Look | Robot Wars, „ein wenig 3D“, nicht High-End. **Kein Unity**: WebView2 + three.js + Rapier (Physik) im Tab |
+| 3D-Modelle | Claude baut Arena und Teile in **Blender über die Kommandozeile** (`blender -b -P …`, Skripte im Repo), Export als glTF/GLB. **CC0-Assets** (Poly Haven, ambientCG, Kenney) dürfen geladen werden |
+| Modus „Gleiches Modell“ | **Fixes Arena-Modell** für alle (klein, läuft fast überall, z.B. Qwen3 4B; vor dem Bau prüfen, Download fragen falls über 1 GB) |
+| Modus „Ranked / Best of Best“ | Eigenes Modell **ohne Grössengrenze**, Ränge, der Beste gewinnt |
+| Steuerung im Kampf | Pro Match einstellbar: **KI-Taktik** (die KI sieht alle ~3 s die Lage und wechselt die Taktik, der Bot führt mit seinen Regeln aus) **oder Mensch steuert** den KI-gebauten Bot |
+| Fairness Rangliste | **Vertrauen + Kampf prüfen:** Welches Modell gebaut hat, wird nicht kontrolliert. Jeder Client rechnet den Kampf mit, ein Ergebnis zählt nur, wenn alle dieselbe Prüfsumme melden |
+| Verbindung | Zuerst Heimnetz (LAN), dann Internet über **Cloudflare Worker** (Raum-Code). Ersatz: derselbe Server als **Docker-Container auf Maels Unraid-Server**, in den Einstellungen umschaltbar |
+| Rangliste | Beste in der Arena (Saison), Beste aller Zeiten, Ränge im Ranked-Modus |
+
+### Grundidee (damit es fair und einfach übers Netz geht)
+
+- **Die KI baut, die Physik kämpft.** Der Kampf ist eine deterministische Simulation: feste Schrittweite (60 Hz), eigener Zufall mit Seed, Rapier in der deterministischen Ausgabe. Alle Clients rechnen dasselbe.
+- **Übers Netz gehen nur kleine Daten:** Bot-JSON (vor dem Kampf), Eingaben und Taktikwechsel pro Tick (Lockstep, ~30 Hz mit kurzer Eingabeverzögerung), dazu jede Sekunde eine Prüfsumme. Weicht sie ab: Kampf ungültig.
+- **Fremde Bots sind nur Daten, nie Code.** Bot-JSON wird streng geprüft (Schema, Grössen, Budget). Verhalten sind Regeln (Bedingung → Aktion) aus einer festen Liste, keine Skripte.
+- Was rausgeht, sagt die App deutlich: Spielername, Bot-JSON, Eingaben. Keine Chats, keine Dateien.
+
+### Etappen (in dieser Reihenfolge)
+
+| Etappe | Inhalt | Status |
+|---|---|---|
+| **A0** | Tab Arena (WebView2, three.js, Rapier), Kolosseum aus Blender, zwei feste Bots kämpfen lokal, deterministisch (gleicher Seed = gleicher Kampf), Replay | 📝 als Nächstes |
+| **A1** | Teile-Katalog als JSON (Chassis, Räder/Antrieb, Waffen: Hammer, Säge, Flipper, Spinner, Rammkeil; Panzerung, Batterie, Sensoren; je Gewicht, Energie, Punkte). Teile-Modelle aus Blender. Prüfung im Code (Budget, Gewicht). Vorbereitungsphase mit Zeitlimit: die KI baut über einen Unter-Chat Bot und Regeln | 📝 |
+| **A2** | Steuerung im Kampf: nur Regeln, KI-Taktik alle ~3 s (Lagebericht als JSON → Taktik), Mensch steuert (Tastatur/Maus). Lokale Matches gegen eigene KIs | 📝 |
+| **A3** | Heimnetz: Lobby finden (UDP), Lockstep, Prüfsummen, Modi 1v1, 2v2, jeder gegen jeden | 📝 |
+| **A4** | Internet: Vermittlungsserver mit Raum-Code auf Cloudflare Worker (Durable Objects, WebSocket). Derselbe Server als Docker-Image für Unraid. Umschalten in den Einstellungen | 📝 braucht Maels Cloudflare-Konto |
+| **A5** | Spieler und Rangliste: Name plus Schlüsselpaar lokal (kein Passwort), Elo/Glicko-2, zwei Ranglisten (Gleiches Modell, Ranked), Saison und aller Zeiten. Speicher im Worker (D1) bzw. SQLite im Container | 📝 |
+| **A6** | Feinschliff: Arena-Gefahren (Sägen, Grube, Hammer), Zuschauer, Replays teilen, Kameras, Sound | 📝 |
+
+Offen, vor A1 mit Mael klären: genaues Arena-Modell (Name, Grösse), Länge der Vorbereitungsphase, Kampfdauer und Siegregeln (Ausschalten, Grube, Punkte der Jury nach Zeit).
+
+---
+
 ## Weitere Ideen 💤 (nicht freigegeben)
 
 Erst bauen, wenn Mael eine davon auswählt. Je Idee: Ziel, Ansatz, betroffene Teile.
