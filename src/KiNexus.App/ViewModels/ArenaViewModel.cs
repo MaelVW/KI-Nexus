@@ -22,6 +22,7 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
     private readonly ArenaNetwork _network = new();
     private Action<JsonObject>? _post;
     private CancellationTokenSource? _roomLoop;
+    private static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
 
     /// <summary>Ordner mit index.html, Bibliotheken und Modellen (wird beim Bauen neben die App kopiert).</summary>
     public string WebFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Arena", "web");
@@ -113,6 +114,9 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
                 }
 
                 break;
+            case "server":
+                await ServerRequestAsync(message, post);
+                break;
             case "netzEnde":
                 _roomLoop?.Cancel();
                 _network.Stop();
@@ -170,6 +174,48 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
             logger.LogError(ex, "Arena: Bot bauen fehlgeschlagen.");
             post(Error(slot, ex.Message));
         }
+    }
+
+    /// <summary>
+    /// Rangliste (A5): Anfrage der Seite an den Arena-Server (die Seite selbst darf http-Server nicht erreichen).
+    /// Nur die drei Ranglisten-Pfade, Server der Reihe nach wie beim Internet-Spiel.
+    /// </summary>
+    private async Task ServerRequestAsync(JsonObject message, Action<JsonObject> post)
+    {
+        var request = message["anfrage"]?.DeepClone();
+        var path = (string?)message["pfad"] ?? "";
+        var post_ = (string?)message["methode"] == "POST";
+        if (!(path == "/api/spieler" || path == "/api/ergebnis" || path.StartsWith("/api/rangliste?", StringComparison.Ordinal)))
+        {
+            post(new JsonObject { ["typ"] = "serverAntwort", ["anfrage"] = request, ["fehler"] = "Pfad nicht erlaubt." });
+            return;
+        }
+
+        string? lastError = "Kein Arena-Server eingetragen (Einstellungen → Tools im Chat → Arena).";
+        foreach (var server in settings.Current.Arena.RelayServers.Where(s => !string.IsNullOrWhiteSpace(s)))
+        {
+            try
+            {
+                var uri = new Uri(new Uri(server.Trim().TrimEnd('/') + "/"), path.TrimStart('/'));
+                using var response = post_
+                    ? await Http.PostAsync(uri, new System.Net.Http.StringContent(message["body"]?.ToJsonString() ?? "{}", System.Text.Encoding.UTF8, "application/json"))
+                    : await Http.GetAsync(uri);
+                var text = await response.Content.ReadAsStringAsync();
+                if (JsonNode.Parse(text) is JsonObject data)
+                {
+                    post(new JsonObject { ["typ"] = "serverAntwort", ["anfrage"] = request, ["daten"] = data, ["server"] = server });
+                    return;
+                }
+
+                lastError = $"{server}: unerwartete Antwort";
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or JsonException or UriFormatException)
+            {
+                lastError = $"{server}: {ex.Message}";
+            }
+        }
+
+        post(new JsonObject { ["typ"] = "serverAntwort", ["anfrage"] = request, ["fehler"] = lastError });
     }
 
     /// <summary>Nachrichten aus dem Netz gehen an die Seite (immer an die zuletzt geladene).</summary>

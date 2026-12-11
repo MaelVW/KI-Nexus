@@ -46,6 +46,13 @@
   .netz { display: flex; flex-direction: column; gap: 6px; }
   .reihe { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
   .vorbereitung { max-height: calc(100vh - 120px); overflow-y: auto; }
+  .rangliste { position: absolute; top: 90px; right: 14px; width: 380px; max-height: calc(100vh - 200px); overflow-y: auto; background: var(--panel);
+                border: 1px solid var(--rand); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .rangliste h2 { margin: 0; font-size: 14px; color: var(--muted); }
+  .rangliste table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .rangliste th { text-align: left; color: var(--muted); font-weight: 600; padding: 3px 4px; }
+  .rangliste td { padding: 3px 4px; border-top: 1px solid var(--rand); }
+  .rangliste tr.ich td { color: var(--akzent); font-weight: 600; }
   .laden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 16px; }
 </style>
 <script type="importmap">
@@ -63,9 +70,11 @@
     <div id="slots"></div>
     <button class="haupt" id="bauen" title="Jede KI hat 3 Minuten für ihren Bot">Bots bauen (je 3 Min.)</button>
     <button id="abbrechen" style="display:none">Bauen abbrechen</button>
+    <button id="ranglisteKnopf" title="Elo-Rangliste vom Arena-Server">Rangliste</button>
     <h2>Heimnetz</h2>
     <div id="netz" class="netz"></div>
   </div>
+  <div class="rangliste" id="rangliste" style="display:none"></div>
   <div class="ergebnis" id="ergebnis"><h1 id="sieger"></h1><p id="wie"></p><p id="pruefung"></p></div>
   <div class="unten">
     <span class="wahl" id="arena" title="Arena (nur die Kulisse, die Kampffläche ist überall gleich)">

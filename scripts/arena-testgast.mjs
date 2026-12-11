@@ -15,13 +15,25 @@ const { Match } = await import(pathToFileURL(web + "sim.js"));
 const { compile, VORLAGEN } = await import(pathToFileURL(web + "katalog.js"));
 const { LockstepClient, fingerprint } = await import(pathToFileURL(web + "net.js"));
 const katalog = JSON.parse(readFileSync(web + "katalog.json", "utf8"));
+const { canonical, playerId, b64 } = await import(pathToFileURL(web + "ident.js"));
 
 const [address = "127.0.0.1", port = "47821", vorlage = "2"] = process.argv.slice(2);
 const relay = /^(https?|wss?):\/\//.test(address);
-let match = null, lockstep = null, timer = null, buffer = "", send, end;
+let match = null, lockstep = null, timer = null, buffer = "", send, end, start_ = null;
+// Rangliste (A5): eigener Schlüssel, beim Internet-Spiel beim Server angemeldet.
+const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const jwk = await crypto.subtle.exportKey("jwk", keys.publicKey);
+const myId = await playerId(jwk);
+let registered = false;
+if (relay) {
+  const name = `Testgast ${myId.slice(0, 4)}`;
+  const r = await fetch(address.replace(/^ws/, "http").replace(/\/$/, "") + "/api/spieler", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, schluessel: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y } }) }).then((x) => x.json());
+  registered = !!r.id;
+  console.log("Angemeldet:", r.id ? `${r.name} (${r.id})` : r.fehler);
+}
 const hello = () => {
   console.log(`Verbunden mit ${address} ${port}`);
-  send({ typ: "hallo", name: "Testgast", version: fingerprint(JSON.stringify(katalog)) });
+  send({ typ: "hallo", name: "Testgast", version: fingerprint(JSON.stringify(katalog)), spielerId: registered ? myId : null });
   send({ typ: "bot", bauplan: VORLAGEN[Number(vorlage) % VORLAGEN.length], steuerung: "regeln" });
 };
 const closed = (why = "") => { console.log("Verbindung zu.", why); clearInterval(timer); process.exit(match?.over ? 0 : 1); };
@@ -54,6 +66,7 @@ function onMessage(msg) {
   if (msg.typ === "lobby") console.log("Lobby:", msg.spieler.map((p) => `${p.name}${p.bot ? " (" + p.bot + ")" : ""}`).join(", "), "·", msg.teamModus);
   else if (msg.typ === "fehler") console.log("Fehler vom Host:", msg.text);
   else if (msg.typ === "start") start(msg);
+  else if (msg.typ === "rangliste") console.log("Host meldet:", msg.text);
   else if (lockstep) {
     lockstep.onMessage(msg);
     if (lockstep.error) { console.log("Abbruch:", lockstep.error); process.exit(1); }
@@ -61,6 +74,7 @@ function onMessage(msg) {
 }
 
 function start(msg) {
+  start_ = msg;
   const specs = msg.plaene.map((p, i) => ({ ...compile(p, katalog, msg.baumodus).spec, id: `bot${i + 1}`, ...(msg.teams ? { team: msg.teams[i] } : {}) }));
   console.log(`Start: Seed ${msg.seed}, ${specs.map((s) => s.name).join(" vs ")}, meine Bots ${JSON.stringify(msg.du)}`);
   match = new Match(RAPIER, specs, msg.seed);
@@ -70,7 +84,13 @@ function start(msg) {
     if (match.over) {
       clearInterval(timer);
       console.log(`Ende: ${match.result.how} nach ${(match.result.tick / 60).toFixed(1)} s, Sieger ${match.result.winner}, Prüfsumme ${match.checksums.at(-1)}`);
-      setTimeout(() => end(), 1500);
+      if (registered && (start_.spieler ?? []).filter((x) => x).length >= 2) {
+        const e = { match: start_.match, modus: start_.baumodus === "frei" ? "ranked" : "gleich", spieler: start_.spieler, teams: start_.teams ?? null,
+          platz: match.result.platz, pruefsumme: match.checksums.at(-1), tick: match.result.tick };
+        crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, new TextEncoder().encode(canonical(e)))
+          .then((sig) => { send({ typ: "signatur", id: myId, wert: b64(sig) }); console.log("Ergebnis unterschrieben."); });
+      }
+      setTimeout(() => end(), 4000);
     }
   }, 16);
 }

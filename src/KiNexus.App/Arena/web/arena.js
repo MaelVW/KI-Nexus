@@ -6,6 +6,7 @@ import RAPIER from "./lib/rapier.mjs";
 import { Match, TICK_RATE, MAX_SECONDS } from "./sim.js";
 import { compile, VORLAGEN, BODEN } from "./katalog.js";
 import { LockstepHost, LockstepClient, fingerprint } from "./net.js";
+import { identity, canonical, matchId as newMatchId } from "./ident.js";
 
 const params = new URLSearchParams(location.search);
 const accent = params.get("akzent");
@@ -305,11 +306,83 @@ host?.addEventListener("message", (e) => {
       slot.info = `Fehler: ${m.text}`;
     }
     nextBuild();
+  } else if (m.typ === "serverAntwort") {
+    const ok = serverWaits.get(m.anfrage);
+    if (ok) { serverWaits.delete(m.anfrage); ok(m); }
   } else if (m.typ === "netzStatus" || m.typ === "raeume" || m.typ === "netz") {
     onNet(m);
   }
 });
 send({ typ: "hallo" });
+
+// ------------------------------------------------------------------ Rangliste (A5): Identität und Server-Anfragen
+const me = await identity();
+const serverWaits = new Map();
+let serverCounter = 0;
+/** Anfrage an den Arena-Server über KI-Nexus. Antwort: {daten} oder {fehler}. */
+function server(methode, pfad, body = null) {
+  if (!host) return Promise.resolve({ fehler: "Nur in KI-Nexus." });
+  const anfrage = ++serverCounter;
+  send({ typ: "server", anfrage, methode, pfad, body });
+  return new Promise((ok) => { serverWaits.set(anfrage, ok); setTimeout(() => { if (serverWaits.delete(anfrage)) ok({ fehler: "Keine Antwort vom Server." }); }, 15000); });
+}
+let registered = null; // Name, unter dem ich auf dem Server angemeldet bin
+async function ensureRegistered() {
+  if (registered === myName()) return { ok: true };
+  const r = await server("POST", "/api/spieler", { name: myName(), schluessel: me.pub });
+  if (r.daten?.id) { registered = r.daten.name; return { ok: true }; }
+  return { fehler: r.daten?.fehler ?? r.fehler };
+}
+
+const rangliste = { offen: false, modus: "gleich", zeit: "saison", daten: null, fehler: "" };
+async function loadRangliste() {
+  rangliste.daten = null;
+  rangliste.fehler = "Lädt …";
+  renderRangliste();
+  const r = await server("GET", `/api/rangliste?modus=${rangliste.modus}&zeit=${rangliste.zeit}`);
+  rangliste.daten = r.daten?.liste ? r.daten : null;
+  rangliste.fehler = r.daten?.fehler ?? r.fehler ?? "";
+  renderRangliste();
+}
+function renderRangliste() {
+  const box = $("rangliste");
+  box.style.display = rangliste.offen ? "block" : "none";
+  if (!rangliste.offen) return;
+  const tab = (k, v, t) => `<button data-rl="${k}:${v}" class="${rangliste[k] === v ? "an" : ""}">${t}</button>`;
+  const rows = (rangliste.daten?.liste ?? []).map((r, i) => `<tr class="${r.id === me.id ? "ich" : ""}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${Math.round(r.elo)}</td><td>${r.spiele}</td><td>${r.siege}</td></tr>`).join("");
+  box.innerHTML = `<div class="reihe"><h2>Rangliste</h2><button id="rlZu">Schliessen</button></div>
+    <div class="reihe"><span class="wahl">${tab("modus", "gleich", "Gleiches Modell")}${tab("modus", "ranked", "Ranked")}</span>
+    <span class="wahl">${tab("zeit", "saison", "Saison")}${tab("zeit", "alle", "Aller Zeiten")}</span></div>
+    ${rangliste.daten ? `<div class="teile">Saison ${esc(rangliste.daten.zeit === "alle" ? "–" : rangliste.daten.zeit)} · nur Kämpfe zwischen Menschen zählen</div>` : ""}
+    ${rows ? `<table><tr><th>#</th><th>Name</th><th>Elo</th><th>Spiele</th><th>Siege</th></tr>${rows}</table>` : `<div class="teile">${esc(rangliste.fehler || "Noch niemand in dieser Liste.")}</div>`}
+    <div class="teile">Du: ${esc(myName())} (${me.id})</div>`;
+  $("rlZu").onclick = () => { rangliste.offen = false; renderRangliste(); };
+  box.querySelectorAll("[data-rl]").forEach((b) => b.onclick = () => { const [k, v] = b.dataset.rl.split(":"); rangliste[k] = v; loadRangliste(); });
+}
+
+// Ergebnis eintragen: Jeder unterschreibt dasselbe Ergebnis, der Host sammelt und schickt es an den Server.
+let rated = null; // {e, sigs, humans, done}
+async function finishRated() {
+  if (!rated || rated.done || !match?.over) return;
+  const e = { ...rated.base, platz: match.result.platz, pruefsumme: match.checksums.at(-1), tick: match.result.tick };
+  rated.e = e;
+  const sig = await me.sign(canonical(e));
+  if (net.rolle === "spieler") { netSend("host", { typ: "signatur", id: me.id, wert: sig }); rated.done = true; return; }
+  rated.sigs[me.id] = sig;
+  trySubmit();
+  setTimeout(() => trySubmit(true), 10000);
+}
+async function trySubmit(timeout = false) {
+  if (!rated || rated.done || !rated.e) return;
+  const missing = rated.humans.filter((id) => !rated.sigs[id]);
+  if (missing.length && !timeout) return;
+  rated.done = true;
+  if (missing.length) { $("pruefung").textContent += " · Rangliste: nicht alle haben unterschrieben"; return; }
+  const r = await server("POST", "/api/ergebnis", { ...rated.e, signaturen: rated.sigs });
+  const text = r.daten?.ok ? "Rangliste: eingetragen ✓" : `Rangliste: ${r.daten?.fehler ?? r.fehler}`;
+  $("pruefung").textContent += ` · ${text}`;
+  netSend("alle", { typ: "rangliste", text });
+}
 
 // ------------------------------------------------------------------ Heimnetz (A3): Lobby und Start
 // Nur Weiterleiten über KI-Nexus (C#). Raus geht: Spielername, Bot-Bauplan, Eingaben, Prüfsummen. Erst nach „Raum eröffnen“ oder „Suchen“.
@@ -354,16 +427,22 @@ function renderNet() {
   if (net.status) html += `<div class="teile">${esc(net.status)}</div>`;
   box.innerHTML = html;
   $("netzname")?.addEventListener("input", (e) => localStorage.setItem("arenaName", e.target.value));
-  $("netzHost")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzHost", name: myName() }); });
+  $("netzHost")?.addEventListener("click", async () => { net.fehler = ""; await ensureRegistered(); send({ typ: "netzHost", name: myName() }); });
   $("netzSuchen")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzSuchen" }); });
-  $("netzInternetHost")?.addEventListener("click", () => { net.fehler = ""; net.status = "Verbinde mit dem Arena-Server …"; renderNet(); send({ typ: "netzInternetHost", name: myName() }); });
+  $("netzInternetHost")?.addEventListener("click", async () => {
+    net.fehler = ""; net.status = "Verbinde mit dem Arena-Server …"; renderNet();
+    const reg = await ensureRegistered();
+    if (reg.fehler) net.status = `Rangliste: ${reg.fehler} (Spielen geht trotzdem)`;
+    send({ typ: "netzInternetHost", name: myName() });
+  });
   $("netzInternetBeitreten")?.addEventListener("click", () => {
     const code = ($("netzCode")?.value ?? "").trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) { net.fehler = "Der Code hat 6 Zeichen."; renderNet(); return; }
-    net.fehler = ""; net.status = "Verbinde …"; renderNet(); send({ typ: "netzInternetBeitreten", code });
+    net.fehler = ""; net.status = "Verbinde …"; renderNet();
+    ensureRegistered().then(() => send({ typ: "netzInternetBeitreten", code }));
   });
   $("netzEnde")?.addEventListener("click", () => { send({ typ: "netzEnde" }); });
-  box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { const r = net.raeume[Number(b.dataset.raum)]; send({ typ: "netzBeitreten", adresse: r.adresse, port: r.port }); });
+  box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = async () => { const r = net.raeume[Number(b.dataset.raum)]; await ensureRegistered(); send({ typ: "netzBeitreten", adresse: r.adresse, port: r.port }); });
   box.querySelectorAll("[data-team]").forEach((b) => b.onclick = () => { net.teamModus = b.dataset.team; renderNet(); broadcastLobby(); });
   $("netzStart")?.addEventListener("click", startNetGame);
   $("netzBereit")?.addEventListener("click", () => {
@@ -392,7 +471,7 @@ function onNet(m) {
     net.lobby = null;
     net.code = m.code ?? null;
     net.server = m.server ?? null;
-    if (net.rolle === "spieler") netSend("host", { typ: "hallo", name: myName(), version: KATALOG_FP });
+    if (net.rolle === "spieler") netSend("host", { typ: "hallo", name: myName(), version: KATALOG_FP, spielerId: registered ? me.id : null });
     if (!net.rolle && lockstep) netAbort("Netz beendet.");
   } else if (m.typ === "raeume") {
     net.raeume = m.liste ?? [];
@@ -409,7 +488,7 @@ function onHostMessage(from, msg) {
   const player = net.spieler.find((p) => p.id === from);
   if (msg.typ === "hallo") {
     if (msg.version !== KATALOG_FP) { netSend(from, { typ: "fehler", text: "Andere KI-Nexus-Version (Teile-Katalog). Bitte beide aktualisieren." }); return; }
-    if (!player && net.spieler.length < 3) net.spieler.push({ id: from, name: String(msg.name ?? "Spieler").slice(0, 20), bauplan: null, steuerung: "regeln" });
+    if (!player && net.spieler.length < 3) net.spieler.push({ id: from, name: String(msg.name ?? "Spieler").slice(0, 20), bauplan: null, steuerung: "regeln", spielerId: /^[0-9a-f]{16}$/.test(msg.spielerId ?? "") ? msg.spielerId : null });
     broadcastLobby();
   } else if (msg.typ === "bot" && player) {
     const c = compile(msg.bauplan, katalog, modus);
@@ -417,6 +496,8 @@ function onHostMessage(from, msg) {
     player.bauplan = msg.bauplan;
     player.steuerung = ["regeln", "ki", "mensch"].includes(msg.steuerung) ? msg.steuerung : "regeln";
     broadcastLobby();
+  } else if (msg.typ === "signatur") {
+    if (rated && rated.humans.includes(msg.id)) { rated.sigs[msg.id] = String(msg.wert ?? ""); trySubmit(); }
   } else if (msg.typ === "weg") {
     net.spieler = net.spieler.filter((p) => p.id !== from);
     lockstep?.onMessage?.(from, msg);
@@ -431,6 +512,7 @@ function onClientMessage(msg) {
   if (msg.typ === "lobby") net.lobby = msg;
   else if (msg.typ === "fehler") net.fehler = String(msg.text ?? "Fehler");
   else if (msg.typ === "start") startNetMatch(msg, false);
+  else if (msg.typ === "rangliste") { const el = $("pruefung"); if (el) el.textContent += ` · ${msg.text}`; }
   else if (lockstep instanceof LockstepClient) lockstep.onMessage(msg);
 }
 
@@ -443,7 +525,8 @@ function startNetGame() {
   const teams = net.teamModus === "2v2" ? [0, 0, 1, 1] : null;
   seed = (seed * 48271 + 11) % 100000;
   const arena = localStorage.getItem("arena") || "stahl";
-  const base = { typ: "start", seed, plaene: entries.map((e) => e.bauplan), teams, baumodus: modus, arena };
+  const spielerIds = entries.map((e) => (e.owner === "host" ? (e === entries[0] && registered ? me.id : null) : net.spieler.find((p) => p.id === e.owner)?.spielerId ?? null));
+  const base = { typ: "start", seed, plaene: entries.map((e) => e.bauplan), teams, baumodus: modus, arena, match: newMatchId(), spieler: spielerIds };
   for (const p of net.spieler) {
     const mine = entries.map((e, i) => (e.owner === p.id ? i : -1)).filter((i) => i >= 0);
     netSend(p.id, { ...base, du: mine, steuerung: mine.map((i) => entries[i].steuerung) });
@@ -471,6 +554,11 @@ function startNetMatch(start, isHost, owners = null) {
     : new LockstepClient(match, (msg) => netSend("host", msg));
   ctrl.forEach((c, i) => { if (c?.steuerung === "mensch") sendInput(i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
   net.status = "";
+  // Rangliste nur mit mindestens zwei angemeldeten Menschen.
+  const humans = (start.spieler ?? []).filter((id) => id);
+  rated = humans.length >= 2 && /^[0-9a-f]{16}$/.test(start.match ?? "")
+    ? { base: { match: start.match, modus: start.baumodus === "frei" ? "ranked" : "gleich", spieler: start.spieler, teams: start.teams ?? null }, sigs: {}, humans, done: false }
+    : null;
   running = true;
   renderPrep();
   renderNet();
@@ -602,6 +690,7 @@ function showResult() {
   lastPlans = plans;
   lastChecksums = [...match.checksums];
   if (!replaying) lastInputs = [...match.inputs];
+  if (lockstep && rated) finishRated();
   $("ergebnis").style.display = "block";
   $("replay").disabled = false;
   running = false;
@@ -623,6 +712,7 @@ $("tempo").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $("t
 
 renderPrep();
 renderNet();
+$("ranglisteKnopf").onclick = () => { rangliste.offen = !rangliste.offen; renderRangliste(); if (rangliste.offen) loadRangliste(); };
 newMatch(seed);
 window.arenaDebug = () => ({ match, slots, katalog });
 

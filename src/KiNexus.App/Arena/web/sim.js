@@ -376,7 +376,7 @@ export class Match {
 
   judge() {
     for (const bot of this.bots) {
-      if (bot.reason) continue;
+      if (bot.reason) { bot.outTick ??= this.tick; continue; }
       const p = bot.body.translation();
       if (p.y < -0.5 && Math.abs(p.x) < PIT_HALF + 0.2 && Math.abs(p.z) < PIT_HALF + 0.2) bot.reason = "in der Grube";
       else if (Math.hypot(p.x, p.z) > ARENA_RADIUS + 0.6 || p.y < -2) bot.reason = "aus der Arena";
@@ -402,8 +402,26 @@ export class Match {
 
   finish(winner, how) {
     this.over = true;
-    this.result = { winner: winner ? winner.spec.id : null, team: winner ? winner.team : null, how, tick: this.tick, out: this.bots.filter((b) => b.reason).map((b) => `${b.spec.name}: ${b.reason}`) };
+    for (const b of this.bots) if (b.reason) b.outTick ??= this.tick;
+    this.result = { winner: winner ? winner.spec.id : null, team: winner ? winner.team : null, how, platz: this.places(winner), tick: this.tick, out: this.bots.filter((b) => b.reason).map((b) => `${b.spec.name}: ${b.reason}`) };
     this.checksums.push(this.checksum());
+  }
+
+  /**
+   * Plätze für die Rangliste (A5), pro Bot-Index: 1 = bester. Teams teilen ihren Platz.
+   * Sieger-Team zuerst, dann noch lebende Teams nach Leben, dann ausgeschiedene: wer später raus ist, ist besser.
+   */
+  places(winner) {
+    const teams = [...new Set(this.bots.map((b) => b.team))];
+    const alive = (t) => this.bots.some((b) => b.team === t && !b.reason);
+    const hp = (t) => this.bots.filter((b) => b.team === t).reduce((s, b) => s + b.hp / b.maxHp, 0);
+    const lastOut = (t) => Math.max(...this.bots.filter((b) => b.team === t).map((b) => b.outTick ?? Infinity));
+    const key = (t) => [winner && winner.team === t ? 0 : 1, alive(t) ? 0 : 1, alive(t) ? -hp(t) : -lastOut(t)];
+    const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+    const sorted = [...teams].sort(cmp);
+    const place = new Map();
+    sorted.forEach((t, i) => place.set(t, i > 0 && cmp(sorted[i - 1], t) === 0 ? place.get(sorted[i - 1]) : i + 1));
+    return this.bots.map((b) => place.get(b.team));
   }
 
   /** FNV-1a über Lage, Drehung und Leben aller Bots: gleich auf allen PCs, sonst ist etwas falsch. */

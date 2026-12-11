@@ -3,12 +3,39 @@
 import http from "node:http";
 import { WebSocketServer } from "ws";
 import { Raum, isCode, MAX_NACHRICHT } from "./raum.js";
+import { handleApi } from "./rangliste.js";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+
+// Rangliste (A5): eine JSON-Datei im Ordner DATA_DIR (im Docker-Container /app/daten, als Volume einbinden).
+const dataDir = process.env.DATA_DIR ?? "./daten";
+mkdirSync(dataDir, { recursive: true });
+const file = `${dataDir}/rangliste.json`;
+const data = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+const store = {
+  get: async (k) => data[k] ?? undefined,
+  put: async (k, v) => { data[k] = v; writeFileSync(file + ".neu", JSON.stringify(data)); renameSync(file + ".neu", file); },
+};
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST" };
 
 const port = Number(process.env.PORT ?? 8080);
 const raeume = new Map();
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-  res.end(`KI-Nexus Arena-Server läuft. Räume: ${raeume.size}\n`);
+  const url = new URL(req.url, "http://x");
+  if (!url.pathname.startsWith("/api/")) {
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    res.end(`KI-Nexus Arena-Server läuft. Räume: ${raeume.size}\n`);
+    return;
+  }
+  if (req.method === "OPTIONS") { res.writeHead(204, CORS); res.end(); return; }
+  let text = "";
+  req.on("data", (c) => { text += c; if (text.length > 16 * 1024) req.destroy(); });
+  req.on("end", async () => {
+    let body = null;
+    try { body = req.method === "POST" ? JSON.parse(text) : null; } catch { body = null; }
+    const result = await handleApi(store, req.method, url.pathname, url.searchParams, body);
+    res.writeHead(result.fehler ? 400 : 200, { "content-type": "application/json; charset=utf-8", ...CORS });
+    res.end(JSON.stringify(result));
+  });
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_NACHRICHT });
 

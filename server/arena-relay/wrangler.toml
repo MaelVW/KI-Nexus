@@ -7,7 +7,16 @@ compatibility_date = "2025-09-01"
 name = "RAUM"
 class_name = "RaumObjekt"
 
+[[durable_objects.bindings]]
+name = "RANGLISTE"
+class_name = "RanglisteObjekt"
+
 # Gratis-Plan: Durable Objects mit SQLite-Speicher (der Raum speichert trotzdem nichts).
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RaumObjekt"]
+
+# A5: Rangliste mit Speicher (Spieler, Elo, Ergebnisse).
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RanglisteObjekt"]

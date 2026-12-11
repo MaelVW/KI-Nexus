@@ -29,7 +29,7 @@ Ordner `server/arena-relay` auf den Unraid-Server kopieren, dann im Terminal von
 
 ```bash
 docker build -t kinexus-arena .
-docker run -d --name kinexus-arena --restart unless-stopped -p 8080:8080 kinexus-arena
+docker run -d --name kinexus-arena --restart unless-stopped -p 8080:8080 -v /mnt/user/appdata/kinexus-arena:/app/daten kinexus-arena
 ```
 
 Adresse in KI-Nexus: `http://<unraid-ip>:8080` (im Heimnetz). Für Freunde von aussen braucht es eine Portweiterleitung oder einen Tunnel
@@ -45,6 +45,12 @@ node test-raum.mjs
 
 Dann in KI-Nexus `http://127.0.0.1:8099` eintragen, „Im Internet eröffnen“, und mit dem Code den Test-Gast starten:
 `node scripts\arena-testgast.mjs http://127.0.0.1:8099 <CODE> 2`.
+
+## Rangliste (A5)
+
+`/api/spieler` (anmelden), `/api/ergebnis` (unterschriebenes Ergebnis), `/api/rangliste?modus=gleich|ranked&zeit=saison|alle`.
+Im Worker liegt alles in einem Durable Object mit Speicher (`RanglisteObjekt`), im Docker-Container in `/app/daten/rangliste.json`
+(als Volume einbinden, z.B. `-v /mnt/user/appdata/kinexus-arena:/app/daten`). Prüfen: `node test-rangliste.mjs`.
 
 ## Grenzen (Schutz)
 

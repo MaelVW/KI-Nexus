@@ -1,4 +1,4 @@
-# Arena (Bauplan A0 bis A4)
+# Arena (Bauplan A0 bis A5)
 
 Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
@@ -37,6 +37,13 @@ Pro Bot der Knopf **Steuerung**: **Regeln** (die eigenen Regeln), **KI-Taktik (l
 - **Server eintragen:** Einstellungen → Tools im Chat → **Arena: Server fürs Internet-Spiel** (eine Adresse pro Zeile: zuerst Cloudflare Worker, dann eigener Server). Alle Spieler brauchen dieselben Einträge.
 - **Im Internet eröffnen** → Raum-Code (z.B. `DF8ZVE`) an die Freunde schicken. Sie geben ihn bei **Mit Code beitreten** ein. Danach wie im Heimnetz.
 - Server aufsetzen (Cloudflare und Unraid): [server/arena-relay/README.md](../server/arena-relay/README.md). Gleiches Protokoll wie im Heimnetz, nur per WebSocket (`ArenaNetwork.RelayAsync`).
+
+## Rangliste (A5)
+
+- **Wer bin ich?** Beim ersten Start erzeugt die Arena ein Schlüsselpaar (ECDSA P-256) im Arena-Profil (`data\arena\webview`). Kein Passwort. Der Name kommt aus dem Feld unter „Heimnetz“ und wird beim Eröffnen oder Beitreten beim Arena-Server angemeldet; ein Name gehört dem ersten Schlüssel.
+- **Was zählt:** Netzkämpfe mit mindestens zwei angemeldeten Menschen. Nach dem Kampf unterschreibt jeder dasselbe Ergebnis (Plätze, Prüfsumme, Tick). Der Host sammelt die Unterschriften und schickt sie an den Server; der prüft alle und trägt das Match genau einmal ein. Einfache Bots zählen nicht mit.
+- **Elo:** Start 1000, K = 32, jeder gegen jeden paarweise (geteilt durch Anzahl Gegner), Team-Kollegen zählen nicht gegeneinander. **Gleiches Modell** und **Ranked** (freie Matches) getrennt, je **Saison** (Kalendermonat) und **aller Zeiten**.
+- **Ansehen:** Knopf **Rangliste** in der Vorbereitung. Server-Teil: `server/arena-relay/rangliste.js`.
 
 ## Aufbau
 
