@@ -123,4 +123,30 @@ public sealed class ArenaTests
         Assert.Equal(new ArenaTactic("angreifen", 0.8, "Ab in die Grube!"), first);
         Assert.Null(await tactician.DecideAsync(ArenaBotBuilder.ArenaModel(), "Keil", situation, Ct));
     }
+
+    [Fact]
+    public async Task Network_HostRelaysMessagesBothWays()
+    {
+        using var host = new ArenaNetwork();
+        using var client = new ArenaNetwork();
+        var atHost = new TaskCompletionSource<(string, JsonObject)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var atClient = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gone = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.MessageReceived += (from, m) => atHost.TrySetResult((from, m));
+        host.Disconnected += from => gone.TrySetResult(from);
+        client.MessageReceived += (_, m) => atClient.TrySetResult(m);
+        host.Host("Testraum", port: 0, discoveryPort: 47999);
+        await client.JoinAsync("127.0.0.1", host.HostPort, Ct);
+
+        client.Send("host", new JsonObject { ["typ"] = "eingabe", ["bot"] = 1 });
+        var (from, message) = await atHost.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal("p1", from);
+        Assert.Equal("eingabe", (string?)message["typ"]);
+
+        host.Send("alle", new JsonObject { ["typ"] = "takt", ["bis"] = 8 });
+        Assert.Equal(8, (int?)(await atClient.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct))["bis"]);
+
+        client.Stop();
+        Assert.Equal("p1", await gone.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct));
+    }
 }

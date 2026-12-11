@@ -42,6 +42,9 @@
   .slot .teile, .slot .status { color: var(--muted); font-size: 12px; }
   .slot .status { color: var(--text); }
   input { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; }
+  .netz { display: flex; flex-direction: column; gap: 6px; }
+  .reihe { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  .vorbereitung { max-height: calc(100vh - 120px); overflow-y: auto; }
   .laden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 16px; }
 </style>
 <script type="importmap">
@@ -59,6 +62,8 @@
     <div id="slots"></div>
     <button class="haupt" id="bauen" title="Jede KI hat 3 Minuten für ihren Bot">Bots bauen (je 3 Min.)</button>
     <button id="abbrechen" style="display:none">Bauen abbrechen</button>
+    <h2>Heimnetz</h2>
+    <div id="netz" class="netz"></div>
   </div>
   <div class="ergebnis" id="ergebnis"><h1 id="sieger"></h1><p id="wie"></p><p id="pruefung"></p></div>
   <div class="unten">

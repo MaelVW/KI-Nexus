@@ -1,4 +1,4 @@
-# Arena (Bauplan A0 bis A2)
+# Arena (Bauplan A0 bis A3)
 
 Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
@@ -23,6 +23,14 @@ Pro Bot der Knopf **Steuerung**: **Regeln** (die eigenen Regeln), **KI-Taktik (l
 - **KI-Taktik:** Alle 3 Sekunden Spielzeit schickt die Seite einen Lagebericht (`Match.report`: Leben, Abstand, Winkel, Wand, Grube, Zeit). Die KI (`ArenaTactician`, Antwort nach Schema, höchstens 6 s) wählt `angreifen`, `zurueckziehen`, `umkreisen`, `zurMitte`, `vonGrubeWeg`, `warten` oder `regeln`, dazu `tempo` und einen Spruch. Die Taktik gilt 6 Ticks später, bis zur nächsten. Vorlage-Bots nehmen das Arena-Modell. Bei zwei verschiedenen eigenen KIs müsste ständig das Modell gewechselt werden: besser dieselbe KI für beide.
 - **Ich:** W/S oder ↑/↓ fahren, A/D oder ←/→ drehen, Leertaste löst die Waffe aus (sonst feuert sie nicht). Vorher einmal in die Arena klicken.
 - **Eingaben sind deterministisch:** `Match.queueInput(tick, bot, eingabe)` plant sie für einen festen Tick ein und schreibt sie in `match.inputs`. Das Replay spielt genau diese Eingaben ab (`node scripts\arena-pruefen.mjs` prüft das auch).
+
+## Heimnetz (A3)
+
+- **Raum eröffnen:** Dein Bot ist Bot 1 aus der Vorbereitung. Wähle 1 gegen 1, 2 gegen 2 oder jeder gegen jeden. Freie Plätze bekommen einfache Bots. **Netzkampf starten**, sobald die anderen ihren Bot geschickt haben.
+- **Räume suchen → Beitreten:** Bot 1 oben bauen (Vorlage oder KI), Steuerung wählen, dann **Bot schicken**. Der Host prüft ihn.
+- **Ports:** UDP 47820 (Räume melden), TCP 47821 (Spiel). Windows (oder simplewall) fragt beim ersten Mal: für das private Netz erlauben.
+- **Ablauf:** `ArenaNetwork` (C#) leitet nur weiter. `net.js`: Der Host plant jede Eingabe 8 Ticks in die Zukunft und schickt alle 3 Ticks den Takt mit den Eingaben; ein Spieler rechnet nie über den Takt hinaus. Der Host bleibt höchstens 30 Ticks vor dem langsamsten Spieler. Jede Sekunde schickt jeder Spieler seine Prüfsumme; weicht sie ab, ist der Kampf ungültig.
+- **Ohne zweiten PC testen:** Raum in KI-Nexus eröffnen, dann `node scripts\arena-testgast.mjs 127.0.0.1 47821 2` (spielt mit Vorlage 2 ohne Bild mit und zeigt das Ergebnis mit Prüfsumme).
 
 ## Aufbau
 

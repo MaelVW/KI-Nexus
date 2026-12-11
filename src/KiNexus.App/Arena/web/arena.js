@@ -5,6 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import RAPIER from "./lib/rapier.mjs";
 import { Match, TICK_RATE, MAX_SECONDS } from "./sim.js";
 import { compile, VORLAGEN, BODEN } from "./katalog.js";
+import { LockstepHost, LockstepClient, fingerprint } from "./net.js";
 
 const params = new URLSearchParams(location.search);
 const accent = params.get("akzent");
@@ -284,10 +285,9 @@ host?.addEventListener("message", (e) => {
     const el = $(`status_${m.slot}`);
     if (el) el.textContent = slot.info;
   } else if (m.typ === "taktik") {
-    const slot = slots[m.slot];
-    slot.denkt = false;
+    if (botControls[m.slot]) botControls[m.slot].denkt = false;
     if (m.keine || !match || m.match !== matchId || match.over || replaying) return;
-    match.queueInput(match.tick + 6, m.slot, { art: "taktik", taktik: m.taktik, tempo: m.tempo });
+    sendInput(m.slot, { art: "taktik", taktik: m.taktik, tempo: m.tempo }, 6);
     const el = $(`sp_bot${m.slot + 1}`);
     if (el) el.textContent = `${m.taktik}${m.kommentar ? " · „" + m.kommentar + "“" : ""}`;
   } else if (m.typ === "bot" || m.typ === "fehler") {
@@ -305,9 +305,175 @@ host?.addEventListener("message", (e) => {
       slot.info = `Fehler: ${m.text}`;
     }
     nextBuild();
+  } else if (m.typ === "netzStatus" || m.typ === "raeume" || m.typ === "netz") {
+    onNet(m);
   }
 });
 send({ typ: "hallo" });
+
+// ------------------------------------------------------------------ Heimnetz (A3): Lobby und Start
+// Nur Weiterleiten über KI-Nexus (C#). Raus geht: Spielername, Bot-Bauplan, Eingaben, Prüfsummen. Erst nach „Raum eröffnen“ oder „Suchen“.
+const KATALOG_FP = fingerprint(JSON.stringify(katalog));
+const net = { rolle: null, raeume: [], spieler: [], lobby: null, teamModus: "1v1", fehler: "", status: "" };
+const myName = () => ($("netzname")?.value || localStorage.getItem("arenaName") || "Spieler").slice(0, 20);
+const netSend = (an, nachricht) => send({ typ: "netzSenden", an, nachricht });
+const TEAMMODI = { "1v1": "1 gegen 1", "2v2": "2 gegen 2", ffa: "Jeder gegen jeden" };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function renderNet() {
+  const box = $("netz");
+  if (!box) return;
+  if (!host) { box.innerHTML = `<div class="teile">Heimnetz nur in KI-Nexus.</div>`; return; }
+  const name = `<input id="netzname" maxlength="20" placeholder="Dein Name" value="${esc(localStorage.getItem("arenaName") || "")}">`;
+  let html = "";
+  if (!net.rolle) {
+    html = `${name}<div class="reihe"><button id="netzHost">Raum eröffnen</button><button id="netzSuchen">Räume suchen</button></div>
+      <div class="teile">Geht ins Heimnetz: dein Name, dein Bot-Bauplan und deine Eingaben. Windows fragt beim ersten Mal nach der Firewall (privates Netz erlauben).</div>`;
+  } else if (net.rolle === "suchen") {
+    html = `${name}<div class="teile">Suche Räume im Heimnetz …</div>`
+      + net.raeume.map((r, k) => `<div class="reihe"><span class="teile">${esc(r.name)} (${r.spieler}/${r.max})</span><button data-raum="${k}">Beitreten</button></div>`).join("")
+      + `<button id="netzEnde">Aufhören</button>`;
+  } else if (net.rolle === "host") {
+    const players = [`${esc(myName())} (du): ${esc(slots[0].bauplan?.name ?? "?")}`, ...net.spieler.map((p) => `${esc(p.name)}: ${p.bauplan ? esc(p.bauplan.name) + " ✓" : "baut noch …"}`)];
+    html = `<div class="teile">Dein Raum ist offen.</div>
+      <span class="wahl" id="teammodus">${Object.entries(TEAMMODI).map(([k, t]) => `<button data-team="${k}" class="${net.teamModus === k ? "an" : ""}" ${running ? "disabled" : ""}>${t}</button>`).join("")}</span>
+      ${players.map((p) => `<div class="teile">• ${p}</div>`).join("")}
+      <div class="teile">Freie Plätze bekommen einfache Bots. Dein Bot ist Bot 1 oben.</div>
+      <div class="reihe"><button class="haupt" id="netzStart" ${running ? "disabled" : ""}>Netzkampf starten</button><button id="netzEnde">Raum schliessen</button></div>`;
+  } else if (net.rolle === "spieler") {
+    const l = net.lobby;
+    html = `<div class="teile">Im Raum von ${esc(l?.host ?? "…")} · ${TEAMMODI[l?.teamModus] ?? ""} · Bau: ${l?.baumodus === "frei" ? "Frei" : "Gleiches Modell"}</div>
+      ${(l?.spieler ?? []).map((p) => `<div class="teile">• ${esc(p.name)}: ${p.bot ? esc(p.bot) + " ✓" : "baut noch …"}</div>`).join("")}
+      <div class="teile">Bau deinen Bot oben (Bot 1), dann schicken.</div>
+      <div class="reihe"><button class="haupt" id="netzBereit" ${running ? "disabled" : ""}>Bot schicken (bereit)</button><button id="netzEnde">Verlassen</button></div>`;
+  }
+  if (net.fehler) html += `<div class="status" style="color:#ff8a7a">${esc(net.fehler)}</div>`;
+  if (net.status) html += `<div class="teile">${esc(net.status)}</div>`;
+  box.innerHTML = html;
+  $("netzname")?.addEventListener("input", (e) => localStorage.setItem("arenaName", e.target.value));
+  $("netzHost")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzHost", name: myName() }); });
+  $("netzSuchen")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzSuchen" }); });
+  $("netzEnde")?.addEventListener("click", () => { send({ typ: "netzEnde" }); });
+  box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { const r = net.raeume[Number(b.dataset.raum)]; send({ typ: "netzBeitreten", adresse: r.adresse, port: r.port }); });
+  box.querySelectorAll("[data-team]").forEach((b) => b.onclick = () => { net.teamModus = b.dataset.team; renderNet(); broadcastLobby(); });
+  $("netzStart")?.addEventListener("click", startNetGame);
+  $("netzBereit")?.addEventListener("click", () => {
+    const c = compile(slots[0].bauplan, katalog, net.lobby?.baumodus ?? modus);
+    if (c.fehler.length) { net.fehler = c.fehler[0]; renderNet(); return; }
+    netSend("host", { typ: "bot", bauplan: slots[0].bauplan, steuerung: slots[0].steuerung });
+    net.status = "Bot geschickt. Warte auf den Start …";
+    renderNet();
+  });
+}
+
+function broadcastLobby() {
+  if (net.rolle !== "host") return;
+  netSend("alle", {
+    typ: "lobby", host: myName(), teamModus: net.teamModus, baumodus: modus,
+    spieler: [{ name: myName(), bot: slots[0].bauplan?.name }, ...net.spieler.map((p) => ({ name: p.name, bot: p.bauplan?.name ?? null }))],
+  });
+}
+
+function onNet(m) {
+  if (m.typ === "netzStatus") {
+    net.rolle = m.rolle ?? null;
+    net.fehler = m.fehler ?? "";
+    net.status = "";
+    net.spieler = [];
+    net.lobby = null;
+    if (net.rolle === "spieler") netSend("host", { typ: "hallo", name: myName(), version: KATALOG_FP });
+    if (!net.rolle && lockstep) netAbort("Netz beendet.");
+  } else if (m.typ === "raeume") {
+    net.raeume = m.liste ?? [];
+  } else if (m.typ === "netz") {
+    const msg = m.nachricht ?? {};
+    if (net.rolle === "host") onHostMessage(m.von, msg);
+    else if (net.rolle === "spieler") onClientMessage(msg);
+  }
+  renderNet();
+}
+
+function onHostMessage(from, msg) {
+  const player = net.spieler.find((p) => p.id === from);
+  if (msg.typ === "hallo") {
+    if (msg.version !== KATALOG_FP) { netSend(from, { typ: "fehler", text: "Andere KI-Nexus-Version (Teile-Katalog). Bitte beide aktualisieren." }); return; }
+    if (!player && net.spieler.length < 3) net.spieler.push({ id: from, name: String(msg.name ?? "Spieler").slice(0, 20), bauplan: null, steuerung: "regeln" });
+    broadcastLobby();
+  } else if (msg.typ === "bot" && player) {
+    const c = compile(msg.bauplan, katalog, modus);
+    if (c.fehler.length) { netSend(from, { typ: "fehler", text: `Bot ungültig: ${c.fehler[0]}` }); return; }
+    player.bauplan = msg.bauplan;
+    player.steuerung = ["regeln", "ki", "mensch"].includes(msg.steuerung) ? msg.steuerung : "regeln";
+    broadcastLobby();
+  } else if (msg.typ === "weg") {
+    net.spieler = net.spieler.filter((p) => p.id !== from);
+    lockstep?.onMessage?.(from, msg);
+    broadcastLobby();
+  } else if (lockstep instanceof LockstepHost) {
+    lockstep.onMessage(from, msg);
+  }
+}
+
+function onClientMessage(msg) {
+  if (msg.typ === "lobby") net.lobby = msg;
+  else if (msg.typ === "fehler") net.fehler = String(msg.text ?? "Fehler");
+  else if (msg.typ === "start") startNetMatch(msg, false);
+  else if (lockstep instanceof LockstepClient) lockstep.onMessage(msg);
+}
+
+/** Host: Aufstellung festlegen, allen den Start schicken, selbst starten. */
+function startNetGame() {
+  const size = net.teamModus === "1v1" ? 2 : 4;
+  const entries = [{ owner: "host", bauplan: slots[0].bauplan, steuerung: slots[0].steuerung },
+    ...net.spieler.filter((p) => p.bauplan).map((p) => ({ owner: p.id, bauplan: p.bauplan, steuerung: p.steuerung }))].slice(0, size);
+  for (let k = 1; entries.length < size; k++) entries.push({ owner: "host", bauplan: VORLAGEN[k % VORLAGEN.length], steuerung: "regeln" });
+  const teams = net.teamModus === "2v2" ? [0, 0, 1, 1] : null;
+  seed = (seed * 48271 + 11) % 100000;
+  const arena = localStorage.getItem("arena") || "stahl";
+  const base = { typ: "start", seed, plaene: entries.map((e) => e.bauplan), teams, baumodus: modus, arena };
+  for (const p of net.spieler) {
+    const mine = entries.map((e, i) => (e.owner === p.id ? i : -1)).filter((i) => i >= 0);
+    netSend(p.id, { ...base, du: mine, steuerung: mine.map((i) => entries[i].steuerung) });
+  }
+  const mine = entries.map((e, i) => (e.owner === "host" && i === 0 ? i : -1)).filter((i) => i >= 0);
+  startNetMatch({ ...base, du: mine, steuerung: mine.map((i) => entries[i].steuerung) }, true, Object.fromEntries(entries.map((e, i) => [i, e.owner])));
+}
+
+function startNetMatch(start, isHost, owners = null) {
+  const specs = [];
+  for (const [i, plan] of (start.plaene ?? []).entries()) {
+    const c = compile(plan, katalog, start.baumodus ?? "gleich");
+    if (c.fehler.length) { netAbort(`Bot ${i + 1} ungültig: ${c.fehler[0]}`); return; }
+    specs.push({ ...c.spec, id: `bot${i + 1}`, ...(start.teams ? { team: start.teams[i] } : {}) });
+  }
+  if (specs.length < 2) return;
+  const ctrl = specs.map((_, i) => {
+    const k = (start.du ?? []).indexOf(i);
+    return k < 0 ? null : { steuerung: start.steuerung?.[k] ?? "regeln", ki: kiFor(slots[0]), denkt: false };
+  });
+  showArena(start.arena);
+  newMatch(start.seed, null, specs, ctrl);
+  lockstep = isHost
+    ? new LockstepHost(match, netSend, owners, net.spieler.map((p) => p.id))
+    : new LockstepClient(match, (msg) => netSend("host", msg));
+  ctrl.forEach((c, i) => { if (c?.steuerung === "mensch") sendInput(i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
+  net.status = "";
+  running = true;
+  renderPrep();
+  renderNet();
+}
+
+function netAbort(reason) {
+  lockstep = null;
+  running = false;
+  $("sieger").textContent = "Abgebrochen";
+  $("sieger").style.color = "";
+  $("wie").textContent = reason;
+  $("pruefung").textContent = "";
+  $("ergebnis").style.display = "block";
+  renderPrep();
+  renderNet();
+}
 
 // ------------------------------------------------------------------ Kampf
 let match = null;
@@ -324,27 +490,43 @@ let replaying = false;
 let matchId = 0;
 let lastInputs = [];
 let lastSent = null; // letzte Tastatur-Eingabe (nur Änderungen werden eingeplant)
+let lastSpecs = null;
+let botControls = []; // pro Bot: {steuerung, ki, denkt} wenn ich ihn lenke, sonst null
+let lockstep = null; // LockstepHost oder LockstepClient im Netzspiel
+const kiFor = (s) => (s.quelle === "ki" ? (modus === "gleich" ? "arena" : s.ki) : "arena");
+
+/** Eine Eingabe für Bot i: lokal direkt einplanen, im Netzspiel über den Host (der den Tick festlegt). */
+function sendInput(i, input, later = 0) {
+  if (!match) return;
+  if (lockstep instanceof LockstepHost) lockstep.input("host", i, input);
+  else if (lockstep instanceof LockstepClient) lockstep.input(i, input);
+  else match.queueInput(match.tick + later, i, input);
+}
 
 function hud(specs) {
+  const half = Math.ceil(specs.length / 2);
   const card = (s) => `<div class="bot"><div class="name"><span style="color:${s.farbe}">${s.name}</span><span id="hp_${s.id}"></span></div>
       <div class="balken"><div id="bar_${s.id}" style="background:${s.farbe};width:100%"></div></div>
       <div class="balken energie"><div id="en_${s.id}" style="background:#ffd24a;width:100%"></div></div>
       <div class="spruch" id="sp_${s.id}"></div></div>`;
-  $("oben").innerHTML = card(specs[0]) + `<div class="mitte"><div class="zeit" id="zeit">2:00</div><div class="grube" id="grube"></div></div>` + card(specs[1]);
+  $("oben").innerHTML = specs.slice(0, half).map(card).join("") + `<div class="mitte"><div class="zeit" id="zeit">2:00</div><div class="grube" id="grube"></div></div>`
+    + specs.slice(half).map(card).join("");
 }
 
-function newMatch(useSeed, inputs = null) {
-  const specs = slots.map(slotSpec);
+function newMatch(useSeed, inputs = null, specsOverride = null, ctrl = null) {
+  const specs = specsOverride ?? slots.map(slotSpec);
   if (specs.some((s) => !s)) return;
+  botControls = ctrl ?? slots.map((s) => ({ steuerung: s.steuerung, ki: kiFor(s), denkt: false }));
+  lastSpecs = specs;
+  if (!ctrl) lockstep = null;
   for (const v of views) scene.remove(v.root);
   match?.free();
   match = new Match(RAPIER, specs, useSeed);
   matchId++;
   replaying = !!inputs;
   if (inputs) for (const i of inputs) match.queueInput(i.tick, i.bot, i.input);
-  else slots.forEach((s, i) => { if (s.steuerung === "mensch") match.queueInput(0, i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
+  else if (!ctrl) botControls.forEach((c, i) => { if (c?.steuerung === "mensch") match.queueInput(0, i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
   lastSent = null;
-  for (const s of slots) s.denkt = false;
   eventIndex = 0;
   accumulator = 0;
   views = specs.map((spec) => ({ spec, ...buildModel(spec) }));
@@ -396,7 +578,7 @@ function showResult() {
   $("sieger").style.color = winner ? winner.farbe : "";
   $("wie").textContent = `${r.how} nach ${(r.tick / TICK_RATE).toFixed(1)} s${r.out.length ? " · " + r.out.join(", ") : ""}`;
   const sum = match.checksums.at(-1);
-  const plans = JSON.stringify(slots.map((s) => s.bauplan));
+  const plans = JSON.stringify(lastSpecs);
   if (lastSeed === match.seed && lastChecksums && lastPlans === plans) {
     const same = JSON.stringify(lastChecksums) === JSON.stringify(match.checksums);
     $("pruefung").textContent = same ? `Replay identisch ✓ (Prüfsumme ${sum})` : `Replay WEICHT AB ✗ (${sum})`;
@@ -410,21 +592,24 @@ function showResult() {
   $("ergebnis").style.display = "block";
   $("replay").disabled = false;
   running = false;
+  lockstep = null;
   renderPrep();
+  renderNet();
 }
 
-function begin(useSeed, inputs = null) {
-  newMatch(useSeed, inputs);
+function begin(useSeed, inputs = null, specs = null) {
+  newMatch(useSeed, inputs, specs);
   if (!match) return;
   running = true;
   renderPrep();
 }
 $("start").onclick = () => begin(seed);
 $("neu").onclick = () => { seed = (seed * 48271 + 11) % 100000; lastChecksums = null; begin(seed); };
-$("replay").onclick = () => begin(lastSeed, lastInputs);
+$("replay").onclick = () => begin(lastSeed, lastInputs, lastSpecs);
 $("tempo").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $("tempo").textContent = `${speed}×`; };
 
 renderPrep();
+renderNet();
 newMatch(seed);
 window.arenaDebug = () => ({ match, slots, katalog });
 
@@ -450,22 +635,21 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
 function humanInput() {
-  const i = slots.findIndex((s) => s.steuerung === "mensch");
+  const i = botControls.findIndex((c) => c?.steuerung === "mensch");
   if (i < 0 || replaying) return;
   const k = (a, b) => keys.has(a) || keys.has(b);
   const input = { art: "mensch", fahren: (k("KeyW", "ArrowUp") ? 1 : 0) - (k("KeyS", "ArrowDown") ? 1 : 0), drehen: (k("KeyA", "ArrowLeft") ? 1 : 0) - (k("KeyD", "ArrowRight") ? 1 : 0), feuer: keys.has("Space") };
   const key = JSON.stringify(input);
-  if (key !== lastSent) { lastSent = key; match.queueInput(match.tick, i, input); }
+  if (key !== lastSent) { lastSent = key; sendInput(i, input); }
 }
 // KI-Taktik: alle 3 Sekunden (Spielzeit) einen Lagebericht schicken, solange keine Antwort offen ist.
 function askTactics() {
   if (!host || replaying) return;
-  slots.forEach((s, i) => {
-    if (s.steuerung !== "ki" || s.denkt || match.bots[i].reason) return;
+  botControls.forEach((c, i) => {
+    if (c?.steuerung !== "ki" || c.denkt || match.bots[i].reason) return;
     if (match.tick !== 1 && match.tick % (3 * TICK_RATE) !== 0) return;
-    s.denkt = true;
-    const ki = s.quelle === "ki" ? (modus === "gleich" ? "arena" : s.ki) : "arena";
-    send({ typ: "taktik", slot: i, ki, name: match.bots[i].spec.name, lage: match.report(i), match: matchId });
+    c.denkt = true;
+    send({ typ: "taktik", slot: i, ki: c.ki, name: match.bots[i].spec.name, lage: match.report(i), match: matchId });
   });
 }
 
@@ -474,14 +658,20 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   if (running && match && !match.over) {
-    accumulator += dt * speed;
-    while (accumulator >= 1 / TICK_RATE && !match.over) {
+    accumulator += dt * (lockstep ? 1 : speed);
+    // Im Netzspiel darf ein Spieler, der hinten ist, schneller aufholen.
+    const behind = lockstep instanceof LockstepClient && lockstep.bis - match.tick > 14;
+    let steps = 0;
+    while ((accumulator >= 1 / TICK_RATE || (behind && steps < 6)) && !match.over && (!lockstep || lockstep.canStep())) {
       humanInput();
       askTactics();
       match.step();
-      accumulator -= 1 / TICK_RATE;
+      lockstep?.afterStep();
+      accumulator = Math.max(0, accumulator - 1 / TICK_RATE);
+      steps++;
     }
-    if (match.over) showResult();
+    if (lockstep?.error) netAbort(lockstep.error);
+    else if (match.over) showResult();
   }
   draw(running ? dt * speed : 0);
   follow();

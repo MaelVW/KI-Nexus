@@ -148,6 +148,8 @@ export class Match {
       spec, body, chassis, sensor,
       hp: spec.leben, maxHp: spec.leben,
       energy: 1, cooldown: 0, flip: 0, spin: 0,
+      // Teams (A3): 2 gegen 2 = gleiche Zahl; ohne Angabe ist jeder sein eigenes Team (jeder gegen jeden).
+      team: Number.isInteger(spec.team) ? spec.team : index,
       upsideDown: 0, stuck: 0, righting: 0, out: false, reason: null,
       control: null, // null = Regeln, {art:"taktik", taktik, tempo} oder {art:"mensch", fahren, drehen, feuer}
       throttle: 0, turn: 0,
@@ -162,7 +164,7 @@ export class Match {
     const fwd = rotate(q, { x: 1, y: 0, z: 0 });
     const up = rotate(q, { x: 0, y: 1, z: 0 });
     const heading = Math.atan2(-fwd.z, fwd.x);
-    const enemies = this.bots.filter((b) => b !== bot && !b.reason);
+    const enemies = this.bots.filter((b) => b.team !== bot.team && !b.reason);
     let target = null, best = Infinity;
     for (const e of enemies) {
       const ep = e.body.translation();
@@ -300,7 +302,7 @@ export class Match {
       // Ein Mensch löst die Waffe selbst aus (Leertaste), sonst feuert sie, sobald der Gegner in Reichweite ist.
       if (bot.sensor && (bot.control?.art !== "mensch" || bot.control.feuer)) {
         for (const enemy of this.bots) {
-          if (enemy === bot || enemy.reason) continue;
+          if (enemy.team === bot.team || enemy.reason) continue;
           if (this.world.intersectionPair(bot.sensor, enemy.chassis)) this.hit(bot, enemy, v);
         }
       }
@@ -382,18 +384,25 @@ export class Match {
       else if (bot.stuck > STUCK_TICKS) bot.reason = "bewegungsunfähig";
     }
     const alive = this.bots.filter((b) => !b.reason);
-    if (alive.length <= 1) {
-      this.finish(alive[0] ?? null, alive.length === 1 ? "K.O." : "Alle draussen");
+    const teams = [...new Set(alive.map((b) => b.team))];
+    if (teams.length <= 1) {
+      this.finish(alive[0] ?? null, teams.length === 1 ? "K.O." : "Alle draussen");
     } else if (this.tick >= MAX_SECONDS * TICK_RATE) {
-      const sorted = [...alive].sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp);
-      const tie = sorted[0].hp / sorted[0].maxHp === sorted[1].hp / sorted[1].maxHp;
-      this.finish(tie ? null : sorted[0], tie ? "Unentschieden" : "Punkte (Zeit um)");
+      // Punkte: Durchschnitt der Leben (Anteil) aller Bots eines Teams, auch der ausgeschiedenen.
+      const score = (t) => {
+        const members = this.bots.filter((b) => b.team === t);
+        return members.reduce((sum, b) => sum + b.hp / b.maxHp, 0) / members.length;
+      };
+      const sorted = [...teams].sort((a, b) => score(b) - score(a));
+      const tie = score(sorted[0]) === score(sorted[1]);
+      const best = alive.filter((b) => b.team === sorted[0]).sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0];
+      this.finish(tie ? null : best, tie ? "Unentschieden" : "Punkte (Zeit um)");
     }
   }
 
   finish(winner, how) {
     this.over = true;
-    this.result = { winner: winner ? winner.spec.id : null, how, tick: this.tick, out: this.bots.filter((b) => b.reason).map((b) => `${b.spec.name}: ${b.reason}`) };
+    this.result = { winner: winner ? winner.spec.id : null, team: winner ? winner.team : null, how, tick: this.tick, out: this.bots.filter((b) => b.reason).map((b) => `${b.spec.name}: ${b.reason}`) };
     this.checksums.push(this.checksum());
   }
 

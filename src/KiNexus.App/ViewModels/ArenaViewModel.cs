@@ -19,6 +19,9 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
 {
     private CancellationTokenSource? _build;
     private readonly SemaphoreSlim _thinking = new(1, 1);
+    private readonly ArenaNetwork _network = new();
+    private Action<JsonObject>? _post;
+    private CancellationTokenSource? _roomLoop;
 
     /// <summary>Ordner mit index.html, Bibliotheken und Modellen (wird beim Bauen neben die App kopiert).</summary>
     public string WebFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Arena", "web");
@@ -36,6 +39,7 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
         switch ((string?)message["typ"])
         {
             case "hallo":
+                BindNetwork(post);
                 post(new JsonObject
                 {
                     ["typ"] = "kis",
@@ -51,6 +55,52 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
                 break;
             case "taktik":
                 await TacticAsync(message, post);
+                break;
+            case "netzHost":
+                Network(post, () =>
+                {
+                    _network.Host((string?)message["name"] is { Length: > 0 } name ? name : Environment.UserName);
+                    return new JsonObject { ["typ"] = "netzStatus", ["rolle"] = "host", ["port"] = _network.HostPort };
+                });
+                break;
+            case "netzSuchen":
+                Network(post, () =>
+                {
+                    _network.Stop();
+                    _network.Discover();
+                    StartRoomLoop(post);
+                    return new JsonObject { ["typ"] = "netzStatus", ["rolle"] = "suchen" };
+                });
+                break;
+            case "netzBeitreten":
+                try
+                {
+                    _roomLoop?.Cancel();
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await _network.JoinAsync((string?)message["adresse"] ?? "", (int?)message["port"] ?? ArenaNetwork.GamePort, timeout.Token);
+                    post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = "spieler" });
+                }
+                catch (Exception ex) when (ex is System.Net.Sockets.SocketException or OperationCanceledException or ArgumentException)
+                {
+                    post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = null, ["fehler"] = $"Beitreten ging nicht: {ex.Message}" });
+                }
+
+                break;
+            case "netzSenden":
+                if (message["nachricht"] is JsonObject payload)
+                {
+                    Network(post, () =>
+                    {
+                        _network.Send((string?)message["an"] ?? "alle", (JsonObject)payload.DeepClone());
+                        return null;
+                    });
+                }
+
+                break;
+            case "netzEnde":
+                _roomLoop?.Cancel();
+                _network.Stop();
+                post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = null });
                 break;
         }
     }
@@ -104,6 +154,57 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
             logger.LogError(ex, "Arena: Bot bauen fehlgeschlagen.");
             post(Error(slot, ex.Message));
         }
+    }
+
+    /// <summary>Nachrichten aus dem Netz gehen an die Seite (immer an die zuletzt geladene).</summary>
+    private void BindNetwork(Action<JsonObject> post)
+    {
+        if (_post is null)
+        {
+            _network.MessageReceived += (from, message) => _post?.Invoke(new JsonObject { ["typ"] = "netz", ["von"] = from, ["nachricht"] = message });
+            _network.Disconnected += from => _post?.Invoke(new JsonObject { ["typ"] = "netz", ["von"] = from, ["nachricht"] = new JsonObject { ["typ"] = "weg" } });
+        }
+
+        _post = post;
+    }
+
+    private void Network(Action<JsonObject> post, Func<JsonObject?> action)
+    {
+        try
+        {
+            if (action() is { } reply)
+            {
+                post(reply);
+            }
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or InvalidOperationException or IOException)
+        {
+            logger.LogWarning(ex, "Arena: Netz-Fehler.");
+            post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = null, ["fehler"] = ex.Message });
+        }
+    }
+
+    /// <summary>Gefundene Räume jede Sekunde an die Seite, bis man beitritt oder aufhört.</summary>
+    private void StartRoomLoop(Action<JsonObject> post)
+    {
+        _roomLoop?.Cancel();
+        _roomLoop = new CancellationTokenSource();
+        var token = _roomLoop.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                post(new JsonObject
+                {
+                    ["typ"] = "raeume",
+                    ["liste"] = new JsonArray([.. _network.Rooms.Select(r => (JsonNode?)new JsonObject
+                    {
+                        ["name"] = r.Name, ["adresse"] = r.Address, ["port"] = r.Port, ["spieler"] = r.Players, ["max"] = r.Max,
+                    })]),
+                });
+                await Task.Delay(1000, CancellationToken.None);
+            }
+        }, token);
     }
 
     /// <summary>KI-Taktik im Kampf (A2). Immer nur eine Frage gleichzeitig; ist die KI beschäftigt, wird diese Runde ausgelassen.</summary>

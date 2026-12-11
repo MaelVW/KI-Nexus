@@ -8,9 +8,11 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 
 ### Neu
 - **Arena (A2): Steuerung im Kampf.** Pro Bot einstellbar: Regeln, **KI-Taktik (live)** oder **Ich** (W/A/S/D oder Pfeile, Leertaste = Waffe). Die KI bekommt alle 3 Sekunden einen Lagebericht und wählt eine Taktik (angreifen, zurückziehen, umkreisen, zur Mitte, weg von der Grube, warten, Regeln) mit Tempo und einem Spruch, der unter dem Namen steht. Antwortet sie nicht in 6 Sekunden, bleibt die alte Taktik; der Kampf wartet nie.
+- **Arena (A3): Heimnetz.** Raum eröffnen oder Räume suchen (UDP-Meldung im Heimnetz, Port 47820), beitreten per TCP (Port 47821). Lobby mit 1 gegen 1, 2 gegen 2 und jeder gegen jeden (4); freie Plätze bekommen einfache Bots. Jeder baut und lenkt seinen Bot auf dem eigenen PC (auch KI-Taktik mit der eigenen KI). Lockstep: Der Host plant jede Eingabe für einen festen Tick und gibt den Takt vor, alle rechnen denselben Kampf; jede Sekunde wird die Prüfsumme verglichen, bei Abweichung bricht der Kampf ab. Gleiche Version wird geprüft (Fingerabdruck des Katalogs). Übers Netz gehen nur Name, Bot-Bauplan, Eingaben und Prüfsummen. Teams in der Simulation.
 - **Replay mit Eingaben:** Alle Eingaben (KI und Mensch) gelten ab einem festen Tick und werden mitgeschrieben. Das Replay spielt sie genau gleich ab (Grundlage fürs Netzspiel).
 
 ### Getestet
+- A3: Node-Test Host + Spieler mit 2 bis 9 Bildern Verzögerung (gleich, fremde Eingabe abgewiesen), C#-Loopback-Test (Weiterleiten, Trennung). In der App: Raum eröffnet, `scripts/arena-testgast.mjs` beigetreten, Netzkampf in App und Test-Gast identisch (Prüfsumme 3ac85ba2). Nicht geprüft: zwei echte PCs, UDP-Suche über das echte Heimnetz, 2v2 und jeder gegen jeden in der App.
 - Unit-Tests (Taktik-Antwort, ungültige Taktik), Node: Replay mit Eingaben gleich, alte Kämpfe ohne Eingaben unverändert. In der App: Qwen3 1.7B steuerte den Kreisel live mit Sprüchen, Replay identisch; Roter Keil mit Tastatur gefahren.
 
 ## [1.20.0] – 2026-12-11 – Arena, PC steuern, Nachfragen-Modus
