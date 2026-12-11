@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import RAPIER from "./lib/rapier.mjs";
-import { Match, TICK_RATE, MAX_SECONDS } from "./sim.js";
+import { Match, TICK_RATE, MAX_SECONDS, SAWS, HAMMER } from "./sim.js";
 import { compile, VORLAGEN, BODEN } from "./katalog.js";
 import { LockstepHost, LockstepClient, fingerprint } from "./net.js";
 import { identity, canonical, matchId as newMatchId } from "./ident.js";
@@ -84,14 +84,48 @@ async function showArena(key) {
   for (const b of $("arena").querySelectorAll("button")) b.classList.toggle("an", b.dataset.arena === key);
   localStorage.setItem("arena", key);
 }
-const [, katalog, teileGltf] = await Promise.all([
+const [, katalog, teileGltf, gefahrenGltf] = await Promise.all([
   RAPIER.init(),
   fetch("katalog.json").then((r) => r.json()),
   load("assets/teile.glb"),
+  load("assets/gefahren.glb"),
   showArena(params.get("arena") || localStorage.getItem("arena") || "stahl"),
 ]);
 for (const b of $("arena").querySelectorAll("button")) b.onclick = () => showArena(b.dataset.arena);
 const teile = teileGltf.scene;
+
+// ------------------------------------------------------------------ Gefahren (A6): Bodensägen und Arena-Hammer (Positionen aus sim.js)
+const gefahren = new THREE.Group();
+scene.add(gefahren);
+const hazardNode = (name) => { const n = gefahrenGltf.scene.getObjectByName(name).clone(true); n.position.set(0, 0, 0); n.rotation.set(0, 0, 0); shadows(n); return n; };
+const sawBlades = SAWS.map((saw) => {
+  const slot = hazardNode("saege_schlitz");
+  slot.position.set(saw.x, 0.001, saw.z);
+  const blade = hazardNode("boden_saege");
+  blade.position.set(saw.x, -0.7, saw.z);
+  gefahren.add(slot, blade);
+  return blade;
+});
+const hammerArm = hazardNode("arena_hammer");
+{
+  const len = Math.hypot(HAMMER.x, HAMMER.z), ux = HAMMER.x / len, uz = HAMMER.z / len;
+  hammerArm.position.set(HAMMER.x + ux * 1.75, 1.0, HAMMER.z + uz * 1.75);
+  hammerArm.rotation.order = "YXZ";
+  hammerArm.rotation.y = Math.atan2(uz, -ux);
+  const field = hazardNode("hammer_feld");
+  field.position.set(HAMMER.x, 0.002, HAMMER.z);
+  gefahren.add(hammerArm, field);
+}
+let sawLift = 0, hammerSlam = 0;
+function drawHazards(dt) {
+  const h = match?.hazardView;
+  gefahren.visible = !!h?.aktiv;
+  if (!h?.aktiv) return;
+  sawLift = Math.max(0, Math.min(1, sawLift + (h.saws ? dt * 3 : -dt * 2)));
+  for (const blade of sawBlades) { blade.position.y = -0.7 + sawLift * 0.95; blade.rotateZ(-dt * 30 * sawLift); }
+  hammerSlam = Math.max(0, hammerSlam - dt * 1.2);
+  hammerArm.rotation.z = hammerSlam > 0 ? -0.5 + (1 - hammerSlam) * 1.4 : 0.9 + h.hammer * 0.4;
+}
 $("laden").remove();
 
 // ------------------------------------------------------------------ Bots aus Teilen zusammensetzen (nur Optik)
@@ -399,6 +433,8 @@ host?.addEventListener("message", (e) => {
       slot.info = `Fehler: ${m.text}`;
     }
     nextBuild();
+  } else if (m.typ === "replay" || m.typ === "replayListe") {
+    onReplay(m);
   } else if (m.typ === "serverAntwort") {
     const ok = serverWaits.get(m.anfrage);
     if (ok) { serverWaits.delete(m.anfrage); ok(m); }
@@ -503,7 +539,7 @@ function renderNet() {
       + net.raeume.map((r, k) => `<div class="reihe"><span class="teile">${esc(r.name)} (${r.spieler}/${r.max})</span><button data-raum="${k}">Beitreten</button></div>`).join("")
       + `<button id="netzEnde">Aufhören</button>`;
   } else if (net.rolle === "host") {
-    const players = [`${esc(myName())} (du): ${esc(slots[0].bauplan?.name ?? "?")}`, ...net.spieler.map((p) => `${esc(p.name)}: ${p.bauplan ? esc(p.bauplan.name) + " ✓" : "baut noch …"}`)];
+    const players = [`${esc(myName())} (du): ${esc(slots[0].bauplan?.name ?? "?")}`, ...net.spieler.map((p) => `${esc(p.name)}: ${p.zuschauer ? "schaut zu 👁" : p.bauplan ? esc(p.bauplan.name) + " ✓" : "baut noch …"}`)];
     html = `<div class="teile">${net.code ? `Raum-Code: <b style="font-size:16px;letter-spacing:2px;color:var(--text)">${esc(net.code)}</b> (über ${esc(net.server)}). Schick den Code deinen Freunden.` : "Dein Raum ist offen."}</div>
       <span class="wahl" id="teammodus">${Object.entries(TEAMMODI).map(([k, t]) => `<button data-team="${k}" class="${net.teamModus === k ? "an" : ""}" ${running ? "disabled" : ""}>${t}</button>`).join("")}</span>
       ${players.map((p) => `<div class="teile">• ${p}</div>`).join("")}
@@ -514,7 +550,8 @@ function renderNet() {
     html = `<div class="teile">Im Raum von ${esc(l?.host ?? "…")} · ${TEAMMODI[l?.teamModus] ?? ""} · Bau: ${l?.baumodus === "frei" ? "Frei" : "Gleiches Modell"}</div>
       ${(l?.spieler ?? []).map((p) => `<div class="teile">• ${esc(p.name)}: ${p.bot ? esc(p.bot) + " ✓" : "baut noch …"}</div>`).join("")}
       <div class="teile">Bau deinen Bot oben (Bot 1), dann schicken.</div>
-      <div class="reihe"><button class="haupt" id="netzBereit" ${running ? "disabled" : ""}>Bot schicken (bereit)</button><button id="netzEnde">Verlassen</button></div>`;
+      <div class="reihe"><button class="haupt" id="netzBereit" ${running ? "disabled" : ""}>Bot schicken (bereit)</button><button id="netzZuschauen" ${running ? "disabled" : ""} title="Ohne eigenen Bot mitschauen">Zuschauen</button></div>
+      <button id="netzEnde">Verlassen</button>`;
   }
   if (net.fehler) html += `<div class="status" style="color:#ff8a7a">${esc(net.fehler)}</div>`;
   if (net.status) html += `<div class="teile">${esc(net.status)}</div>`;
@@ -538,6 +575,7 @@ function renderNet() {
   box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = async () => { const r = net.raeume[Number(b.dataset.raum)]; await ensureRegistered(); send({ typ: "netzBeitreten", adresse: r.adresse, port: r.port }); });
   box.querySelectorAll("[data-team]").forEach((b) => b.onclick = () => { net.teamModus = b.dataset.team; renderNet(); broadcastLobby(); });
   $("netzStart")?.addEventListener("click", startNetGame);
+  $("netzZuschauen")?.addEventListener("click", () => { netSend("host", { typ: "zuschauer" }); net.status = "Du schaust zu. Warte auf den Start …"; renderNet(); });
   $("netzBereit")?.addEventListener("click", () => {
     const c = compile(slots[0].bauplan, katalog, net.lobby?.baumodus ?? modus);
     if (c.fehler.length) { net.fehler = c.fehler[0]; renderNet(); return; }
@@ -551,7 +589,7 @@ function broadcastLobby() {
   if (net.rolle !== "host") return;
   netSend("alle", {
     typ: "lobby", host: myName(), teamModus: net.teamModus, baumodus: modus,
-    spieler: [{ name: myName(), bot: slots[0].bauplan?.name }, ...net.spieler.map((p) => ({ name: p.name, bot: p.bauplan?.name ?? null }))],
+    spieler: [{ name: myName(), bot: slots[0].bauplan?.name }, ...net.spieler.map((p) => ({ name: p.name, bot: p.zuschauer ? "schaut zu" : p.bauplan?.name ?? null }))],
   });
 }
 
@@ -589,6 +627,11 @@ function onHostMessage(from, msg) {
     player.bauplan = msg.bauplan;
     player.steuerung = ["regeln", "ki", "mensch"].includes(msg.steuerung) ? msg.steuerung : "regeln";
     broadcastLobby();
+  } else if (msg.typ === "zuschauer" && player) {
+    // Zuschauen (A6): kein Bot, bekommt trotzdem den Kampf (Takt und Eingaben) und rechnet ihn mit.
+    player.bauplan = null;
+    player.zuschauer = true;
+    broadcastLobby();
   } else if (msg.typ === "signatur") {
     if (rated && rated.humans.includes(msg.id)) { rated.sigs[msg.id] = String(msg.wert ?? ""); trySubmit(); }
   } else if (msg.typ === "weg") {
@@ -619,7 +662,7 @@ function startNetGame() {
   seed = (seed * 48271 + 11) % 100000;
   const arena = localStorage.getItem("arena") || "stahl";
   const spielerIds = entries.map((e) => (e.owner === "host" ? (e === entries[0] && registered ? me.id : null) : net.spieler.find((p) => p.id === e.owner)?.spielerId ?? null));
-  const base = { typ: "start", seed, plaene: entries.map((e) => e.bauplan), teams, baumodus: modus, arena, match: newMatchId(), spieler: spielerIds };
+  const base = { typ: "start", seed, plaene: entries.map((e) => e.bauplan), teams, baumodus: modus, arena, match: newMatchId(), spieler: spielerIds, gefahren: true };
   for (const p of net.spieler) {
     const mine = entries.map((e, i) => (e.owner === p.id ? i : -1)).filter((i) => i >= 0);
     netSend(p.id, { ...base, du: mine, steuerung: mine.map((i) => entries[i].steuerung) });
@@ -641,7 +684,7 @@ function startNetMatch(start, isHost, owners = null) {
     return k < 0 ? null : { steuerung: start.steuerung?.[k] ?? "regeln", ki: kiFor(slots[0]), denkt: false };
   });
   showArena(start.arena);
-  newMatch(start.seed, null, specs, ctrl);
+  newMatch(start.seed, null, specs, ctrl, { gefahren: start.gefahren !== false });
   lockstep = isHost
     ? new LockstepHost(match, netSend, owners, net.spieler.map((p) => p.id))
     : new LockstepClient(match, (msg) => netSend("host", msg));
@@ -667,6 +710,45 @@ function netAbort(reason) {
   $("ergebnis").style.display = "block";
   renderPrep();
   renderNet();
+}
+
+// ------------------------------------------------------------------ Replays (A6): speichern, laden, teilen (Dateien in data\arena\replays)
+const replays = { offen: false, liste: [], status: "" };
+function renderReplays() {
+  const box = $("replays");
+  box.style.display = replays.offen ? "block" : "none";
+  if (!replays.offen) return;
+  box.innerHTML = `<div class="reihe"><h2>Replays</h2><button id="rpZu">Schliessen</button></div>
+    ${replays.liste.length ? `<table>${replays.liste.map((r, i) => `<tr><td>${esc(r.zeit)}</td><td>${esc(r.datei.replace(/^[0-9_-]+_/, "").replace(/\.json$/, ""))}</td><td><button data-rp="${i}">Abspielen</button></td></tr>`).join("")}</table>` : `<div class="teile">Noch keine Replays. Nach einem Kampf: „Replay speichern“.</div>`}
+    <div class="reihe"><button id="rpImport" title="Replay-Datei von einem Freund öffnen">Importieren …</button><button id="rpOrdner">Ordner öffnen</button></div>
+    <div class="teile">Teilen: die Datei aus dem Ordner schicken, der andere öffnet sie mit „Importieren“.</div>
+    ${replays.status ? `<div class="status">${esc(replays.status)}</div>` : ""}`;
+  $("rpZu").onclick = () => { replays.offen = false; renderReplays(); };
+  $("rpImport").onclick = () => send({ typ: "replayImport" });
+  $("rpOrdner").onclick = () => send({ typ: "replayOrdner" });
+  box.querySelectorAll("[data-rp]").forEach((b) => b.onclick = () => send({ typ: "replayLaden", datei: replays.liste[Number(b.dataset.rp)].datei }));
+}
+function saveReplay() {
+  if (!match?.over || !lastSpecs) return;
+  const daten = {
+    version: 1, katalog: KATALOG_FP, seed: match.seed, arena: localStorage.getItem("arena") || "stahl", gefahren: match.hazards,
+    specs: lastSpecs, inputs: lastInputs, ergebnis: match.result, prufsumme: match.checksums.at(-1),
+  };
+  send({ typ: "replaySpeichern", name: lastSpecs.map((s) => s.name).join(" vs "), daten });
+}
+function onReplay(m) {
+  if (m.typ === "replayListe") { replays.liste = m.liste ?? []; renderReplays(); return; }
+  if (m.fehler) { replays.status = m.fehler; renderReplays(); return; }
+  if (m.gespeichert) { $("pruefung").textContent += " · Replay gespeichert"; if (replays.offen) send({ typ: "replayListe" }); return; }
+  const d = m.daten;
+  if (!d?.specs || !Number.isInteger(d.seed)) { replays.status = "Kein gültiges Replay."; renderReplays(); return; }
+  replays.status = d.katalog !== KATALOG_FP ? "Achtung: Replay aus einer anderen Version, kann anders ablaufen." : "";
+  replays.offen = false;
+  renderReplays();
+  if (lockstep) return;
+  showArena(d.arena);
+  lastChecksums = null;
+  begin(d.seed, d.inputs ?? [], d.specs, { gefahren: d.gefahren !== false });
 }
 
 // ------------------------------------------------------------------ Kampf
@@ -707,7 +789,7 @@ function hud(specs) {
     + specs.slice(half).map(card).join("");
 }
 
-function newMatch(useSeed, inputs = null, specsOverride = null, ctrl = null) {
+function newMatch(useSeed, inputs = null, specsOverride = null, ctrl = null, options = {}) {
   const specs = specsOverride ?? slots.map(slotSpec);
   if (specs.some((s) => !s)) return;
   botControls = ctrl ?? slots.map((s) => ({ steuerung: s.steuerung, ki: kiFor(s), denkt: false }));
@@ -715,7 +797,7 @@ function newMatch(useSeed, inputs = null, specsOverride = null, ctrl = null) {
   if (!ctrl) lockstep = null;
   for (const v of views) scene.remove(v.root);
   match?.free();
-  match = new Match(RAPIER, specs, useSeed);
+  match = new Match(RAPIER, specs, useSeed, options);
   matchId++;
   replaying = !!inputs;
   if (inputs) for (const i of inputs) match.queueInput(i.tick, i.bot, i.input);
@@ -761,8 +843,11 @@ function draw(dt) {
   const pit = match.pitCountdown;
   $("grube").textContent = pit > 0 ? `Grube in ${Math.ceil(pit)} s` : "Grube offen";
   if (pitCover && match.pitOpen) pitCover.position.y = Math.max(pitCover.userData.y0 - 3.3, pitCover.position.y - dt * 4);
+  drawHazards(dt);
   for (; eventIndex < match.events.length; eventIndex++) {
     const e = match.events[eventIndex];
+    if (e.art === "arenaHammer") { hammerSlam = 1; sound?.("hammer"); continue; }
+    sound?.(e.art, e);
     const target = views.find((v) => v.spec.id === e.an);
     if (target) {
       if (e.art === "flamme" || e.art === "grube" || e.art === "aufrichten") continue;
@@ -799,20 +884,23 @@ function showResult() {
   renderNet();
 }
 
-function begin(useSeed, inputs = null, specs = null) {
+function begin(useSeed, inputs = null, specs = null, options = {}) {
   vitrine = false;
-  newMatch(useSeed, inputs, specs);
+  tone(220, 220, 0.6, "square", 0.08);
+  newMatch(useSeed, inputs, specs, null, options);
   if (!match) return;
   running = true;
   renderPrep();
 }
 $("start").onclick = () => begin(seed);
 $("neu").onclick = () => { seed = (seed * 48271 + 11) % 100000; lastChecksums = null; begin(seed); };
-$("replay").onclick = () => begin(lastSeed, lastInputs, lastSpecs);
+$("replay").onclick = () => begin(lastSeed, lastInputs, lastSpecs, { gefahren: match?.hazards !== false });
 $("tempo").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $("tempo").textContent = `${speed}×`; };
 
 renderPrep();
 renderNet();
+$("replaysKnopf").onclick = () => { replays.offen = !replays.offen; renderReplays(); if (replays.offen) send({ typ: "replayListe" }); };
+$("replaySpeichern").onclick = saveReplay;
 $("ranglisteKnopf").onclick = () => { rangliste.offen = !rangliste.offen; renderRangliste(); if (rangliste.offen) loadRangliste(); };
 newMatch(seed);
 // Zum Prüfen (Entwicklung): window.arenaDebug().zeige(2, 7) stellt Vorlage 2 gegen 7 auf, die Kamera schaut nah auf Bot 1.
@@ -833,8 +921,42 @@ window.arenaDebug = () => ({
 // Kamera schaut weich auf die Mitte zwischen den Bots (nur Optik).
 const focus = new THREE.Vector3();
 let vitrine = false;
-function follow() {
+// Kameras (A6): Übersicht folgt der Mitte, Verfolger fährt hinter einem Bot, Frei bleibt stehen, Kino wechselt selbst.
+const KAMERAS = { uebersicht: "Übersicht", verfolger: "Verfolger", frei: "Frei", kino: "Kino" };
+let kamera = localStorage.getItem("arenaKamera") || "uebersicht";
+let kinoUhr = 0, kinoBot = 0;
+const camGoal = new THREE.Vector3();
+function chase(i, dt) {
+  const v = views[i];
+  if (!v) return false;
+  const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(v.root.quaternion);
+  fwd.y = 0;
+  if (fwd.lengthSq() < 0.01) fwd.set(1, 0, 0);
+  fwd.normalize();
+  camGoal.copy(v.root.position).addScaledVector(fwd, -2.4).add(new THREE.Vector3(0, 1.3, 0));
+  camera.position.lerp(camGoal, Math.min(1, dt * 3));
+  controls.target.lerp(v.root.position.clone().add(new THREE.Vector3(0, 0.3, 0)), Math.min(1, dt * 5));
+  return true;
+}
+function myBot() {
+  const i = botControls.findIndex((c) => c && c.steuerung !== "regeln");
+  return i >= 0 ? i : Math.max(0, botControls.findIndex((c) => c));
+}
+function setKamera(k) {
+  kamera = k;
+  localStorage.setItem("arenaKamera", k);
+  controls.autoRotate = k === "uebersicht";
+  $("kamera").textContent = `Kamera: ${KAMERAS[k]}`;
+}
+function follow(dt = 0.016) {
   if (!match || vitrine) return;
+  if (kamera === "frei") return;
+  if (kamera === "verfolger" && chase(myBot(), dt)) return;
+  if (kamera === "kino") {
+    kinoUhr -= dt;
+    if (kinoUhr <= 0) { kinoUhr = 6; kinoBot = (kinoBot + 1) % (views.length + 1); }
+    if (kinoBot < views.length && !match.bots[kinoBot]?.reason && chase(kinoBot, dt)) return;
+  }
   const alive = views.filter((v, i) => !match.bots[i].reason);
   if (alive.length === 0) return;
   focus.set(0, 0, 0);
@@ -871,6 +993,83 @@ function askTactics() {
   });
 }
 
+// ------------------------------------------------------------------ Sound (A6): alles im Browser erzeugt, keine Tondateien
+let audio = null, master = null, noiseBuffer = null;
+const hums = [];
+let volume = Number(localStorage.getItem("arenaLaut") ?? 0.6);
+function audioStart() {
+  if (audio) return;
+  audio = new AudioContext();
+  master = audio.createGain();
+  master.gain.value = volume;
+  master.connect(audio.destination);
+  noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+}
+addEventListener("pointerdown", audioStart);
+addEventListener("keydown", audioStart);
+function noise(duration, type, freq, gain, q = 1) {
+  if (!audio) return;
+  const src = audio.createBufferSource();
+  src.buffer = noiseBuffer;
+  const f = audio.createBiquadFilter();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = audio.createGain();
+  const t = audio.currentTime;
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + duration);
+}
+function tone(from, to, duration, type, gain) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + duration);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + duration);
+}
+/** Ton zu einem Ereignis aus der Simulation. */
+function sound(art) {
+  if (!audio) return;
+  if (art === "treffer" || art === "sporn") { noise(0.25, "bandpass", 1800, 0.9, 0.8); tone(160, 50, 0.25, "sine", 0.6); }
+  else if (art === "hammer") { tone(120, 35, 0.35, "sine", 0.9); noise(0.2, "lowpass", 900, 0.6); }
+  else if (art === "flip") { tone(300, 900, 0.15, "square", 0.12); noise(0.12, "highpass", 2500, 0.3); }
+  else if (art === "saege") noise(0.12, "highpass", 4500, 0.25, 4);
+  else if (art === "zange") { tone(90, 60, 0.2, "sawtooth", 0.25); noise(0.15, "bandpass", 1200, 0.3); }
+  else if (art === "ko") { tone(220, 40, 0.8, "sawtooth", 0.4); noise(2.2, "bandpass", 1100, 0.5, 0.4); }
+  else if (art === "grube") { tone(600, 900, 0.5, "square", 0.12); setTimeout(() => tone(600, 900, 0.5, "square", 0.12), 600); }
+}
+/** Motoren (Brummen nach Tempo) und Flammen-Rauschen, jedes Bild. */
+function engineSounds() {
+  if (!audio || !match) return;
+  while (hums.length < views.length) {
+    const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+    o.type = "sawtooth"; f.type = "lowpass"; f.frequency.value = 400; g.gain.value = 0;
+    o.connect(f).connect(g).connect(master);
+    o.start();
+    hums.push({ o, g });
+  }
+  hums.forEach((h, i) => {
+    const b = match.bots[i];
+    const speed = b && !b.reason && running ? Math.hypot(b.body.linvel().x, b.body.linvel().z) : 0;
+    h.o.frequency.setTargetAtTime(45 + speed * 22, audio.currentTime, 0.1);
+    h.g.gain.setTargetAtTime(i < views.length && running ? 0.015 + speed * 0.012 : 0, audio.currentTime, 0.1);
+  });
+  if (running && match.bots.some((b) => b.flame > 0) && Math.random() < 0.5) noise(0.15, "lowpass", 700, 0.25);
+}
+$("laut").value = volume;
+$("laut").oninput = (e) => { volume = Number(e.target.value); localStorage.setItem("arenaLaut", volume); if (master) master.gain.value = volume; };
+$("kamera").onclick = () => { const keys = Object.keys(KAMERAS); setKamera(keys[(keys.indexOf(kamera) + 1) % keys.length]); };
+addEventListener("keydown", (e) => { if (e.code === "KeyC" && !(e.target instanceof HTMLInputElement)) $("kamera").click(); });
+setKamera(kamera);
+
 // ------------------------------------------------------------------ Schleife: feste Schritte, Bild so oft wie möglich
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -892,9 +1091,10 @@ renderer.setAnimationLoop(() => {
     else if (match.over) showResult();
   }
   draw(running ? dt * speed : 0);
-  follow();
+  follow(dt);
   updateSparks(dt);
   updateFlames(dt);
+  engineSounds();
   controls.update();
   renderer.render(scene, camera);
 });

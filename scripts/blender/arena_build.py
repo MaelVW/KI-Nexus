@@ -597,10 +597,50 @@ def build_parts():
     export(os.path.join(OUT, "teile.glb"))
 
 
+def build_hazards():
+    """Gefahren der Arena (A6): Bodensäge mit Schlitz und Arena-Hammer mit Feld. Positionen setzt die Seite (wie in sim.js)."""
+    reset()
+    m_steel = material("Stahl blank", color=(0.8, 0.8, 0.84, 1), metal=1.0, rough=0.2)
+    m_dark = material("Stahl dunkel", color=(0.1, 0.1, 0.11, 1), metal=0.9, rough=0.4)
+    m_frame = material("Rahmen", "wand", color=(0.4, 0.4, 0.42, 1), metal=0.8, rough=0.5)
+    m_warn = material("Warngelb", color=(0.95, 0.7, 0.05, 1), metal=0.3, rough=0.45)
+    m_black = material("Warnschwarz", color=(0.03, 0.03, 0.03, 1), rough=0.6)
+    m_red = material("Warnlicht", color=(1, 0.1, 0.05, 1), emit=(1, 0.08, 0.02, 1), emit_strength=6)
+    # Schlitz im Boden mit Warnstreifen
+    parts = [_panel_box("schlitz_rahmen", (1.7, 0.5, 0.02), (0, 0, 0.005), m_dark, bevel=0.01)]
+    for k in range(8):
+        stripe = box(f"schlitz_streifen_{k}", (0.12, 0.08, 0.004), (-0.75 + k * 0.215, 0.21 * (1 if k % 2 else -1), 0.017))
+        stripe.rotation_euler = (0, 0, 0.6)
+        bpy.context.view_layer.objects.active = stripe
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        parts.append(finish(stripe, m_warn if k % 2 else m_black))
+    parts.append(finish(box("schlitz_loch", (1.45, 0.1, 0.004), (0, 0, 0.018)), m_black))
+    _join("saege_schlitz", parts)
+    # Bodensäge: grosses Blatt mit Zähnen (Achse Y), Nabe
+    blade = _teeth_disc("bodensaege_blatt", 0.65, 0.03, 36, 0.06, m_steel)
+    hub = finish(cylinder("bodensaege_nabe", 0.14, 0.06, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_dark, bevel=0.01, smooth=True)
+    _join("boden_saege", [blade, hub])
+    # Arena-Hammer: Sockel mit Gelenk, langer Arm (zeigt nach +X), schwerer Kopf. Ursprung = Gelenk.
+    parts = [_panel_box("hammer_sockel", (0.6, 0.6, 1.0), (-0.1, 0, -0.5), m_frame, bevel=0.03)]
+    parts.append(finish(cylinder("hammer_gelenk", 0.16, 0.5, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_dark, bevel=0.015, smooth=True))
+    parts.append(finish(box("hammer_arm", (1.7, 0.16, 0.16), (0.85, 0, 0)), m_warn, bevel=0.02))
+    for k in range(5):
+        parts.append(finish(box(f"hammer_armstreifen_{k}", (0.12, 0.17, 0.165), (0.25 + k * 0.32, 0, 0)), m_black))
+    parts.append(_panel_box("hammer_kopf", (0.5, 0.7, 0.4), (1.75, 0, -0.12), m_dark, bevel=0.05))
+    parts.append(finish(box("hammer_licht", (0.06, 0.25, 0.06), (-0.1, 0, 0.03)), m_red, bevel=0.01))
+    _join("arena_hammer", parts)
+    # Feld des Hammers: Ring mit Warnstreifen auf dem Boden (Radius 1.3)
+    ringo = ring("hammer_feld", 1.18, 1.3, 0.004, 0.008, segments=64)
+    finish(ringo, m_warn)
+    export(os.path.join(OUT, "gefahren.glb"))
+
+
 import sys
-# Mit "-- teile" nur die Bot-Teile bauen (schneller).
-if "teile" not in sys.argv:
+# Mit "-- teile" nur die Bot-Teile bauen (schneller), mit "-- gefahren" nur die Gefahren.
+if "teile" not in sys.argv and "gefahren" not in sys.argv:
     build_colosseum()
     build_rome()
-build_parts()
+if "gefahren" not in sys.argv:
+    build_parts()
+build_hazards()
 print("Fertig.")

@@ -114,6 +114,34 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
                 }
 
                 break;
+            case "replaySpeichern":
+                post(SaveReplay(message));
+                break;
+            case "replayListe":
+                post(ListReplays());
+                break;
+            case "replayLaden":
+                post(LoadReplay(Path.Combine(ReplayFolder, Path.GetFileName((string?)message["datei"] ?? ""))));
+                break;
+            case "replayImport":
+                var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Arena-Replay öffnen", Filter = "Arena-Replay (*.json)|*.json" };
+                if (dialog.ShowDialog() == true)
+                {
+                    var target = Path.Combine(ReplayFolder, Path.GetFileName(dialog.FileName));
+                    Directory.CreateDirectory(ReplayFolder);
+                    if (!string.Equals(Path.GetFullPath(dialog.FileName), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Copy(dialog.FileName, target, overwrite: true);
+                    }
+
+                    post(LoadReplay(target));
+                }
+
+                break;
+            case "replayOrdner":
+                Directory.CreateDirectory(ReplayFolder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", ReplayFolder) { UseShellExecute = true })?.Dispose();
+                break;
             case "server":
                 await ServerRequestAsync(message, post);
                 break;
@@ -173,6 +201,60 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
         {
             logger.LogError(ex, "Arena: Bot bauen fehlgeschlagen.");
             post(Error(slot, ex.Message));
+        }
+    }
+
+    /// <summary>Replays (A6): JSON-Dateien in data\arena\replays. Zum Teilen die Datei schicken, der andere importiert sie.</summary>
+    public string ReplayFolder { get; } = Path.Combine(paths.DataDirectory, "arena", "replays");
+
+    private const int MaxReplayBytes = 2 * 1024 * 1024;
+
+    private JsonObject SaveReplay(JsonObject message)
+    {
+        if (message["daten"] is not JsonObject data)
+        {
+            return new JsonObject { ["typ"] = "replay", ["fehler"] = "Keine Daten." };
+        }
+
+        var text = data.ToJsonString();
+        if (text.Length > MaxReplayBytes)
+        {
+            return new JsonObject { ["typ"] = "replay", ["fehler"] = "Replay zu gross." };
+        }
+
+        var title = new string(((string?)message["name"] ?? "Kampf").Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-');
+        var file = $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{(title.Length > 60 ? title[..60] : title)}.json";
+        Directory.CreateDirectory(ReplayFolder);
+        File.WriteAllText(Path.Combine(ReplayFolder, file), text);
+        return new JsonObject { ["typ"] = "replay", ["gespeichert"] = file };
+    }
+
+    private JsonObject ListReplays()
+    {
+        var files = Directory.Exists(ReplayFolder)
+            ? new DirectoryInfo(ReplayFolder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Take(50)
+            : [];
+        return new JsonObject
+        {
+            ["typ"] = "replayListe",
+            ["liste"] = new JsonArray([.. files.Select(f => (JsonNode?)new JsonObject { ["datei"] = f.Name, ["zeit"] = f.LastWriteTime.ToString("dd.MM. HH:mm", System.Globalization.CultureInfo.InvariantCulture) })]),
+        };
+    }
+
+    private static JsonObject LoadReplay(string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxReplayBytes || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject data)
+            {
+                return new JsonObject { ["typ"] = "replay", ["fehler"] = "Kein gültiges Replay." };
+            }
+
+            return new JsonObject { ["typ"] = "replay", ["daten"] = data, ["datei"] = Path.GetFileName(path) };
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new JsonObject { ["typ"] = "replay", ["fehler"] = ex.Message };
         }
     }
 

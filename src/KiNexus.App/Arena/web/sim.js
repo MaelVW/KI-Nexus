@@ -15,6 +15,16 @@ export const TAKTIKEN = ["angreifen", "zurueckziehen", "umkreisen", "zurMitte", 
 export const PIT_HALF = 1.5;
 export const PIT_OPEN_TICK = 60 * TICK_RATE;
 const PIT_DEPTH = 3;
+/**
+ * Gefahren der Arena (A6), fest nach Zeitplan, damit alle PCs gleich rechnen.
+ * Bodensägen: fahren alle 20 s für 4 s aus (ab Sekunde 10). Arena-Hammer an der Bande: schlägt zu, wenn ein Bot in seinem Feld steht.
+ */
+export const SAWS = [{ x: 0, z: 5 }, { x: 0, z: -5 }];
+export const SAW_RADIUS = 0.65;
+export const HAMMER = { x: -6.4, z: -4.6, radius: 1.3 };
+const SAW_PERIOD = 20 * TICK_RATE, SAW_START = 10 * TICK_RATE, SAW_UP = 4 * TICK_RATE;
+const HAMMER_WINDUP = 30, HAMMER_COOLDOWN = 5 * TICK_RATE;
+export const sawActive = (tick) => tick >= SAW_START && (tick - SAW_START) % SAW_PERIOD < SAW_UP;
 
 /** Kleiner, schneller Zufall mit Seed (mulberry32). Nie Math.random im Kampf. */
 export function rng(seed) {
@@ -56,7 +66,8 @@ export class Match {
    * @param specs Bot-Beschreibungen (bots.json)
    * @param seed Zahl, bestimmt Startlage und alles Zufällige
    */
-  constructor(RAPIER, specs, seed) {
+  /** options.gefahren: Bodensägen und Arena-Hammer (Standard an). */
+  constructor(RAPIER, specs, seed, options = {}) {
     this.R = RAPIER;
     this.seed = seed >>> 0;
     this.random = rng(this.seed);
@@ -72,6 +83,8 @@ export class Match {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / TICK_RATE;
     this.buildArena();
+    this.hazards = options.gefahren !== false;
+    this.hammer = { phase: 0, wait: 0, cooldown: 0 }; // phase: 0 Ruhe, 1..WINDUP ausholen, dann Schlag
     const count = specs.length;
     this.bots = specs.map((spec, i) => this.spawn({ ...spec, id: spec.id || `bot${i + 1}` }, i, count));
   }
@@ -348,6 +361,7 @@ export class Match {
       bot.upsideDown = v.up.y < -0.3 && !s.invertierbar ? bot.upsideDown + 1 : 0;
       if (s.invertierbar && v.up.y < -0.3) bot.upsideDown = 0;
     }
+    if (this.hazards) this.hazardStep();
     this.world.step();
     this.tick++;
     this.judge();
@@ -541,6 +555,48 @@ export class Match {
   }
 
   /** Sekunden bis die Grube aufgeht (0 = offen). */
+  /** Gefahren: Sägen nach Zeitplan, Hammer schlägt auf Bots in seinem Feld. Nur Abstände, keine Physik-Sensoren. */
+  hazardStep() {
+    const active = sawActive(this.tick);
+    for (const bot of this.bots) {
+      if (bot.reason) continue;
+      const p = bot.body.translation();
+      if (active && this.tick % 12 === 0 && p.y < 0.6) {
+        for (const saw of SAWS) {
+          const dx = p.x - saw.x, dz = p.z - saw.z, d = Math.hypot(dx, dz);
+          if (d < SAW_RADIUS + 0.35) {
+            this.damage(bot, 3, { spec: { id: "arena" } });
+            const k = bot.spec.masse * 1.2 / (d || 1);
+            bot.body.applyImpulse({ x: dx * k, y: bot.spec.masse * 0.8, z: dz * k }, true);
+            this.events.push({ tick: this.tick, art: "saege", von: "arena", an: bot.spec.id, staerke: 0.3 });
+          }
+        }
+      }
+    }
+    // Hammer: ausholen, sobald ein Bot im Feld steht, dann zuschlagen (trifft, wer dann noch drin ist).
+    const h = this.hammer;
+    h.cooldown = Math.max(0, h.cooldown - 1);
+    const inZone = (b) => !b.reason && Math.hypot(b.body.translation().x - HAMMER.x, b.body.translation().z - HAMMER.z) < HAMMER.radius;
+    if (h.phase === 0 && h.cooldown === 0 && this.bots.some(inZone)) h.phase = 1;
+    else if (h.phase > 0 && h.phase < HAMMER_WINDUP) h.phase++;
+    else if (h.phase >= HAMMER_WINDUP) {
+      for (const bot of this.bots.filter(inZone)) {
+        this.damage(bot, 15, { spec: { id: "arena" } });
+        bot.body.applyImpulse({ x: 0, y: -2 * bot.spec.masse, z: 0 }, true);
+        bot.body.applyTorqueImpulse({ x: bot.spec.masse * 0.8, y: 0, z: bot.spec.masse * 0.5 }, true);
+        this.events.push({ tick: this.tick, art: "hammer", von: "arena", an: bot.spec.id, staerke: 1 });
+      }
+      this.events.push({ tick: this.tick, art: "arenaHammer" });
+      h.phase = 0;
+      h.cooldown = HAMMER_COOLDOWN;
+    }
+  }
+
+  /** Für die Darstellung: Sägen draussen?, Hammer 0 (oben) bis 1 (Schlag). */
+  get hazardView() {
+    return { saws: this.hazards && sawActive(this.tick), hammer: this.hammer.phase / HAMMER_WINDUP, aktiv: this.hazards };
+  }
+
   get pitCountdown() {
     return Math.max(0, (PIT_OPEN_TICK - this.tick) / TICK_RATE);
   }
@@ -551,8 +607,8 @@ export class Match {
 }
 
 /** Ganzer Kampf ohne Bild (für Replays, Prüfung und später den Netz-Abgleich). */
-export function runHeadless(RAPIER, specs, seed, inputs = []) {
-  const match = new Match(RAPIER, specs, seed);
+export function runHeadless(RAPIER, specs, seed, inputs = [], options = {}) {
+  const match = new Match(RAPIER, specs, seed, options);
   for (const i of inputs) match.queueInput(i.tick, i.bot, i.input);
   while (!match.over) match.step();
   const out = { result: match.result, checksums: match.checksums, events: match.events.length, inputs: match.inputs.length };

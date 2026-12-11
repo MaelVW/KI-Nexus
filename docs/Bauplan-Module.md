@@ -200,7 +200,7 @@ Neuer Tab **Arena**. Wie Robot Wars, in einfachem 3D: Jede KI baut in einer Vorb
 | **A3** | Heimnetz: Lobby finden (UDP), Lockstep, Prüfsummen, Modi 1v1, 2v2, jeder gegen jeden | 🔧 gebaut, Abnahme mit zweitem PC offen, Doku [28-Arena.md](28-Arena.md) |
 | **A4** | Internet: Vermittlungsserver mit Raum-Code auf Cloudflare Worker (Durable Objects, WebSocket). Derselbe Server als Docker-Image für Unraid. Umschalten in den Einstellungen | 🔧 gebaut und lokal getestet; Worker hochladen (Maels Cloudflare-Konto) und Unraid-Container offen, Anleitung [server/arena-relay/README.md](../server/arena-relay/README.md) |
 | **A5** | Spieler und Rangliste: Name plus Schlüsselpaar lokal (kein Passwort), Elo, zwei Ranglisten (Gleiches Modell, Ranked), Saison (Monat) und aller Zeiten. Speicher: Durable Object mit Speicher im Worker, JSON-Datei im Container | 🔧 gebaut und lokal getestet, Doku [28-Arena.md](28-Arena.md) |
-| **A6** | Feinschliff: Arena-Gefahren (Sägen, Grube, Hammer), Zuschauer, Replays teilen, Kameras, Sound | 📝 |
+| **A6** | Feinschliff: Arena-Gefahren (Sägen, Grube, Hammer), Zuschauer, Replays teilen, Kameras, Sound | 🔧 gebaut, Abnahme offen, Doku [28-Arena.md](28-Arena.md) |
 
 **Für später (Mael, 11.12.2026):** Die Arena wird Schritt für Schritt immer weiter ausgebaut, bis sie in die Nähe von **Mech-Systemen** kommt (so verstanden aus dem Diktat „Mac-Systems“, bitte bei Mael nachfragen). Details erklärt Mael später. Bis dahin: Teile-Katalog, Modelle und Simulation so bauen, dass neue Teile und Systeme leicht dazukommen.
 

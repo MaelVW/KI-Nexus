@@ -1,4 +1,4 @@
-# Arena (Bauplan A0 bis A5)
+# Arena (Bauplan A0 bis A6)
 
 Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
@@ -56,6 +56,14 @@ Pro Bot der Knopf **Steuerung**: **Regeln** (die eigenen Regeln), **KI-Taktik (l
 - **Was zählt:** Netzkämpfe mit mindestens zwei angemeldeten Menschen. Nach dem Kampf unterschreibt jeder dasselbe Ergebnis (Plätze, Prüfsumme, Tick). Der Host sammelt die Unterschriften und schickt sie an den Server; der prüft alle und trägt das Match genau einmal ein. Einfache Bots zählen nicht mit.
 - **Elo:** Start 1000, K = 32, jeder gegen jeden paarweise (geteilt durch Anzahl Gegner), Team-Kollegen zählen nicht gegeneinander. **Gleiches Modell** und **Ranked** (freie Matches) getrennt, je **Saison** (Kalendermonat) und **aller Zeiten**.
 - **Ansehen:** Knopf **Rangliste** in der Vorbereitung. Server-Teil: `server/arena-relay/rangliste.js`.
+
+## Feinschliff (A6)
+
+- **Gefahren:** Bodensägen bei (0, ±5) fahren alle 20 s für 4 s aus (ab Sekunde 10): 3 Schaden alle 0.2 s und Stoss nach aussen. Arena-Hammer an der Bande bei (−6.4, −4.6): steht ein Bot im gelben Ring, holt er 0.5 s aus und schlägt zu (15 Schaden), dann 5 s Pause. Fester Zeitplan in `sim.js` (`SAWS`, `HAMMER`), deshalb im Netz und im Replay gleich. Modelle: `gefahren.glb` (`arena_build.py -- gefahren`).
+- **Kameras:** Knopf unten oder Taste **C**: Übersicht (folgt der Mitte), Verfolger (hinter deinem Bot), Frei (mit der Maus), Kino (wechselt alle 6 s).
+- **Sound:** mit WebAudio erzeugt (keine Tondateien), startet beim ersten Klick. Regler unten.
+- **Replays:** nach dem Kampf „Replay speichern“ → `data\arena\replays\*.json` (Seed, Bots, alle Eingaben, Arena). Knopf **Replays**: abspielen, **Importieren …** (Datei von Freunden), Ordner öffnen. Replays aus einer anderen Version können anders ablaufen (Hinweis erscheint).
+- **Zuschauen:** im Netz-Raum statt „Bot schicken“ **Zuschauen**. Der Zuschauer rechnet den Kampf mit, hat aber keinen Bot. Test-Gast: `node scripts\arena-testgast.mjs 127.0.0.1 47821 zuschauen`.
 
 ## Aufbau
 

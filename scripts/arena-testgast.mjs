@@ -3,6 +3,7 @@
 // Aufruf Heimnetz:  node scripts/arena-testgast.mjs [adresse] [port] [vorlage-nummer]
 //   Beispiel (Raum in KI-Nexus auf diesem PC eröffnen, dann): node scripts/arena-testgast.mjs 127.0.0.1 47821 2
 // Aufruf Internet:  node scripts/arena-testgast.mjs <server> <raum-code> [vorlage-nummer]
+// Statt der Vorlage-Nummer "zuschauen": nur mitschauen (ohne Bot).
 //   Beispiel: node scripts/arena-testgast.mjs http://127.0.0.1:8099 K7F2QX 2
 import { readFileSync } from "node:fs";
 import net from "node:net";
@@ -34,7 +35,8 @@ if (relay) {
 const hello = () => {
   console.log(`Verbunden mit ${address} ${port}`);
   send({ typ: "hallo", name: "Testgast", version: fingerprint(JSON.stringify(katalog)), spielerId: registered ? myId : null });
-  send({ typ: "bot", bauplan: VORLAGEN[Number(vorlage) % VORLAGEN.length], steuerung: "regeln" });
+  if (vorlage === "zuschauen") send({ typ: "zuschauer" });
+  else send({ typ: "bot", bauplan: VORLAGEN[Number(vorlage) % VORLAGEN.length], steuerung: "regeln" });
 };
 const closed = (why = "") => { console.log("Verbindung zu.", why); clearInterval(timer); process.exit(match?.over ? 0 : 1); };
 if (relay) {
@@ -77,7 +79,7 @@ function start(msg) {
   start_ = msg;
   const specs = msg.plaene.map((p, i) => ({ ...compile(p, katalog, msg.baumodus).spec, id: `bot${i + 1}`, ...(msg.teams ? { team: msg.teams[i] } : {}) }));
   console.log(`Start: Seed ${msg.seed}, ${specs.map((s) => s.name).join(" vs ")}, meine Bots ${JSON.stringify(msg.du)}`);
-  match = new Match(RAPIER, specs, msg.seed);
+  match = new Match(RAPIER, specs, msg.seed, { gefahren: msg.gefahren !== false });
   lockstep = new LockstepClient(match, send);
   timer = setInterval(() => {
     for (let k = 0; k < 4 && lockstep.canStep(); k++) { match.step(); lockstep.afterStep(); }
