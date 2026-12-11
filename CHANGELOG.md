@@ -4,7 +4,7 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
-## [Unveröffentlicht]
+## [1.20.0] – 2026-12-11 – Arena, PC steuern, Nachfragen-Modus
 
 ### Neu
 - **Nachfragen vor Aktionen:** Einstellung für alle Tools (Einstellungen → Tools im Chat und Knopf „Nachfragen: …“ unter dem Eingabefeld). Manuell = immer fragen, Auto = Harmloses selbst erlauben (Dateien im Arbeitsordner, Code ohne Internet, Bildbearbeitung, Notiz vergessen), Heikles fragen (Kaufen/Senden im Browser, fremde Dateien überschreiben, externe Tools), Immer erlauben = nie fragen. Fragen der KI an dich kommen immer. Was ohne Nachfrage lief, steht in der Tool-Karte („auto“).
