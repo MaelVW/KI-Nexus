@@ -14,6 +14,11 @@
     <Resource Include="Assets\KiNexus.ico" />
   </ItemGroup>
 
+  <!-- Arena (Bauplan A0): Seite, Bibliotheken und Modelle neben die App kopieren. Quellen (Texturen, CC0-Modell) bleiben im Repo. -->
+  <ItemGroup>
+    <None Include="Arena\web\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Arena\web" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="AvalonEdit" />
     <PackageReference Include="CommunityToolkit.Mvvm" />

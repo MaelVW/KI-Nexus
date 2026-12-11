@@ -79,6 +79,11 @@
         <views:MixerView />
     </DataTemplate>
 
+    <!-- Arena (Bauplan A0): Roboterkampf in 3D, Seite in WebView2. -->
+    <DataTemplate DataType="{x:Type vm:ArenaViewModel}">
+        <views:ArenaView />
+    </DataTemplate>
+
     <!-- Create-Hub (M3). -->
     <DataTemplate DataType="{x:Type vm:CreateHubViewModel}">
         <views:CreateHubView />

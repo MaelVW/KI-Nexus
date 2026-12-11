@@ -76,6 +76,7 @@ public static class ServiceRegistration
         services.AddSingleton<MusicViewModel>();
         services.AddSingleton<ProtocolViewModel>();
         services.AddSingleton<MixerViewModel>();
+        services.AddSingleton<ArenaViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<SettingsViewModel>();

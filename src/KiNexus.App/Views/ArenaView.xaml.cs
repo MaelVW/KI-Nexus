@@ -1,0 +1,70 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using KiNexus.App.ViewModels;
+using Microsoft.Web.WebView2.Core;
+
+namespace KiNexus.App.Views;
+
+/// <summary>Zeigt die Arena-Seite. Lädt WebView2 erst, wenn der Tab das erste Mal sichtbar wird.</summary>
+public partial class ArenaView : UserControl
+{
+    private const string Host = "arena.kinexus";
+    private bool _started;
+
+    public ArenaView()
+    {
+        InitializeComponent();
+        Loaded += async (_, _) => await StartAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        if (_started || DataContext is not ArenaViewModel vm)
+        {
+            return;
+        }
+
+        _started = true;
+        try
+        {
+            if (!File.Exists(Path.Combine(vm.WebFolder, "index.html")))
+            {
+                Status.Text = $"Die Arena-Dateien fehlen: {vm.WebFolder}";
+                return;
+            }
+
+            Directory.CreateDirectory(vm.ProfileFolder);
+            var environment = await CoreWebView2Environment.CreateAsync(null, vm.ProfileFolder);
+            await Web.EnsureCoreWebView2Async(environment);
+            var core = Web.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.SetVirtualHostNameToFolderMapping(Host, vm.WebFolder, CoreWebView2HostResourceAccessKind.Deny);
+            // Nur die eigene Seite: keine fremden Adressen, keine neuen Fenster.
+            core.NavigationStarting += (_, e) =>
+            {
+                if (!e.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase))
+                {
+                    e.Cancel = true;
+                }
+            };
+            core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.NavigationCompleted += (_, _) => Status.Visibility = Visibility.Collapsed;
+            Web.Source = new Uri($"https://{Host}/index.html?akzent={Uri.EscapeDataString(AccentHex())}");
+        }
+        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException
+                                       or System.Runtime.InteropServices.COMException)
+        {
+            Status.Text = $"Die Arena konnte nicht starten: {ex.Message}";
+        }
+    }
+
+    /// <summary>Akzentfarbe aus dem Theme, damit die Knöpfe der Seite zur App passen.</summary>
+    private static string AccentHex() =>
+        Application.Current.TryFindResource("Brush.Accent") is SolidColorBrush brush
+            ? $"#{brush.Color.R:X2}{brush.Color.G:X2}{brush.Color.B:X2}"
+            : "#A78BFA";
+}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Arena</title>
+<style>
+  :root { --akzent: #a78bfa; --text: #e8e8ef; --muted: #9a9ab0; --panel: rgba(16, 17, 26, 0.82); --rand: rgba(255, 255, 255, 0.08); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #08080d; color: var(--text); font: 14px "Segoe UI", sans-serif; user-select: none; }
+  canvas { display: block; }
+  .oben { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; }
+  .bot { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 8px 14px; min-width: 220px; }
+  .bot .name { font-weight: 600; display: flex; justify-content: space-between; }
+  .balken { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
+  .balken > div { height: 100%; transition: width .15s; }
+  .energie { height: 3px; margin-top: 3px; }
+  .zeit { font: 600 26px "Cascadia Mono", Consolas, monospace; background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 6px 14px; }
+  .unten { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
+           background: var(--panel); border: 1px solid var(--rand); border-radius: 12px; padding: 8px; }
+  button { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--rand); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button.haupt { background: var(--akzent); color: #0b0b12; border-color: transparent; font-weight: 600; }
+  .wahl { display: flex; }
+  .wahl button { border-radius: 0; }
+  .wahl button:first-child { border-radius: 8px 0 0 8px; }
+  .wahl button:last-child { border-radius: 0 8px 8px 0; border-left: none; }
+  .wahl button.an { border-color: var(--akzent); color: var(--akzent); }
+  button:disabled { opacity: .4; cursor: default; }
+  .info { color: var(--muted); font: 12px "Cascadia Mono", Consolas, monospace; padding: 0 6px; }
+  .ergebnis { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--panel);
+              border: 1px solid var(--akzent); border-radius: 14px; padding: 20px 34px; display: none; }
+  .ergebnis h1 { margin: 0 0 6px; font-size: 30px; }
+  .ergebnis p { margin: 2px 0; color: var(--muted); }
+  .laden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 16px; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+  <div class="laden" id="laden">Arena wird geladen …</div>
+  <div class="oben" id="oben"></div>
+  <div class="ergebnis" id="ergebnis"><h1 id="sieger"></h1><p id="wie"></p><p id="pruefung"></p></div>
+  <div class="unten">
+    <span class="wahl" id="arena" title="Arena (nur die Kulisse, die Kampffläche ist überall gleich)">
+      <button data-arena="stahl">Stahl-Arena</button><button data-arena="rom">Kolosseum Rom</button>
+    </span>
+    <button class="haupt" id="start">Kampf starten</button>
+    <button id="neu" title="Neuer Kampf mit anderem Zufall (Seed)">Neuer Seed</button>
+    <button id="replay" title="Denselben Kampf nochmals ansehen. Muss genau gleich ablaufen." disabled>Replay</button>
+    <button id="tempo" title="Wiedergabe-Tempo">1×</button>
+    <span class="info" id="info"></span>
+  </div>
+  <script type="module" src="arena.js"></script>
+</body>
+</html>

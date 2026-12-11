@@ -1,0 +1,11 @@
+<UserControl x:Class="KiNexus.App.Views.ArenaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Background="{DynamicResource Brush.Background}">
+    <Grid>
+        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#08080D" AutomationProperties.Name="Arena" />
+        <TextBlock x:Name="Status" Text="Arena wird geladen …" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" />
+    </Grid>
+</UserControl>

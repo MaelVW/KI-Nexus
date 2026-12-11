@@ -194,7 +194,7 @@ Neuer Tab **Arena**. Wie Robot Wars, in einfachem 3D: Jede KI baut in einer Vorb
 
 | Etappe | Inhalt | Status |
 |---|---|---|
-| **A0** | Tab Arena (WebView2, three.js, Rapier), Kolosseum aus Blender, zwei feste Bots kämpfen lokal, deterministisch (gleicher Seed = gleicher Kampf), Replay | 📝 als Nächstes |
+| **A0** | Tab Arena (WebView2, three.js, Rapier), Kolosseum aus Blender, zwei feste Bots kämpfen lokal, deterministisch (gleicher Seed = gleicher Kampf), Replay. Dazu Arena „Kolosseum Rom“ (CC0-Modell) | 🔧 gebaut, Abnahme offen, Doku [28-Arena.md](28-Arena.md) |
 | **A1** | Teile-Katalog als JSON (Chassis, Räder/Antrieb, Waffen: Hammer, Säge, Flipper, Spinner, Rammkeil; Panzerung, Batterie, Sensoren; je Gewicht, Energie, Punkte). Teile-Modelle aus Blender. Prüfung im Code (Budget, Gewicht). Vorbereitungsphase mit Zeitlimit: die KI baut über einen Unter-Chat Bot und Regeln | 📝 |
 | **A2** | Steuerung im Kampf: nur Regeln, KI-Taktik alle ~3 s (Lagebericht als JSON → Taktik), Mensch steuert (Tastatur/Maus). Lokale Matches gegen eigene KIs | 📝 |
 | **A3** | Heimnetz: Lobby finden (UDP), Lockstep, Prüfsummen, Modi 1v1, 2v2, jeder gegen jeden | 📝 |

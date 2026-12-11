@@ -46,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
         OpenWebUiViewModel openWebUi,
         VideoViewModel video,
         MixerViewModel mixer,
+        ArenaViewModel arena,
         IServiceProvider services,
         ILogger<MainViewModel> logger)
     {
@@ -70,6 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
             createHub,
             video,
             mixer,
+            arena,
             .. Modules.AppModules.Loaded.SelectMany(module => module.CreateTabs(services, this)),
         ];
         createHub.Shell = this;
