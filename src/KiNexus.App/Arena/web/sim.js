@@ -9,6 +9,8 @@ export const ARENA_RADIUS = 9.0;
 const UPSIDE_DOWN_TICKS = 5 * TICK_RATE;
 /** Wer so lange nicht fahren kann (z.B. hochkant an der Bande), verliert („bewegungsunfähig“, wie bei Robot Wars). */
 const STUCK_TICKS = 8 * TICK_RATE;
+/** Taktiken, die eine KI im Kampf wählen kann (A2). "regeln" = zurück zu den eigenen Regeln. */
+export const TAKTIKEN = ["angreifen", "zurueckziehen", "umkreisen", "zurMitte", "vonGrubeWeg", "warten", "regeln"];
 /** Grube in der Mitte (A1): quadratisch, öffnet sich nach einer Minute. Wer hineinfällt, verliert. */
 export const PIT_HALF = 1.5;
 export const PIT_OPEN_TICK = 60 * TICK_RATE;
@@ -63,6 +65,10 @@ export class Match {
     this.result = null;
     this.checksums = [];
     this.events = [];
+    // Eingaben (A2): KI-Taktik und Mensch. Sie gelten ab einem bestimmten Tick und werden mitgeschrieben,
+    // damit ein Replay (und später das Netzspiel) genau gleich abläuft.
+    this.inputs = [];
+    this.pending = [];
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / TICK_RATE;
     this.buildArena();
@@ -143,6 +149,7 @@ export class Match {
       hp: spec.leben, maxHp: spec.leben,
       energy: 1, cooldown: 0, flip: 0, spin: 0,
       upsideDown: 0, stuck: 0, righting: 0, out: false, reason: null,
+      control: null, // null = Regeln, {art:"taktik", taktik, tempo} oder {art:"mensch", fahren, drehen, feuer}
       throttle: 0, turn: 0,
     };
   }
@@ -173,7 +180,59 @@ export class Match {
   }
 
   /** Regeln aus bots.json: die erste passende gilt. */
+  /**
+   * Eine Eingabe einplanen. Sie gilt ab Tick <tick> (nicht früher als jetzt). Werte werden gerundet und geprüft,
+   * damit sie im Protokoll genau gleich wieder ankommen.
+   */
+  queueInput(tick, botIndex, input) {
+    const t = Math.max(tick | 0, this.tick);
+    let clean;
+    if (input.art === "mensch") {
+      clean = { art: "mensch", fahren: clamp(Math.round((input.fahren || 0) * 100) / 100, -1, 1), drehen: clamp(Math.round((input.drehen || 0) * 100) / 100, -1, 1), feuer: !!input.feuer };
+    } else if (input.art === "taktik" && TAKTIKEN.includes(input.taktik)) {
+      clean = input.taktik === "regeln" ? { art: "regeln" } : { art: "taktik", taktik: input.taktik, tempo: clamp(Math.round((input.tempo ?? 1) * 100) / 100, 0, 1) };
+    } else if (input.art === "regeln") {
+      clean = { art: "regeln" };
+    } else {
+      return;
+    }
+    if (botIndex < 0 || botIndex >= this.bots.length) return;
+    this.pending.push({ tick: t, bot: botIndex, input: clean });
+  }
+
+  applyInputs() {
+    if (this.pending.length === 0) return;
+    const due = this.pending.filter((p) => p.tick <= this.tick);
+    if (due.length === 0) return;
+    this.pending = this.pending.filter((p) => p.tick > this.tick);
+    for (const p of due) {
+      this.bots[p.bot].control = p.input.art === "regeln" ? null : p.input;
+      this.inputs.push({ tick: this.tick, bot: p.bot, input: p.input });
+    }
+  }
+
+  /** Taktik der KI in Fahren und Drehen übersetzen. */
+  tactic(bot, v, c) {
+    const t = c.tempo;
+    switch (c.taktik) {
+      case "angreifen": return this.steer(v.angleToEnemy, t);
+      case "zurueckziehen": return this.steer(wrap(v.angleToEnemy + Math.PI), t);
+      case "umkreisen": return this.steer(wrap(v.angleToEnemy + Math.PI / 2), t);
+      case "zurMitte": return this.steer(v.angleToCenter, t);
+      case "vonGrubeWeg": return this.steer(wrap(v.angleToCenter + Math.PI), t);
+      default: return { throttle: 0, turn: clamp(v.angleToEnemy * 2.5, -1, 1) };
+    }
+  }
+
+  steer(aim, throttle) {
+    if (Math.abs(aim) > 1.0 && throttle > 0) throttle *= 0.35;
+    return { throttle, turn: clamp(aim * 2.5, -1, 1) };
+  }
+
   decide(bot, v) {
+    const c = bot.control;
+    if (c?.art === "mensch") return { throttle: c.fahren, turn: c.drehen };
+    if (c?.art === "taktik") return this.tactic(bot, v, c);
     for (const rule of bot.spec.verhalten) {
       const c = rule.wenn || {};
       if (c.gegnerDistanz && (v.distance < (c.gegnerDistanz.min ?? -1) || v.distance > (c.gegnerDistanz.max ?? Infinity))) continue;
@@ -203,6 +262,7 @@ export class Match {
   step() {
     if (this.over) return;
     const dt = 1 / TICK_RATE;
+    this.applyInputs();
     if (!this.pitOpen && this.tick >= PIT_OPEN_TICK) {
       this.world.removeCollider(this.pitCover, true);
       this.pitOpen = true;
@@ -237,7 +297,8 @@ export class Match {
       bot.cooldown = Math.max(0, bot.cooldown - dt);
       bot.flip = Math.max(0, bot.flip - dt * 4);
       bot.spin = s.waffe.art === "drehbalken" ? bot.energy : 0;
-      if (bot.sensor) {
+      // Ein Mensch löst die Waffe selbst aus (Leertaste), sonst feuert sie, sobald der Gegner in Reichweite ist.
+      if (bot.sensor && (bot.control?.art !== "mensch" || bot.control.feuer)) {
         for (const enemy of this.bots) {
           if (enemy === bot || enemy.reason) continue;
           if (this.world.intersectionPair(bot.sensor, enemy.chassis)) this.hit(bot, enemy, v);
@@ -354,6 +415,28 @@ export class Match {
     return h.toString(16).padStart(8, "0");
   }
 
+  /** Lagebericht für die KI-Taktik (A2): kurz, gerundet, auf Deutsch. */
+  report(botIndex) {
+    const bot = this.bots[botIndex];
+    const v = this.view(bot);
+    const enemy = v.target;
+    const deg = (a) => Math.round((a * 180) / Math.PI);
+    return {
+      zeitRest: Math.round(MAX_SECONDS - this.tick / TICK_RATE),
+      grube: this.pitOpen ? "offen" : `öffnet in ${Math.ceil(this.pitCountdown)} s`,
+      ich: {
+        leben: bot.hp, maxLeben: bot.maxHp, waffe: bot.spec.waffe.art, waffeBereit: bot.energy >= 0.9 && bot.cooldown <= 0,
+        abstandZurMitte: Math.round(v.radius * 10) / 10, nahAnWand: v.radius > ARENA_RADIUS - 1.6, nahAnGrube: v.nearPit,
+        aufDemRuecken: v.up.y < -0.3, taktik: bot.control?.art === "taktik" ? bot.control.taktik : "regeln",
+      },
+      gegner: enemy ? {
+        name: enemy.spec.name, leben: enemy.hp, maxLeben: enemy.maxHp, waffe: enemy.spec.waffe.art,
+        abstand: Math.round(v.distance * 10) / 10, winkel: deg(v.angleToEnemy),
+        nahAnGrube: this.pitOpen && Math.hypot(enemy.body.translation().x, enemy.body.translation().z) < 2.8,
+      } : null,
+    };
+  }
+
   /** Für die Darstellung. */
   snapshot() {
     return this.bots.map((b) => ({
@@ -374,10 +457,11 @@ export class Match {
 }
 
 /** Ganzer Kampf ohne Bild (für Replays, Prüfung und später den Netz-Abgleich). */
-export function runHeadless(RAPIER, specs, seed) {
+export function runHeadless(RAPIER, specs, seed, inputs = []) {
   const match = new Match(RAPIER, specs, seed);
+  for (const i of inputs) match.queueInput(i.tick, i.bot, i.input);
   while (!match.over) match.step();
-  const out = { result: match.result, checksums: match.checksums, events: match.events.length };
+  const out = { result: match.result, checksums: match.checksums, events: match.events.length, inputs: match.inputs.length };
   match.free();
   return out;
 }

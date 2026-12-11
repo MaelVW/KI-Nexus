@@ -105,4 +105,22 @@ public sealed class ArenaTests
             TimeSpan.FromMilliseconds(200), Ct);
         Assert.Null(result.Plan);
     }
+
+    [Fact]
+    public async Task Tactician_ParsesAnswerAndRejectsUnknownTactics()
+    {
+        var answers = new Queue<string>(["{\"kommentar\":\"Ab in die Grube!\",\"taktik\":\"angreifen\",\"tempo\":0.8}", "{\"kommentar\":\"x\",\"taktik\":\"fliegen\",\"tempo\":1}"]);
+        async IAsyncEnumerable<ChatChunk> Stream(ChatRequest request, [EnumeratorCancellation] CancellationToken ct)
+        {
+            Assert.NotNull(request.ResponseSchema);
+            await Task.Yield();
+            yield return ChatChunk.FromText(answers.Dequeue());
+        }
+
+        var tactician = new ArenaTactician(Stream);
+        var situation = new JsonObject { ["zeitRest"] = 90 };
+        var first = await tactician.DecideAsync(ArenaBotBuilder.ArenaModel(), "Keil", situation, Ct);
+        Assert.Equal(new ArenaTactic("angreifen", 0.8, "Ab in die Grube!"), first);
+        Assert.Null(await tactician.DecideAsync(ArenaBotBuilder.ArenaModel(), "Keil", situation, Ct));
+    }
 }

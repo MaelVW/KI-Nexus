@@ -32,7 +32,7 @@ Fang hier an, wenn du dich im Projekt zurechtfinden willst.
 | Komfort 1 | Privatordner im Studio, eigene Vorlagen für den System-Prompt, eigene Grundmodelle fürs Training (bis 5B) | ✅ fertig (v1.14.0) |
 | Tools W1, C1, C2 | Tools im Chat (Websuche, Dateien, Bild, Video, Szenen, Rechner, Gedächtnis, Sprechen, Musik, Browser), Seitenleiste mit Kontext und Komprimieren | ✅ fertig (v1.16.0) |
 | Mixer (Stimmen und Musik) | Stimmen mit Chatterbox und Klonen, Tool Sprechen ([16-Stimmen.md](16-Stimmen.md)); Musik mit ACE-Step 1.5, Tool Musik ([17-Musik.md](17-Musik.md)) | ✅ fertig (v1.16.0) |
-| Arena (Roboterkampf) | KI baut Bots aus einem Teile-Katalog, Kampf in 3D, deterministisch, mit Replay und Grube; Stahl-Arena und Kolosseum Rom ([28-Arena.md](28-Arena.md)) | 🔧 A0 + A1 gebaut |
+| Arena (Roboterkampf) | KI baut Bots aus einem Teile-Katalog, Kampf in 3D, deterministisch, mit Replay und Grube; Stahl-Arena und Kolosseum Rom ([28-Arena.md](28-Arena.md)) | 🔧 A0–A2 gebaut |
 | Fun-Tab (privat) | Gesprächsmodus und Avatar (E3) als privates Modul in `privat\`, nicht im Repository. Doku dort: `privat\docs\Avatar.md` | 🔧 gebaut, Abnahme offen |
 | Szenen S1–S2 | Längere Videos aus Szenen (letztes Bild → nächste Szene), Warteschlange, Zusammensetzen. S3 (Keyframes) offen | ✅ fertig (v1.15.0) |
 | Kompatibilität K0–K4 | Hardware-Erkennung (NVIDIA, AMD, Intel), passender llama.cpp-Build (CUDA, Vulkan, CPU), Ampel mit Gründen, safetensors umwandeln, Text-Encoder/VAE automatisch. Siehe `docs/Bauplan-Kompatibilitaet-und-Tools.md` | ✅ fertig (v1.15.0) |

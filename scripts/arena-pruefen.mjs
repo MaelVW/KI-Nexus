@@ -22,4 +22,20 @@ for (const seed of seeds) {
   ok &&= same;
   console.log(seed, a.result.winner, a.result.how, (a.result.tick / 60).toFixed(1) + " s", a.result.out.join("; "), same ? "gleich" : "VERSCHIEDEN", a.checksums.at(-1));
 }
+// A2: Eingaben (KI-Taktik, Mensch) mitschreiben und als Replay abspielen: muss genau gleich enden.
+{
+  const { Match } = await import(pathToFileURL(web + "sim.js"));
+  const live = new Match(RAPIER, specs, 99);
+  const plan = [[30, 0, { art: "taktik", taktik: "umkreisen", tempo: 0.8 }], [200, 1, { art: "mensch", fahren: 1, drehen: 0.3, feuer: true }],
+    [400, 0, { art: "taktik", taktik: "angreifen", tempo: 1 }], [700, 1, { art: "regeln" }]];
+  while (!live.over) {
+    for (const [t, b, input] of plan) if (t === live.tick) live.queueInput(t, b, input);
+    live.step();
+  }
+  const replay = runHeadless(RAPIER, specs, 99, live.inputs);
+  const same = replay.checksums.at(-1) === live.checksums.at(-1) && replay.result.tick === live.result.tick;
+  ok &&= same;
+  console.log("Eingaben-Replay:", live.inputs.length, "Eingaben", (live.result.tick / 60).toFixed(1) + " s", same ? "gleich" : "VERSCHIEDEN", live.checksums.at(-1));
+  live.free();
+}
 process.exit(ok ? 0 : 1);

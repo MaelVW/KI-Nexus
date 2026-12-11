@@ -191,7 +191,8 @@ const send = (msg) => host?.postMessage(msg);
 let kis = [];
 let arenaModel = null; // {name, verfuegbar}
 let modus = "gleich";
-const slots = [0, 1].map((i) => ({ i, quelle: "vorlage", vorlage: i, ki: null, wunsch: "", bauplan: VORLAGEN[i], info: "Einfacher Bot (Vorlage)", busy: false }));
+const slots = [0, 1].map((i) => ({ i, quelle: "vorlage", vorlage: i, ki: null, wunsch: "", bauplan: VORLAGEN[i], info: "Einfacher Bot (Vorlage)", busy: false, steuerung: "regeln" }));
+const STEUERUNG = { regeln: "Steuerung: Regeln", ki: "Steuerung: KI-Taktik (live)", mensch: "Steuerung: Ich (WASD + Leertaste)" };
 
 function slotSpec(slot, index) {
   const c = compile(slot.bauplan, katalog, modus);
@@ -210,11 +211,20 @@ function renderPrep() {
       <div class="kopf"><b style="color:${c.spec?.farbe ?? "#888"}">${s.bauplan?.name ?? "?"}</b><span>Bot ${s.i + 1}</span></div>
       <button data-quelle="${s.i}" ${busy ? "disabled" : ""} title="Klick wechselt: einfache Bots, dann KI">${quelle}</button>
       ${s.quelle === "ki" ? `<input data-wunsch="${s.i}" placeholder="Wunsch an die KI (optional), z.B. schnell mit Flipper" value="${s.wunsch.replace(/"/g, "&quot;")}" ${busy ? "disabled" : ""}>` : ""}
+      <button data-steuerung="${s.i}" ${busy || running ? "disabled" : ""} title="Wer den Bot im Kampf lenkt. KI-Taktik: die KI wählt alle 3 s eine Taktik.">${STEUERUNG[s.steuerung]} ▸</button>
       <div class="teile">${teile}</div>
       <div class="status" id="status_${s.i}">${s.info}</div>
     </div>`;
   }).join("");
   $("slots").querySelectorAll("[data-quelle]").forEach((b) => b.onclick = () => cycleSource(slots[Number(b.dataset.quelle)]));
+  $("slots").querySelectorAll("[data-steuerung]").forEach((b) => b.onclick = () => {
+    const slot = slots[Number(b.dataset.steuerung)];
+    const order = host ? ["regeln", "ki", "mensch"] : ["regeln", "mensch"];
+    slot.steuerung = order[(order.indexOf(slot.steuerung) + 1) % order.length];
+    // Nur ein Mensch pro Kampf (eine Tastatur).
+    if (slot.steuerung === "mensch") for (const other of slots) if (other !== slot && other.steuerung === "mensch") other.steuerung = "regeln";
+    renderPrep();
+  });
   $("slots").querySelectorAll("[data-wunsch]").forEach((inp) => inp.oninput = () => { slots[Number(inp.dataset.wunsch)].wunsch = inp.value; });
   const anyKi = slots.some((s) => s.quelle === "ki");
   $("bauen").style.display = anyKi ? "" : "none";
@@ -273,6 +283,13 @@ host?.addEventListener("message", (e) => {
     slot.info = `${m.text}${m.rest !== undefined ? ` · noch ${Math.floor(m.rest / 60)}:${String(m.rest % 60).padStart(2, "0")}` : ""}`;
     const el = $(`status_${m.slot}`);
     if (el) el.textContent = slot.info;
+  } else if (m.typ === "taktik") {
+    const slot = slots[m.slot];
+    slot.denkt = false;
+    if (m.keine || !match || m.match !== matchId || match.over || replaying) return;
+    match.queueInput(match.tick + 6, m.slot, { art: "taktik", taktik: m.taktik, tempo: m.tempo });
+    const el = $(`sp_bot${m.slot + 1}`);
+    if (el) el.textContent = `${m.taktik}${m.kommentar ? " · „" + m.kommentar + "“" : ""}`;
   } else if (m.typ === "bot" || m.typ === "fehler") {
     const slot = slots[m.slot];
     slot.busy = false;
@@ -303,20 +320,31 @@ let speed = 1;
 let accumulator = 0;
 let eventIndex = 0;
 let running = false;
+let replaying = false;
+let matchId = 0;
+let lastInputs = [];
+let lastSent = null; // letzte Tastatur-Eingabe (nur Änderungen werden eingeplant)
 
 function hud(specs) {
   const card = (s) => `<div class="bot"><div class="name"><span style="color:${s.farbe}">${s.name}</span><span id="hp_${s.id}"></span></div>
       <div class="balken"><div id="bar_${s.id}" style="background:${s.farbe};width:100%"></div></div>
-      <div class="balken energie"><div id="en_${s.id}" style="background:#ffd24a;width:100%"></div></div></div>`;
+      <div class="balken energie"><div id="en_${s.id}" style="background:#ffd24a;width:100%"></div></div>
+      <div class="spruch" id="sp_${s.id}"></div></div>`;
   $("oben").innerHTML = card(specs[0]) + `<div class="mitte"><div class="zeit" id="zeit">2:00</div><div class="grube" id="grube"></div></div>` + card(specs[1]);
 }
 
-function newMatch(useSeed) {
+function newMatch(useSeed, inputs = null) {
   const specs = slots.map(slotSpec);
   if (specs.some((s) => !s)) return;
   for (const v of views) scene.remove(v.root);
   match?.free();
   match = new Match(RAPIER, specs, useSeed);
+  matchId++;
+  replaying = !!inputs;
+  if (inputs) for (const i of inputs) match.queueInput(i.tick, i.bot, i.input);
+  else slots.forEach((s, i) => { if (s.steuerung === "mensch") match.queueInput(0, i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
+  lastSent = null;
+  for (const s of slots) s.denkt = false;
   eventIndex = 0;
   accumulator = 0;
   views = specs.map((spec) => ({ spec, ...buildModel(spec) }));
@@ -378,21 +406,22 @@ function showResult() {
   lastSeed = match.seed;
   lastPlans = plans;
   lastChecksums = [...match.checksums];
+  if (!replaying) lastInputs = [...match.inputs];
   $("ergebnis").style.display = "block";
   $("replay").disabled = false;
   running = false;
   renderPrep();
 }
 
-function begin(useSeed) {
-  newMatch(useSeed);
+function begin(useSeed, inputs = null) {
+  newMatch(useSeed, inputs);
   if (!match) return;
   running = true;
   renderPrep();
 }
 $("start").onclick = () => begin(seed);
 $("neu").onclick = () => { seed = (seed * 48271 + 11) % 100000; lastChecksums = null; begin(seed); };
-$("replay").onclick = () => begin(lastSeed);
+$("replay").onclick = () => begin(lastSeed, lastInputs);
 $("tempo").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $("tempo").textContent = `${speed}×`; };
 
 renderPrep();
@@ -412,6 +441,34 @@ function follow() {
   controls.target.lerp(focus, 0.04);
 }
 
+// ------------------------------------------------------------------ Live-Steuerung (A2)
+// Tastatur für den Menschen: nur Änderungen werden als Eingabe eingeplant (und mitgeschrieben).
+const keys = new Set();
+addEventListener("keydown", (e) => {
+  if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) { keys.add(e.code); e.preventDefault(); }
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+function humanInput() {
+  const i = slots.findIndex((s) => s.steuerung === "mensch");
+  if (i < 0 || replaying) return;
+  const k = (a, b) => keys.has(a) || keys.has(b);
+  const input = { art: "mensch", fahren: (k("KeyW", "ArrowUp") ? 1 : 0) - (k("KeyS", "ArrowDown") ? 1 : 0), drehen: (k("KeyA", "ArrowLeft") ? 1 : 0) - (k("KeyD", "ArrowRight") ? 1 : 0), feuer: keys.has("Space") };
+  const key = JSON.stringify(input);
+  if (key !== lastSent) { lastSent = key; match.queueInput(match.tick, i, input); }
+}
+// KI-Taktik: alle 3 Sekunden (Spielzeit) einen Lagebericht schicken, solange keine Antwort offen ist.
+function askTactics() {
+  if (!host || replaying) return;
+  slots.forEach((s, i) => {
+    if (s.steuerung !== "ki" || s.denkt || match.bots[i].reason) return;
+    if (match.tick !== 1 && match.tick % (3 * TICK_RATE) !== 0) return;
+    s.denkt = true;
+    const ki = s.quelle === "ki" ? (modus === "gleich" ? "arena" : s.ki) : "arena";
+    send({ typ: "taktik", slot: i, ki, name: match.bots[i].spec.name, lage: match.report(i), match: matchId });
+  });
+}
+
 // ------------------------------------------------------------------ Schleife: feste Schritte, Bild so oft wie möglich
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -419,6 +476,8 @@ renderer.setAnimationLoop(() => {
   if (running && match && !match.over) {
     accumulator += dt * speed;
     while (accumulator >= 1 / TICK_RATE && !match.over) {
+      humanInput();
+      askTactics();
       match.step();
       accumulator -= 1 / TICK_RATE;
     }

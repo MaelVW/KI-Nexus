@@ -4,6 +4,15 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Arena (A2): Steuerung im Kampf.** Pro Bot einstellbar: Regeln, **KI-Taktik (live)** oder **Ich** (W/A/S/D oder Pfeile, Leertaste = Waffe). Die KI bekommt alle 3 Sekunden einen Lagebericht und wählt eine Taktik (angreifen, zurückziehen, umkreisen, zur Mitte, weg von der Grube, warten, Regeln) mit Tempo und einem Spruch, der unter dem Namen steht. Antwortet sie nicht in 6 Sekunden, bleibt die alte Taktik; der Kampf wartet nie.
+- **Replay mit Eingaben:** Alle Eingaben (KI und Mensch) gelten ab einem festen Tick und werden mitgeschrieben. Das Replay spielt sie genau gleich ab (Grundlage fürs Netzspiel).
+
+### Getestet
+- Unit-Tests (Taktik-Antwort, ungültige Taktik), Node: Replay mit Eingaben gleich, alte Kämpfe ohne Eingaben unverändert. In der App: Qwen3 1.7B steuerte den Kreisel live mit Sprüchen, Replay identisch; Roter Keil mit Tastatur gefahren.
+
 ## [1.20.0] – 2026-12-11 – Arena, PC steuern, Nachfragen-Modus
 
 ### Neu

@@ -18,6 +18,7 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
     : TabViewModel("arena", "Arena", Glyphs.Game)
 {
     private CancellationTokenSource? _build;
+    private readonly SemaphoreSlim _thinking = new(1, 1);
 
     /// <summary>Ordner mit index.html, Bibliotheken und Modellen (wird beim Bauen neben die App kopiert).</summary>
     public string WebFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Arena", "web");
@@ -47,6 +48,9 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
                 break;
             case "bauen":
                 await BuildAsync(message, post);
+                break;
+            case "taktik":
+                await TacticAsync(message, post);
                 break;
         }
     }
@@ -99,6 +103,42 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
         {
             logger.LogError(ex, "Arena: Bot bauen fehlgeschlagen.");
             post(Error(slot, ex.Message));
+        }
+    }
+
+    /// <summary>KI-Taktik im Kampf (A2). Immer nur eine Frage gleichzeitig; ist die KI beschäftigt, wird diese Runde ausgelassen.</summary>
+    private async Task TacticAsync(JsonObject message, Action<JsonObject> post)
+    {
+        var slot = (int?)message["slot"] ?? 0;
+        var kiId = (string?)message["ki"];
+        var ki = kiId == "arena" ? ArenaModel : kis.Find(kiId);
+        if (ki is null || message["lage"] is not JsonObject situation || !await _thinking.WaitAsync(0))
+        {
+            post(new JsonObject { ["typ"] = "taktik", ["slot"] = slot, ["keine"] = true });
+            return;
+        }
+
+        try
+        {
+            var tactician = new ArenaTactician((request, ct) => engines.StreamAsync(request, null, ct));
+            var started = DateTime.UtcNow;
+            var tactic = await Task.Run(() => tactician.DecideAsync(ki, (string?)message["name"] ?? "Bot", (JsonObject)situation.DeepClone(), CancellationToken.None));
+            post(tactic is null
+                ? new JsonObject { ["typ"] = "taktik", ["slot"] = slot, ["keine"] = true }
+                : new JsonObject
+                {
+                    ["typ"] = "taktik", ["slot"] = slot, ["taktik"] = tactic.Tactic, ["tempo"] = tactic.Speed, ["kommentar"] = tactic.Comment,
+                    ["ms"] = (int)(DateTime.UtcNow - started).TotalMilliseconds, ["match"] = message["match"]?.DeepClone(),
+                });
+        }
+        catch (Exception ex) when (ex is InferenceException or IOException)
+        {
+            logger.LogWarning(ex, "Arena: Taktik fehlgeschlagen.");
+            post(new JsonObject { ["typ"] = "taktik", ["slot"] = slot, ["keine"] = true });
+        }
+        finally
+        {
+            _thinking.Release();
         }
     }
 

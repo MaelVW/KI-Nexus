@@ -1,4 +1,4 @@
-# Arena (Bauplan A0 und A1)
+# Arena (Bauplan A0 bis A2)
 
 Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
@@ -15,6 +15,14 @@ Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI b
 - Pro Bot wählt der Knopf der Reihe nach einen **einfachen Bot** (Kreisel, Roter Keil, Schieber, Hammer-Hans, Säger, Zielscheibe) oder die **KI**. Optional ein Wunsch an die KI („schnell mit Flipper“).
 - **Bots bauen:** Jede KI hat 3 Minuten. Sie antwortet als JSON nach einem Schema mit den erlaubten Teilen; `ArenaCatalog` (C#) prüft Budget (100 Punkte), Gewicht (60 kg) und Regeln, bei Fehlern gibt es einen neuen Versuch mit den Fehlern. Schafft sie es nicht, kämpft die Vorlage. Die Seite prüft den Bot nochmals mit `katalog.js`.
 - **Grube:** öffnet sich nach 60 Sekunden, wer hineinfällt, verliert. **Bewegungsunfähig:** 8 Sekunden nicht fahren können (z.B. hochkant an der Bande) verliert auch. Der **Aufrichter** dreht den Bot zurück.
+
+## Steuerung im Kampf (A2)
+
+Pro Bot der Knopf **Steuerung**: **Regeln** (die eigenen Regeln), **KI-Taktik (live)** oder **Ich** (nur ein Bot):
+
+- **KI-Taktik:** Alle 3 Sekunden Spielzeit schickt die Seite einen Lagebericht (`Match.report`: Leben, Abstand, Winkel, Wand, Grube, Zeit). Die KI (`ArenaTactician`, Antwort nach Schema, höchstens 6 s) wählt `angreifen`, `zurueckziehen`, `umkreisen`, `zurMitte`, `vonGrubeWeg`, `warten` oder `regeln`, dazu `tempo` und einen Spruch. Die Taktik gilt 6 Ticks später, bis zur nächsten. Vorlage-Bots nehmen das Arena-Modell. Bei zwei verschiedenen eigenen KIs müsste ständig das Modell gewechselt werden: besser dieselbe KI für beide.
+- **Ich:** W/S oder ↑/↓ fahren, A/D oder ←/→ drehen, Leertaste löst die Waffe aus (sonst feuert sie nicht). Vorher einmal in die Arena klicken.
+- **Eingaben sind deterministisch:** `Match.queueInput(tick, bot, eingabe)` plant sie für einen festen Tick ein und schreibt sie in `match.inputs`. Das Replay spielt genau diese Eingaben ab (`node scripts\arena-pruefen.mjs` prüft das auch).
 
 ## Aufbau
 
