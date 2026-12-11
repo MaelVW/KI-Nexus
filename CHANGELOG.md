@@ -4,7 +4,11 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
-## [Unveröffentlicht]
+## [1.21.0] – 2026-12-11 – Arena: KI-Taktik, Heimnetz, Internet, Rangliste
+
+### Wichtig für Mitspieler
+- **Internet-Spiel:** In den Einstellungen (Tools im Chat → Arena) als Server eintragen: `https://battlebot-fight.kinexus-arena-relay.workers.dev`. Für das Heimnetz KI-Nexus in der Firewall im privaten Netz erlauben.
+
 
 ### Neu
 - **Arena (A2): Steuerung im Kampf.** Pro Bot einstellbar: Regeln, **KI-Taktik (live)** oder **Ich** (W/A/S/D oder Pfeile, Leertaste = Waffe). Die KI bekommt alle 3 Sekunden einen Lagebericht und wählt eine Taktik (angreifen, zurückziehen, umkreisen, zur Mitte, weg von der Grube, warten, Regeln) mit Tempo und einem Spruch, der unter dem Namen steht. Antwortet sie nicht in 6 Sekunden, bleibt die alte Taktik; der Kampf wartet nie.
