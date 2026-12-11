@@ -164,6 +164,122 @@ public sealed class ArenaCatalog
         return new ArenaCheck(errors, points, mass);
     }
 
+    /// <summary>
+    /// Automatische Korrektur, wenn die KI es nicht selbst schafft: unbekannte Teile durch das günstigste ersetzen,
+    /// Name/Farbe/Regeln reparieren und, wenn Budget oder Gewicht nicht passen, Nebenteile schrittweise günstiger machen
+    /// (Zusatz, Aufrichter, Batterie, Panzerung, Antrieb, zuletzt der Rumpf). Die gewählte Waffe bleibt, solange es geht.
+    /// Gibt den reparierten Plan und die Liste der Änderungen zurück, oder null.
+    /// </summary>
+    public (JsonObject Plan, List<string> Changes)? Repair(JsonObject? original, string mode)
+    {
+        if (original is null)
+        {
+            return null;
+        }
+
+        var plan = (JsonObject)original.DeepClone();
+        var changes = new List<string>();
+        plan.Remove("form");
+        if (mode == "frei" && original["form"] is JsonObject form)
+        {
+            plan["form"] = form.DeepClone();
+        }
+
+        if (string.IsNullOrWhiteSpace(Text(plan["name"])))
+        {
+            plan["name"] = "KI-Bot";
+            changes.Add("Name gesetzt");
+        }
+        else if (Text(plan["name"])!.Length > 24)
+        {
+            plan["name"] = Text(plan["name"])![..24];
+        }
+
+        var color = Text(plan["farbe"]) ?? "";
+        if (color.Length != 7 || color[0] != '#' || !int.TryParse(color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+        {
+            plan["farbe"] = "#ff7a18";
+            changes.Add("Farbe gesetzt");
+        }
+
+        JsonObject Cheapest(string kind) => Parts(kind).OrderBy(p => (int)p["punkte"]!).First();
+        foreach (var kind in PartKinds)
+        {
+            if (Part(kind, Text(plan[kind]) ?? Defaults.GetValueOrDefault(kind)) is null)
+            {
+                plan[kind] = (string?)Cheapest(kind)["id"];
+                changes.Add($"{kind} → {plan[kind]}");
+            }
+            else if (plan[kind] is null)
+            {
+                plan[kind] = Defaults[kind];
+            }
+        }
+
+        // Regeln: ungültige Bedingungen weg, Werte in die Grenzen, mindestens eine Regel, die immer passt.
+        var rules = new JsonArray();
+        foreach (var node in (plan["verhalten"] as JsonArray ?? []).Take(MaxRules - 1))
+        {
+            if (node is not JsonObject rule || rule["dann"] is not JsonObject then)
+            {
+                continue;
+            }
+
+            var when = new JsonObject();
+            foreach (var (key, value) in rule["wenn"] as JsonObject ?? [])
+            {
+                if (Conditions.Contains(key))
+                {
+                    when[key] = value?.DeepClone();
+                }
+            }
+
+            var drive = Math.Clamp(Number(then["fahren"]) ?? 1, -1, 1);
+            var turn = Turns.Contains(Text(then["drehen"]) ?? "") ? Text(then["drehen"]) : "zumGegner";
+            rules.Add(new JsonObject { ["wenn"] = when, ["dann"] = new JsonObject { ["fahren"] = drive, ["drehen"] = turn } });
+        }
+
+        if (!rules.OfType<JsonObject>().Any(r => ((JsonObject)r["wenn"]!).Count == 0))
+        {
+            rules.Add(new JsonObject { ["wenn"] = new JsonObject(), ["dann"] = new JsonObject { ["fahren"] = 1, ["drehen"] = "zumGegner" } });
+        }
+
+        plan["verhalten"] = rules;
+
+        // Budget und Gewicht: der Reihe nach günstiger machen, bis es passt.
+        var steps = new (string Kind, string To)[]
+        {
+            ("zusatz", "keine"), ("aufrichter", "nein"), ("batterie", "klein"), ("panzerung", "leicht"), ("panzerung", "keine"),
+            ("antrieb", "schnell"), ("antrieb", "einfach"), ("rumpf", "mittel"), ("rumpf", "leicht"), ("waffe", "keine"),
+        };
+        var check = Check(plan, mode);
+        foreach (var (kind, to) in steps)
+        {
+            if (check.Ok)
+            {
+                break;
+            }
+
+            var current = Part(kind, Text(plan[kind]));
+            var target = Part(kind, to);
+            if (target is null || current is null || (int)target["punkte"]! >= (int)current["punkte"]! && (double)target["masse"]! >= (double)current["masse"]!)
+            {
+                continue;
+            }
+
+            if (kind == "rumpf" && (string?)current["form"] == "keil" && to == "mittel")
+            {
+                continue; // Keil erst ganz am Schluss aufgeben
+            }
+
+            plan[kind] = to;
+            changes.Add($"{kind} → {to}");
+            check = Check(plan, mode);
+        }
+
+        return check.Ok ? (plan, changes) : null;
+    }
+
     private void CheckRule(JsonObject? rule, int number, List<string> errors)
     {
         if (rule?["wenn"] is JsonObject when)

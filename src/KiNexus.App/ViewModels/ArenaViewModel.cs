@@ -191,6 +191,7 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
             {
                 ["typ"] = "bot", ["slot"] = slot, ["bauplan"] = result.Plan, ["punkte"] = result.Check!.Points, ["masse"] = result.Check.Mass,
                 ["versuche"] = result.Attempts, ["sekunden"] = (int)result.Seconds,
+                ["korrigiert"] = result.Repaired is { Count: > 0 } changes ? string.Join(", ", changes) : null,
             });
         }
         catch (OperationCanceledException)

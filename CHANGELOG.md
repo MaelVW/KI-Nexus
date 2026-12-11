@@ -4,6 +4,16 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Arena im Battlebots-Look:** Stahlplatten mit Warnstreifen, Anzeigetafel mit roter Uhr und segmentierten Lebensbalken, kantige Knöpfe, Siegerbanner, „Garage“ statt „Vorbereitung“. Schrift Bahnschrift, eigenes Orange statt der App-Akzentfarbe. Während des Kampfs ist die Garage ausgeblendet.
+- **Selbst steuern in Third Person:** Wer seinen Bot selbst lenkt, sitzt mit der Kamera knapp hinter ihm (bleibt in der Arena, auch wenn der Bot hochkant steht).
+
+### Behoben
+- **Tastatur beim Selbststeuern:** Klick in die Arena holt die Tastatur aus KI-Nexus in die Seite, beim Kampfstart automatisch. Die Leertaste drückt keinen Knopf mehr nochmals, Knöpfe behalten nach dem Klick keinen Fokus, und im Namens-/Codefeld kann man W, A, S, D wieder tippen.
+- **KI baut keinen gültigen Bot:** Mit dem grösseren Katalog verrechnete sich Qwen3 1.7B beim Budget (in einem Test 13 ungültige Versuche). Jetzt: Beispiel-Bot mit Punkte-Rechnung in der Anleitung, der Grund steht im Fortschritt, und ab dem 3. Versuch repariert der Code selbst (unbekannte Teile, Regeln, Budget/Gewicht durch günstigere Nebenteile; die Waffe bleibt). Getestet in der App: Bot in 3 Versuchen/26 s gebaut, Kampf mit KI-Taktik gegen den Roten Keil gewonnen.
+
 ## [1.22.0] – 2026-12-11 – Arena: neue Waffen und Modelle, Gefahren, Kameras, Sound, Replays
 
 ### Wichtig für Mitspieler

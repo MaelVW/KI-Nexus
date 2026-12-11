@@ -9,7 +9,8 @@ using KiNexus.Core.Kis;
 namespace KiNexus.Core.Arena;
 
 /// <summary>Was der KI-Bauer zurückgibt. Plan ist null, wenn in der Zeit kein gültiger Bot entstand.</summary>
-public sealed record ArenaBuildResult(JsonObject? Plan, ArenaCheck? Check, int Attempts, double Seconds);
+/// <param name="Repaired">Was der Code automatisch geändert hat (leer = die KI hat es selbst geschafft).</param>
+public sealed record ArenaBuildResult(JsonObject? Plan, ArenaCheck? Check, int Attempts, double Seconds, IReadOnlyList<string>? Repaired = null);
 
 /// <summary>
 /// Vorbereitungsphase der Arena (Bauplan A1): Eine KI baut aus dem Katalog einen Bot. Sie antwortet als JSON
@@ -29,6 +30,11 @@ public sealed class ArenaBotBuilder(Func<ChatRequest, CancellationToken, IAsyncE
         Parameters = new KiParameters { Temperature = 0.7, TopP = 0.9, ContextLength = 8192, MaxTokens = 1500 },
     };
 
+    /// <summary>Ein gültiger Beispiel-Bot für die Anleitung (kleine Modelle halten sich gern an ein Beispiel).</summary>
+    private const string Example = """
+        {"idee":"Schneller Spinner, nach dem Schlag kurz zurück","name":"Kreisel","farbe":"#2f7bff","rumpf":"mittel","antrieb":"schnell","waffe":"drehbalken","panzerung":"keine","batterie":"gross","aufrichter":"nein","zusatz":"keine","verhalten":[{"wenn":{"waffeBereit":false,"gegnerDistanz":{"max":2}},"dann":{"fahren":-0.7,"drehen":"zumGegner"}},{"wenn":{},"dann":{"fahren":1,"drehen":"zumGegner"}}]}
+        """;
+
     public static string Instructions(ArenaCatalog catalog, string mode) => $"""
         Du baust einen Kampfroboter für eine Arena (wie Robot Wars). Antworte nur mit JSON.
         Die Arena ist rund (Radius 9 m) mit Bande. In der Mitte ist eine Grube, sie öffnet sich nach 60 Sekunden.
@@ -43,6 +49,9 @@ public sealed class ArenaBotBuilder(Func<ChatRequest, CancellationToken, IAsyncE
         grubeOffen, nahAnGrube, aufDemRuecken (true/false).
         dann: fahren -1 (rückwärts) bis 1 (voll vorwärts), drehen: zumGegner, zurMitte, weg (vom Gegner weg), vonGrubeWeg.
         Tipps: Rechne die Punkte nach. Spinner brauchen Zeit zum Aufladen (dann kurz zurück). Wenn die Grube offen ist, nicht zur Mitte fahren.
+        Beispiel für einen gültigen Bot (18 + 18 + 34 + 0 + 12 + 0 + 0 = 82 Punkte, 43 kg):
+        {Example}
+        Schreib in "idee" auch deine Punkte-Rechnung.
         Schreib zuerst in "idee" in einem Satz deinen Plan, dann den Bot. name: kurz und frech, farbe: #rrggbb.
         """;
 
@@ -105,7 +114,16 @@ public sealed class ArenaBotBuilder(Func<ChatRequest, CancellationToken, IAsyncE
                     return new ArenaBuildResult(plan, check, attempts, clock.Elapsed.TotalSeconds);
                 }
 
-                progress?.Report($"Versuch {attempts}: {check.Errors.Count} Fehler, korrigiert");
+                progress?.Report($"Versuch {attempts}: {check.Errors[0]}");
+                // Ab dem dritten Versuch hilft der Code: Passt nur Budget oder Gewicht nicht (oder Kleinigkeiten), repariert er selbst.
+                if (attempts >= 3 && catalog.Repair(plan, mode) is { } repaired)
+                {
+                    repaired.Plan.Remove("idee");
+                    var fixedCheck = catalog.Check(repaired.Plan, mode);
+                    progress?.Report($"Automatisch korrigiert: {string.Join(", ", repaired.Changes)}");
+                    return new ArenaBuildResult(repaired.Plan, fixedCheck, attempts, clock.Elapsed.TotalSeconds, repaired.Changes);
+                }
+
                 messages.Add(new ChatMessage(ChatRole.Assistant, text));
                 messages.Add(new ChatMessage(ChatRole.User,
                     "Der Bot ist nicht gültig:\n- " + string.Join("\n- ", check.Errors) + "\nKorrigiere das und schick den ganzen Bot nochmals."));

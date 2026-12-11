@@ -203,4 +203,21 @@ public sealed class ArenaTests
         plan["zusatz"] = "raketen";
         Assert.Contains(Catalog().Check(plan, "gleich").Errors, e => e.StartsWith("zusatz:", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Repair_MakesTooExpensiveBotValidAndKeepsTheWeapon()
+    {
+        var plan = Plan("drehbalken", "schwer", "schwer");
+        plan["batterie"] = "gross";
+        plan["zusatz"] = "sporne";
+        plan["farbe"] = "blau";
+        plan["verhalten"] = new JsonArray(new JsonObject { ["wenn"] = new JsonObject { ["hack"] = 1 }, ["dann"] = new JsonObject { ["fahren"] = 5, ["drehen"] = "x" } });
+        var catalog = Catalog();
+        Assert.False(catalog.Check(plan, "gleich").Ok);
+        var (fixedPlan, changes) = catalog.Repair(plan, "gleich")!.Value;
+        Assert.True(catalog.Check(fixedPlan, "gleich").Ok, string.Join("; ", catalog.Check(fixedPlan, "gleich").Errors));
+        Assert.Equal("drehbalken", (string?)fixedPlan["waffe"]);
+        Assert.Contains("Farbe gesetzt", changes);
+        Assert.NotEmpty(changes);
+    }
 }

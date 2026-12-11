@@ -62,6 +62,13 @@ public partial class ArenaView : UserControl
                     return;
                 }
 
+                // Die Seite will die Tastatur (selbst steuern): Fokus von KI-Nexus in die Arena holen.
+                if ((string?)message["typ"] == "fokus")
+                {
+                    Web.Focus();
+                    return;
+                }
+
                 await vm.HandleAsync(message, reply => Dispatcher.BeginInvoke(() => Post(core, reply)));
             };
             Web.Source = new Uri($"https://{Host}/index.html?akzent={Uri.EscapeDataString(AccentHex())}");

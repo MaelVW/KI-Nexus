@@ -3,57 +3,88 @@
 <head>
 <meta charset="utf-8">
 <title>Arena</title>
+<meta name="color-scheme" content="dark">
 <style>
-  :root { --akzent: #a78bfa; --text: #e8e8ef; --muted: #9a9ab0; --panel: rgba(16, 17, 26, 0.82); --rand: rgba(255, 255, 255, 0.08); }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #08080d; color: var(--text); font: 14px "Segoe UI", sans-serif; user-select: none; }
+  /* Battlebots-Look: Stahl, Warnstreifen, kantige Platten, Anzeigetafel. Schrift: Bahnschrift (in Windows dabei). */
+  :root {
+    --akzent: #ff7a18; --gelb: #ffc21a; --text: #f1f1f3; --muted: #9da3ad; --stahl: #1a1d22; --stahl2: #252931; --kante: #3a404b;
+    --streifen: repeating-linear-gradient(-45deg, var(--gelb) 0 10px, #111 10px 20px);
+    --platte: linear-gradient(180deg, rgba(48, 53, 62, 0.96), rgba(22, 25, 30, 0.96));
+    --schrift: "Bahnschrift", "Segoe UI", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050507; color: var(--text); font: 14px var(--schrift); user-select: none; }
   canvas { display: block; }
-  /* Lebensanzeigen rechts vom Vorbereitungs-Panel, damit bei 4 Bots nichts darunter verschwindet. */
-  .oben { position: absolute; top: 14px; left: 330px; right: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; }
-  .bot { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 8px 14px; min-width: 190px; }
-  .bot .name { font-weight: 600; display: flex; justify-content: space-between; }
-  .balken { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
+  .kantig { clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+
+  /* Anzeigetafel oben: Bots links und rechts, Uhr in der Mitte */
+  .oben { position: absolute; top: 12px; left: 330px; right: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: stretch; }
+  .bot { background: var(--platte); border: 2px solid var(--kante); border-left: 6px solid var(--farbe, var(--akzent)); padding: 7px 12px 6px; min-width: 200px;
+         clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+  .bot .name { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; font-stretch: condensed;
+               text-transform: uppercase; letter-spacing: 1px; font-size: 16px; }
+  .bot .name span:last-child { font: 700 15px var(--schrift); color: var(--text); }
+  .balken { height: 11px; background: #0b0c0e; border: 1px solid #000; margin-top: 5px; position: relative; overflow: hidden; }
   .balken > div { height: 100%; transition: width .15s; }
-  .energie { height: 3px; margin-top: 3px; }
-  .zeit { font: 600 26px "Cascadia Mono", Consolas, monospace; background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 6px 14px; }
-  .unten { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
-           background: var(--panel); border: 1px solid var(--rand); border-radius: 12px; padding: 8px; }
-  button { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--rand); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
-  button:hover { border-color: var(--akzent); }
-  button.haupt { background: var(--akzent); color: #0b0b12; border-color: transparent; font-weight: 600; }
-  .wahl { display: flex; }
-  .wahl button { border-radius: 0; }
-  .wahl button:first-child { border-radius: 8px 0 0 8px; }
-  .wahl button:last-child { border-radius: 0 8px 8px 0; border-left: none; }
-  .wahl button.an { border-color: var(--akzent); color: var(--akzent); }
-  button:disabled { opacity: .4; cursor: default; }
-  .info { color: var(--muted); font: 12px "Cascadia Mono", Consolas, monospace; padding: 0 6px; }
-  .ergebnis { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--panel);
-              border: 1px solid var(--akzent); border-radius: 14px; padding: 20px 34px; display: none; }
-  .ergebnis h1 { margin: 0 0 6px; font-size: 30px; }
-  .ergebnis p { margin: 2px 0; color: var(--muted); }
-  .spruch { margin-top: 5px; font-size: 12px; color: var(--muted); min-height: 16px; max-width: 260px; }
-  .mitte { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .grube { font: 12px "Cascadia Mono", Consolas, monospace; color: #ffb84a; }
-  .vorbereitung { position: absolute; top: 14px; left: 14px; width: 300px; background: var(--panel); border: 1px solid var(--rand);
-                  border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-  .vorbereitung h2 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 600; }
-  .slot { border: 1px solid var(--rand); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .slot .kopf { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
-  .slot .kopf b { font-size: 14px; }
-  .slot .teile, .slot .status { color: var(--muted); font-size: 12px; }
-  .slot .status { color: var(--text); }
-  input { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 12px; }
+  .balken::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 9%, rgba(0,0,0,.55) 9% 10%); }
+  .energie { height: 4px; margin-top: 3px; border: none; }
+  .energie::after { display: none; }
+  .mitte { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .zeit { font: 700 30px var(--schrift); font-stretch: condensed; letter-spacing: 2px; color: #ff4a2a; text-shadow: 0 0 10px rgba(255, 60, 30, .7);
+          background: #000; border: 2px solid var(--kante); padding: 2px 16px; box-shadow: inset 0 0 12px rgba(255, 40, 20, .25); }
+  .grube { font: 700 11px var(--schrift); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gelb); background: #0b0c0e; border: 1px solid var(--gelb); padding: 1px 8px; }
+  .grube:empty { display: none; }
+  .spruch { margin-top: 5px; font-size: 12px; color: var(--gelb); min-height: 15px; max-width: 270px; font-style: italic; }
+
+  /* Knöpfe: kantige Stahlplatten, Hauptknopf orange */
+  button { background: linear-gradient(180deg, #343a45, #20242b); color: var(--text); border: 1px solid #4a515e; padding: 7px 14px; font: 600 13px var(--schrift);
+           text-transform: uppercase; letter-spacing: .8px; cursor: pointer; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  button:hover { border-color: var(--akzent); color: #fff; background: linear-gradient(180deg, #3e4552, #262b33); }
+  button.haupt { background: linear-gradient(180deg, #ff8f2e, #e25b00); color: #140800; border-color: #ffb067; font-weight: 700; }
+  button.haupt:hover { background: linear-gradient(180deg, #ffa24f, #f06a0a); }
+  button:disabled { opacity: .35; cursor: default; }
+  .wahl { display: flex; gap: 2px; }
+  .wahl button.an { border-color: var(--gelb); color: var(--gelb); box-shadow: inset 0 -3px 0 var(--gelb); }
+  input { background: #0d0f12; color: var(--text); border: 1px solid #3a404b; padding: 6px 8px; font: 13px var(--schrift); }
+  input:focus { outline: none; border-color: var(--akzent); }
+  input[type=range] { accent-color: var(--akzent); padding: 0; border: none; background: none; }
+  .info { color: var(--muted); font: 12px var(--schrift); padding: 0 6px; letter-spacing: .5px; }
+
+  /* Leiste unten */
+  .unten { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; background: var(--platte);
+           border: 2px solid var(--kante); padding: 12px 10px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+  .unten::before, .vorbereitung::before, .ergebnis::before, .rangliste::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--streifen); }
+
+  /* Garage (Vorbereitung) links */
+  .vorbereitung { position: absolute; top: 12px; left: 12px; width: 304px; max-height: calc(100vh - 120px); overflow-y: auto; background: var(--platte);
+                  border: 2px solid var(--kante); padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+  .vorbereitung h2, .rangliste h2 { margin: 4px 0 0; font: 700 13px var(--schrift); letter-spacing: 2px; text-transform: uppercase; color: var(--gelb); }
+  .slot { background: rgba(0,0,0,.35); border: 1px solid var(--kante); border-left: 4px solid var(--farbe, var(--kante)); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .slot .kopf { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .slot .kopf b { font-size: 16px; letter-spacing: .5px; font-stretch: condensed; }
+  .slot .teile { color: var(--muted); font-size: 12px; }
+  .slot .status { color: var(--text); font-size: 12px; }
   .netz { display: flex; flex-direction: column; gap: 6px; }
+  .teile { color: var(--muted); font-size: 12px; }
   .reihe { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-  .vorbereitung { max-height: calc(100vh - 120px); overflow-y: auto; }
-  .rangliste { position: absolute; top: 90px; right: 14px; width: 380px; max-height: calc(100vh - 200px); overflow-y: auto; background: var(--panel);
-                border: 1px solid var(--rand); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-  .rangliste h2 { margin: 0; font-size: 14px; color: var(--muted); }
+
+  /* Ergebnis: Siegerbanner */
+  .ergebnis { position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--platte); border: 2px solid var(--gelb);
+              padding: 22px 40px 16px; display: none; box-shadow: 0 0 40px rgba(255, 120, 20, .35); min-width: 360px; }
+  .ergebnis h1 { margin: 0 0 6px; font: 800 38px var(--schrift); font-stretch: condensed; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 3px 0 #000; }
+  .ergebnis p { margin: 3px 0; color: var(--muted); }
+
+  /* Rangliste und Replays rechts */
+  .rangliste { position: absolute; top: 96px; right: 14px; width: 390px; max-height: calc(100vh - 210px); overflow-y: auto; background: var(--platte);
+               border: 2px solid var(--kante); padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
   .rangliste table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .rangliste th { text-align: left; color: var(--muted); font-weight: 600; padding: 3px 4px; }
-  .rangliste td { padding: 3px 4px; border-top: 1px solid var(--rand); }
-  .rangliste tr.ich td { color: var(--akzent); font-weight: 600; }
-  .laden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 16px; }
+  .rangliste th { text-align: left; color: var(--gelb); font-weight: 700; padding: 3px 4px; letter-spacing: 1px; text-transform: uppercase; font-size: 11px; }
+  .rangliste td { padding: 4px; border-top: 1px solid var(--kante); }
+  .rangliste tr.ich td { color: var(--akzent); font-weight: 700; }
+  /* Während des Kampfs: Garage weg, Anzeigetafel in die Mitte */
+  body.kampf .vorbereitung { display: none; }
+  body.kampf .oben { left: 14px; }
+  .laden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gelb); font: 700 18px var(--schrift);
+           letter-spacing: 3px; text-transform: uppercase; }
 </style>
 <script type="importmap">
   { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
@@ -63,7 +94,7 @@
   <div class="laden" id="laden">Arena wird geladen …</div>
   <div class="oben" id="oben"></div>
   <div class="vorbereitung">
-    <h2>Vorbereitung</h2>
+    <h2>Garage</h2>
     <span class="wahl" id="modus" title="Gleiches Modell: alle bauen mit demselben kleinen Modell, nur Teile. Frei: eigene KI, auch Grösse und Form.">
       <button data-modus="gleich">Gleiches Modell</button><button data-modus="frei">Frei</button>
     </span>

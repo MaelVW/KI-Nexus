@@ -9,8 +9,7 @@ import { LockstepHost, LockstepClient, fingerprint } from "./net.js";
 import { identity, canonical, matchId as newMatchId } from "./ident.js";
 
 const params = new URLSearchParams(location.search);
-const accent = params.get("akzent");
-if (accent) document.documentElement.style.setProperty("--akzent", accent);
+// Die Arena hat ihr eigenes Farbschema (Battlebots-Orange), die Akzentfarbe der App gilt hier nicht.
 
 const $ = (id) => document.getElementById(id);
 
@@ -336,7 +335,7 @@ function renderPrep() {
     const c = compile(s.bauplan, katalog, modus);
     const quelle = s.quelle === "vorlage" ? `Einfacher Bot: ${VORLAGEN[s.vorlage].name} ▸` : modus === "gleich" ? `KI: ${arenaModel?.name ?? "Arena-Modell"}` : `KI: ${kis.find((k) => k.id === s.ki)?.name ?? "wählen"}`;
     const teile = c.spec ? `${c.spec.teile.rumpf} · ${c.spec.teile.antrieb} · ${c.spec.teile.waffe} · Panzer ${c.spec.teile.panzerung} · ${c.punkte} P · ${c.masse} kg` : c.fehler.join(" ");
-    return `<div class="slot">
+    return `<div class="slot" style="--farbe:${c.spec?.farbe ?? "#555"}">
       <div class="kopf"><b style="color:${c.spec?.farbe ?? "#888"}">${s.bauplan?.name ?? "?"}</b><span>Bot ${s.i + 1}</span></div>
       <button data-quelle="${s.i}" ${busy ? "disabled" : ""} title="Klick wechselt: einfache Bots, dann KI">${quelle}</button>
       ${s.quelle === "ki" ? `<input data-wunsch="${s.i}" placeholder="Wunsch an die KI (optional), z.B. schnell mit Flipper" value="${s.wunsch.replace(/"/g, "&quot;")}" ${busy ? "disabled" : ""}>` : ""}
@@ -427,7 +426,7 @@ host?.addEventListener("message", (e) => {
         slot.info = `Ungültig, Vorlage bleibt: ${c.fehler[0]}`;
       } else {
         slot.bauplan = m.bauplan;
-        slot.info = m.notfall ? `Kein gültiger Bot in der Zeit, Ersatz-Bot (${m.versuche} Versuche)` : `Gebaut in ${m.versuche} Versuch${m.versuche === 1 ? "" : "en"}, ${m.sekunden} s`;
+        slot.info = `Gebaut in ${m.versuche} Versuch${m.versuche === 1 ? "" : "en"}, ${m.sekunden} s${m.korrigiert ? ` · automatisch korrigiert: ${m.korrigiert}` : ""}`;
       }
     } else {
       slot.info = `Fehler: ${m.text}`;
@@ -688,7 +687,7 @@ function startNetMatch(start, isHost, owners = null) {
   lockstep = isHost
     ? new LockstepHost(match, netSend, owners, net.spieler.map((p) => p.id))
     : new LockstepClient(match, (msg) => netSend("host", msg));
-  ctrl.forEach((c, i) => { if (c?.steuerung === "mensch") sendInput(i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); });
+  ctrl.forEach((c, i) => { if (c?.steuerung === "mensch") { sendInput(i, { art: "mensch", fahren: 0, drehen: 0, feuer: false }); grabKeyboard(); } });
   net.status = "";
   // Rangliste nur mit mindestens zwei angemeldeten Menschen.
   const humans = (start.spieler ?? []).filter((id) => id);
@@ -696,6 +695,7 @@ function startNetMatch(start, isHost, owners = null) {
     ? { base: { match: start.match, modus: start.baumodus === "frei" ? "ranked" : "gleich", spieler: start.spieler, teams: start.teams ?? null }, sigs: {}, humans, done: false }
     : null;
   running = true;
+  document.body.classList.add("kampf");
   renderPrep();
   renderNet();
 }
@@ -703,6 +703,7 @@ function startNetMatch(start, isHost, owners = null) {
 function netAbort(reason) {
   lockstep = null;
   running = false;
+  document.body.classList.remove("kampf");
   $("sieger").textContent = "Abgebrochen";
   $("sieger").style.color = "";
   $("wie").textContent = reason;
@@ -781,7 +782,7 @@ function sendInput(i, input, later = 0) {
 
 function hud(specs) {
   const half = Math.ceil(specs.length / 2);
-  const card = (s) => `<div class="bot"><div class="name"><span style="color:${s.farbe}">${s.name}</span><span id="hp_${s.id}"></span></div>
+  const card = (s) => `<div class="bot" style="--farbe:${s.farbe}"><div class="name"><span style="color:${s.farbe}">${esc(s.name)}</span><span id="hp_${s.id}"></span></div>
       <div class="balken"><div id="bar_${s.id}" style="background:${s.farbe};width:100%"></div></div>
       <div class="balken energie"><div id="en_${s.id}" style="background:#ffd24a;width:100%"></div></div>
       <div class="spruch" id="sp_${s.id}"></div></div>`;
@@ -880,12 +881,15 @@ function showResult() {
   $("replay").disabled = false;
   running = false;
   lockstep = null;
+  document.body.classList.remove("kampf");
   renderPrep();
   renderNet();
 }
 
 function begin(useSeed, inputs = null, specs = null, options = {}) {
   vitrine = false;
+  document.body.classList.add("kampf");
+  if (!inputs && slots.some((s) => s.steuerung === "mensch")) grabKeyboard();
   tone(220, 220, 0.6, "square", 0.08);
   newMatch(useSeed, inputs, specs, null, options);
   if (!match) return;
@@ -926,16 +930,23 @@ const KAMERAS = { uebersicht: "Übersicht", verfolger: "Verfolger", frei: "Frei"
 let kamera = localStorage.getItem("arenaKamera") || "uebersicht";
 let kinoUhr = 0, kinoBot = 0;
 const camGoal = new THREE.Vector3();
-function chase(i, dt) {
+function chase(i, dt, close = false) {
   const v = views[i];
   if (!v) return false;
+  // Fahrtrichtung flach. Steht der Bot hochkant oder liegt er falsch, gilt die letzte gute Richtung.
   const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(v.root.quaternion);
+  if (Math.abs(fwd.y) > 0.6 || fwd.lengthSq() < 0.01) fwd.copy(v.lastFwd ?? new THREE.Vector3(1, 0, 0));
   fwd.y = 0;
-  if (fwd.lengthSq() < 0.01) fwd.set(1, 0, 0);
   fwd.normalize();
-  camGoal.copy(v.root.position).addScaledVector(fwd, -2.4).add(new THREE.Vector3(0, 1.3, 0));
-  camera.position.lerp(camGoal, Math.min(1, dt * 3));
-  controls.target.lerp(v.root.position.clone().add(new THREE.Vector3(0, 0.3, 0)), Math.min(1, dt * 5));
+  v.lastFwd = fwd.clone();
+  // Nah (selbst steuern): knapp hinter und über dem Bot, Blick etwas nach vorne. Sonst weiter weg.
+  camGoal.copy(v.root.position).addScaledVector(fwd, close ? -1.45 : -2.4).add(new THREE.Vector3(0, close ? 0.75 : 1.3, 0));
+  // Nie hinter die Bande: bleibt die Kamera innerhalb der Arena, geht sie dafür etwas höher.
+  const r = Math.hypot(camGoal.x, camGoal.z);
+  if (r > 8.4) { camGoal.x *= 8.4 / r; camGoal.z *= 8.4 / r; camGoal.y += (r - 8.4) * 0.8; }
+  camera.position.lerp(camGoal, Math.min(1, dt * (close ? 6 : 3)));
+  const look = v.root.position.clone().addScaledVector(fwd, close ? 1.2 : 0).add(new THREE.Vector3(0, 0.3, 0));
+  controls.target.lerp(look, Math.min(1, dt * (close ? 8 : 5)));
   return true;
 }
 function myBot() {
@@ -951,6 +962,10 @@ function setKamera(k) {
 function follow(dt = 0.016) {
   if (!match || vitrine) return;
   if (kamera === "frei") return;
+  // Wer selbst steuert, sitzt knapp hinter seinem Bot (Third Person).
+  const human = botControls.findIndex((c) => c?.steuerung === "mensch");
+  if (human >= 0 && running && !replaying && !match.bots[human]?.reason) { controls.autoRotate = false; chase(human, dt, true); return; }
+  controls.autoRotate = kamera === "uebersicht";
   if (kamera === "verfolger" && chase(myBot(), dt)) return;
   if (kamera === "kino") {
     kinoUhr -= dt;
@@ -969,10 +984,25 @@ function follow(dt = 0.016) {
 // ------------------------------------------------------------------ Live-Steuerung (A2)
 // Tastatur für den Menschen: nur Änderungen werden als Eingabe eingeplant (und mitgeschrieben).
 const keys = new Set();
+const STEER_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"];
+const typing = (e) => e.target instanceof HTMLInputElement && e.target.type !== "range";
+// Tasten gehen an den Bot, nicht an Knöpfe: Leertaste würde sonst den Knopf mit dem Fokus nochmals drücken.
 addEventListener("keydown", (e) => {
-  if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) { keys.add(e.code); e.preventDefault(); }
-});
-addEventListener("keyup", (e) => keys.delete(e.code));
+  if (typing(e) || !STEER_KEYS.includes(e.code)) return;
+  keys.add(e.code);
+  e.preventDefault();
+}, true);
+addEventListener("keyup", (e) => { keys.delete(e.code); if (!typing(e) && STEER_KEYS.includes(e.code)) e.preventDefault(); }, true);
+// Nach einem Klick behält kein Knopf den Fokus; Klick in die Arena holt die Tastatur in die Seite (auch aus KI-Nexus heraus).
+document.addEventListener("click", (e) => e.target.closest?.("button")?.blur());
+renderer.domElement.tabIndex = 0;
+renderer.domElement.style.outline = "none";
+renderer.domElement.addEventListener("pointerdown", () => { renderer.domElement.focus(); send({ typ: "fokus" }); });
+function grabKeyboard() {
+  document.activeElement?.blur?.();
+  renderer.domElement.focus();
+  send({ typ: "fokus" });
+}
 addEventListener("blur", () => keys.clear());
 function humanInput() {
   const i = botControls.findIndex((c) => c?.steuerung === "mensch");
