@@ -474,6 +474,12 @@ ezepte." />
                                     Command="{Binding OpenCodeFolderCommand}" />
                         </StackPanel>
 
+                        <TextBlock Text="Arena: Server fürs Internet-Spiel" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                   Text="Eine Adresse pro Zeile, wird der Reihe nach probiert: zuerst dein Cloudflare Worker (https://…workers.dev), dann dein eigener Server (z.B. http://unraid:8080). Leer = nur Heimnetz. Übers Internet gehen dann Spielername, Bot-Bauplan und Eingaben." />
+                        <TextBox Text="{Binding ArenaServers, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="48" TextWrapping="NoWrap"
+                                 FontFamily="{StaticResource Font.Mono}" FontSize="12" AutomationProperties.Name="Arena-Server fürs Internet-Spiel" />
+
                         <TextBlock Text="Schritte pro Tool-Lauf" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
                         <ComboBox Width="240" HorizontalAlignment="Left" Margin="0,4,0,0" ItemsSource="{Binding ToolStepChoices}" DisplayMemberPath="Name"
                                   SelectedValuePath="Value" SelectedValue="{Binding ToolMaxSteps}" AutomationProperties.Name="Schritte pro Tool-Lauf" />

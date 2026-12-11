@@ -1,0 +1,13 @@
+# Cloudflare Worker für die KI-Nexus-Arena. Hochladen: npx wrangler deploy (siehe README.md).
+name = "kinexus-arena"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "RAUM"
+class_name = "RaumObjekt"
+
+# Gratis-Plan: Durable Objects mit SQLite-Speicher (der Raum speichert trotzdem nichts).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RaumObjekt"]

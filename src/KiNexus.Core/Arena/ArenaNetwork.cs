@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.WebSockets;
+using System.Threading.Channels;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -28,6 +30,15 @@ public sealed class ArenaNetwork : IDisposable
     private TcpListener? _listener;
     private Peer? _host;
     private int _nextId;
+    private ClientWebSocket? _relay;
+    private Channel<string>? _relayOut;
+    private bool _relayHost;
+
+    /// <summary>Raum-Code beim Internet-Spiel (A4), sonst null.</summary>
+    public string? RelayCode { get; private set; }
+
+    /// <summary>Server, über den das Internet-Spiel läuft.</summary>
+    public string? RelayServer { get; private set; }
 
     /// <summary>Nachricht von einem Spieler ("p1" …) oder vom Host ("host"). Kommt auf einem Hintergrund-Thread.</summary>
     public event Action<string, JsonObject>? MessageReceived;
@@ -37,7 +48,7 @@ public sealed class ArenaNetwork : IDisposable
 
     public bool IsHosting => _listener is not null;
 
-    public bool IsJoined => _host is not null;
+    public bool IsJoined => _host is not null || (_relay is not null && !_relayHost);
 
     public IReadOnlyList<string> Players => [.. _peers.Keys.Order(StringComparer.Ordinal)];
 
@@ -112,7 +123,12 @@ public sealed class ArenaNetwork : IDisposable
             throw new InvalidOperationException("Nachricht zu gross.");
         }
 
-        if (_host is not null)
+        if (_relay is not null)
+        {
+            var text = _relayHost ? new JsonObject { ["an"] = to, ["nachricht"] = message.DeepClone() }.ToJsonString() : message.ToJsonString();
+            _relayOut?.Writer.TryWrite(text);
+        }
+        else if (_host is not null)
         {
             _host.Write(line);
         }
@@ -146,6 +162,12 @@ public sealed class ArenaNetwork : IDisposable
         _host?.Dispose();
         _host = null;
         _rooms.Clear();
+        _relayOut?.Writer.TryComplete();
+        _relayOut = null;
+        _relay?.Dispose();
+        _relay = null;
+        RelayCode = null;
+        RelayServer = null;
     }
 
     public void Dispose() => Stop();
@@ -257,6 +279,175 @@ public sealed class ArenaNetwork : IDisposable
                 peer.Dispose();
                 Disconnected?.Invoke(peer.Id);
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ Internet über Vermittlungsserver (A4)
+
+    private const string CodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    /// <summary>Neuer Raum-Code: 6 Zeichen ohne Verwechsler (wie raum.js).</summary>
+    public static string NewCode() => string.Concat(Enumerable.Range(0, 6).Select(_ => CodeChars[System.Security.Cryptography.RandomNumberGenerator.GetInt32(CodeChars.Length)]));
+
+    /// <summary>Aus "https://x.workers.dev" wird "wss://x.workers.dev/raum/CODE?rolle=…".</summary>
+    public static Uri RelayUri(string server, string code, bool host)
+    {
+        var baseUri = new Uri(server.Trim().TrimEnd('/'), UriKind.Absolute);
+        var scheme = baseUri.Scheme is "https" or "wss" ? "wss" : "ws";
+        return new UriBuilder(baseUri) { Scheme = scheme, Port = baseUri.IsDefaultPort ? -1 : baseUri.Port, Path = $"{baseUri.AbsolutePath.TrimEnd('/')}/raum/{code}", Query = $"rolle={(host ? "host" : "spieler")}" }.Uri;
+    }
+
+    /// <summary>
+    /// Raum im Internet eröffnen oder beitreten. Probiert die Server der Reihe nach (z.B. Cloudflare, dann Unraid).
+    /// Beim Beitreten gilt ein Server nur, wenn der Raum dort existiert (sonst schliesst er die Verbindung sofort).
+    /// </summary>
+    public async Task<string> RelayAsync(IReadOnlyList<string> servers, string code, bool host, CancellationToken ct)
+    {
+        Stop();
+        var errors = new List<string>();
+        foreach (var server in servers.Where(s => !string.IsNullOrWhiteSpace(s)))
+        {
+            var socket = new ClientWebSocket();
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(6));
+                await socket.ConnectAsync(RelayUri(server, code, host), timeout.Token).ConfigureAwait(false);
+                // Kurz warten: Gibt es den Raum nicht (oder ist er voll), schliesst der Server gleich wieder.
+                // Das Lesen nicht abbrechen (das würde die Verbindung abbrechen), sondern weiterlaufen lassen.
+                var pending = ReadMessageAsync(socket, CancellationToken.None);
+                await Task.WhenAny(pending, Task.Delay(host ? 300 : 800, ct)).ConfigureAwait(false);
+                if (pending.IsCompleted && (pending.IsFaulted || pending.Result is null) || socket.State != WebSocketState.Open)
+                {
+                    errors.Add($"{server}: {socket.CloseStatusDescription ?? "abgelehnt"}");
+                    socket.Dispose();
+                    continue;
+                }
+
+                _relay = socket;
+                _relayHost = host;
+                RelayCode = code;
+                RelayServer = server;
+                _relayOut = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
+                var token = _cts.Token;
+                _ = Task.Run(() => RelayWriteLoopAsync(socket, _relayOut.Reader, token), token);
+                _ = Task.Run(() => RelayReadLoopAsync(socket, pending, token), token);
+                return server;
+            }
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or UriFormatException or ArgumentException)
+            {
+                errors.Add($"{server}: {ex.Message}");
+                socket.Dispose();
+            }
+        }
+
+        throw new InvalidOperationException(errors.Count == 0
+            ? "Kein Arena-Server eingetragen (Einstellungen → Arena)."
+            : "Kein Server erreichbar oder kein Raum mit diesem Code. " + string.Join(" · ", errors));
+    }
+
+    private static async Task<string?> ReadMessageAsync(ClientWebSocket socket, CancellationToken ct)
+    {
+        var buffer = new byte[16 * 1024];
+        using var message = new MemoryStream();
+        while (true)
+        {
+            var result = await socket.ReceiveAsync(buffer, ct).ConfigureAwait(false);
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                return null;
+            }
+
+            message.Write(buffer, 0, result.Count);
+            if (message.Length > MaxLine)
+            {
+                throw new WebSocketException("Nachricht zu gross.");
+            }
+
+            if (result.EndOfMessage)
+            {
+                return Encoding.UTF8.GetString(message.ToArray());
+            }
+        }
+    }
+
+    private async Task RelayReadLoopAsync(ClientWebSocket socket, Task<string?> pending, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var text = await pending.ConfigureAwait(false);
+                if (text is null)
+                {
+                    break;
+                }
+
+                HandleRelay(text);
+                pending = ReadMessageAsync(socket, ct);
+            }
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Verbindung zu
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                Disconnected?.Invoke(_relayHost ? "server" : "host");
+            }
+        }
+    }
+
+    private void HandleRelay(string text)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject json)
+            {
+                return;
+            }
+
+            if (!_relayHost)
+            {
+                MessageReceived?.Invoke("host", json);
+                return;
+            }
+
+            var from = (string?)json["von"];
+            if (from is null || json["nachricht"] is not JsonObject message)
+            {
+                return;
+            }
+
+            if ((string?)message["typ"] == "weg")
+            {
+                Disconnected?.Invoke(from);
+            }
+            else
+            {
+                MessageReceived?.Invoke(from, (JsonObject)message.DeepClone());
+            }
+        }
+        catch (JsonException)
+        {
+            // kaputte Nachricht überspringen
+        }
+    }
+
+    private static async Task RelayWriteLoopAsync(ClientWebSocket socket, ChannelReader<string> reader, CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var text in reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Verbindung zu: merkt die Leseschleife
         }
     }
 

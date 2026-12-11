@@ -7,8 +7,9 @@
   :root { --akzent: #a78bfa; --text: #e8e8ef; --muted: #9a9ab0; --panel: rgba(16, 17, 26, 0.82); --rand: rgba(255, 255, 255, 0.08); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #08080d; color: var(--text); font: 14px "Segoe UI", sans-serif; user-select: none; }
   canvas { display: block; }
-  .oben { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; }
-  .bot { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 8px 14px; min-width: 220px; }
+  /* Lebensanzeigen rechts vom Vorbereitungs-Panel, damit bei 4 Bots nichts darunter verschwindet. */
+  .oben { position: absolute; top: 14px; left: 330px; right: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; }
+  .bot { background: var(--panel); border: 1px solid var(--rand); border-radius: 10px; padding: 8px 14px; min-width: 190px; }
   .bot .name { font-weight: 600; display: flex; justify-content: space-between; }
   .balken { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); margin-top: 6px; overflow: hidden; }
   .balken > div { height: 100%; transition: width .15s; }

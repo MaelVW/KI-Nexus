@@ -14,7 +14,7 @@ namespace KiNexus.App.ViewModels;
 /// die Ansicht zeigt sie in WebView2. Der Kampf läuft ganz in der Seite und ist deterministisch.
 /// Hier: Nachrichten der Seite beantworten (KI-Liste, Bot bauen lassen).
 /// </summary>
-public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiRegistry kis, ILogger<ArenaViewModel> logger)
+public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiRegistry kis, KiNexus.Core.Settings.ISettingsService settings, ILogger<ArenaViewModel> logger)
     : TabViewModel("arena", "Arena", Glyphs.Game)
 {
     private CancellationTokenSource? _build;
@@ -94,6 +94,22 @@ public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiReg
                         _network.Send((string?)message["an"] ?? "alle", (JsonObject)payload.DeepClone());
                         return null;
                     });
+                }
+
+                break;
+            case "netzInternetHost":
+            case "netzInternetBeitreten":
+                try
+                {
+                    _roomLoop?.Cancel();
+                    var hosting = (string?)message["typ"] == "netzInternetHost";
+                    var code = hosting ? ArenaNetwork.NewCode() : ((string?)message["code"] ?? "").Trim().ToUpperInvariant();
+                    var server = await _network.RelayAsync(settings.Current.Arena.RelayServers, code, hosting, CancellationToken.None);
+                    post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = hosting ? "host" : "spieler", ["code"] = code, ["server"] = server });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    post(new JsonObject { ["typ"] = "netzStatus", ["rolle"] = null, ["fehler"] = ex.Message });
                 }
 
                 break;

@@ -1,0 +1,8 @@
+{
+  "name": "kinexus-arena-relay",
+  "private": true,
+  "type": "module",
+  "description": "Vermittlungsserver für die KI-Nexus-Arena (Docker/Node). Der Cloudflare Worker nutzt denselben Raum-Kern.",
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "ws": "8.18.3" }
+}

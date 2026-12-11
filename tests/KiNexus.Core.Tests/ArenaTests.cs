@@ -149,4 +149,43 @@ public sealed class ArenaTests
         client.Stop();
         Assert.Equal("p1", await gone.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct));
     }
+
+    [Fact]
+    public void RelayUri_BuildsWebSocketAddress()
+    {
+        Assert.Equal("wss://a.workers.dev/raum/K7F2QX?rolle=host", ArenaNetwork.RelayUri("https://a.workers.dev/", "K7F2QX", true).ToString());
+        Assert.Equal("ws://unraid:8080/raum/K7F2QX?rolle=spieler", ArenaNetwork.RelayUri("http://unraid:8080", "K7F2QX", false).ToString());
+        Assert.Matches("^[A-HJ-NP-Z2-9]{6}$", ArenaNetwork.NewCode());
+    }
+
+    /// <summary>Echter Lauf gegen einen laufenden Arena-Server: KINEXUS_ARENA_RELAY=http://127.0.0.1:8099 (server/arena-relay, node server.mjs).</summary>
+    [Fact]
+    public async Task RealRun_RelayHostAndPlayerExchangeMessages()
+    {
+        var server = Environment.GetEnvironmentVariable("KINEXUS_ARENA_RELAY");
+        Assert.SkipWhen(string.IsNullOrEmpty(server), "Nur mit KINEXUS_ARENA_RELAY.");
+        using var host = new ArenaNetwork();
+        using var player = new ArenaNetwork();
+        var atHost = new TaskCompletionSource<(string, JsonObject)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var atPlayer = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gone = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.MessageReceived += (from, m) => atHost.TrySetResult((from, m));
+        host.Disconnected += from => gone.TrySetResult(from);
+        player.MessageReceived += (_, m) => atPlayer.TrySetResult(m);
+        var code = ArenaNetwork.NewCode();
+
+        // Erster Server ist tot: der zweite muss genommen werden.
+        Assert.Equal(server, await host.RelayAsync(["http://127.0.0.1:1", server!], code, true, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new ArenaNetwork().RelayAsync([server!], "ZZZZZZ", false, Ct));
+        await player.RelayAsync([server!], code, false, Ct);
+
+        player.Send("host", new JsonObject { ["typ"] = "hallo" });
+        var (from, message) = await atHost.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal("p1", from);
+        Assert.Equal("hallo", (string?)message["typ"]);
+        host.Send("alle", new JsonObject { ["typ"] = "takt", ["bis"] = 8 });
+        Assert.Equal(8, (int?)(await atPlayer.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct))["bis"]);
+        player.Stop();
+        Assert.Equal("p1", await gone.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct));
+    }
 }

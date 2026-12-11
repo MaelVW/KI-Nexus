@@ -314,7 +314,7 @@ send({ typ: "hallo" });
 // ------------------------------------------------------------------ Heimnetz (A3): Lobby und Start
 // Nur Weiterleiten über KI-Nexus (C#). Raus geht: Spielername, Bot-Bauplan, Eingaben, Prüfsummen. Erst nach „Raum eröffnen“ oder „Suchen“.
 const KATALOG_FP = fingerprint(JSON.stringify(katalog));
-const net = { rolle: null, raeume: [], spieler: [], lobby: null, teamModus: "1v1", fehler: "", status: "" };
+const net = { rolle: null, raeume: [], spieler: [], lobby: null, teamModus: "1v1", fehler: "", status: "", code: null, server: null };
 const myName = () => ($("netzname")?.value || localStorage.getItem("arenaName") || "Spieler").slice(0, 20);
 const netSend = (an, nachricht) => send({ typ: "netzSenden", an, nachricht });
 const TEAMMODI = { "1v1": "1 gegen 1", "2v2": "2 gegen 2", ffa: "Jeder gegen jeden" };
@@ -328,14 +328,17 @@ function renderNet() {
   let html = "";
   if (!net.rolle) {
     html = `${name}<div class="reihe"><button id="netzHost">Raum eröffnen</button><button id="netzSuchen">Räume suchen</button></div>
-      <div class="teile">Geht ins Heimnetz: dein Name, dein Bot-Bauplan und deine Eingaben. Windows fragt beim ersten Mal nach der Firewall (privates Netz erlauben).</div>`;
+      <div class="teile">Heimnetz: Windows fragt beim ersten Mal nach der Firewall (privates Netz erlauben).</div>
+      <div class="reihe"><button id="netzInternetHost" title="Raum über deinen Arena-Server (Einstellungen → Tools im Chat → Arena)">Im Internet eröffnen</button></div>
+      <div class="reihe"><input id="netzCode" maxlength="6" placeholder="Code" style="width:80px;text-transform:uppercase"><button id="netzInternetBeitreten">Mit Code beitreten</button></div>
+      <div class="teile">Raus geht (Heimnetz oder Internet-Server): dein Name, dein Bot-Bauplan und deine Eingaben.</div>`;
   } else if (net.rolle === "suchen") {
     html = `${name}<div class="teile">Suche Räume im Heimnetz …</div>`
       + net.raeume.map((r, k) => `<div class="reihe"><span class="teile">${esc(r.name)} (${r.spieler}/${r.max})</span><button data-raum="${k}">Beitreten</button></div>`).join("")
       + `<button id="netzEnde">Aufhören</button>`;
   } else if (net.rolle === "host") {
     const players = [`${esc(myName())} (du): ${esc(slots[0].bauplan?.name ?? "?")}`, ...net.spieler.map((p) => `${esc(p.name)}: ${p.bauplan ? esc(p.bauplan.name) + " ✓" : "baut noch …"}`)];
-    html = `<div class="teile">Dein Raum ist offen.</div>
+    html = `<div class="teile">${net.code ? `Raum-Code: <b style="font-size:16px;letter-spacing:2px;color:var(--text)">${esc(net.code)}</b> (über ${esc(net.server)}). Schick den Code deinen Freunden.` : "Dein Raum ist offen."}</div>
       <span class="wahl" id="teammodus">${Object.entries(TEAMMODI).map(([k, t]) => `<button data-team="${k}" class="${net.teamModus === k ? "an" : ""}" ${running ? "disabled" : ""}>${t}</button>`).join("")}</span>
       ${players.map((p) => `<div class="teile">• ${p}</div>`).join("")}
       <div class="teile">Freie Plätze bekommen einfache Bots. Dein Bot ist Bot 1 oben.</div>
@@ -353,6 +356,12 @@ function renderNet() {
   $("netzname")?.addEventListener("input", (e) => localStorage.setItem("arenaName", e.target.value));
   $("netzHost")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzHost", name: myName() }); });
   $("netzSuchen")?.addEventListener("click", () => { net.fehler = ""; send({ typ: "netzSuchen" }); });
+  $("netzInternetHost")?.addEventListener("click", () => { net.fehler = ""; net.status = "Verbinde mit dem Arena-Server …"; renderNet(); send({ typ: "netzInternetHost", name: myName() }); });
+  $("netzInternetBeitreten")?.addEventListener("click", () => {
+    const code = ($("netzCode")?.value ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) { net.fehler = "Der Code hat 6 Zeichen."; renderNet(); return; }
+    net.fehler = ""; net.status = "Verbinde …"; renderNet(); send({ typ: "netzInternetBeitreten", code });
+  });
   $("netzEnde")?.addEventListener("click", () => { send({ typ: "netzEnde" }); });
   box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { const r = net.raeume[Number(b.dataset.raum)]; send({ typ: "netzBeitreten", adresse: r.adresse, port: r.port }); });
   box.querySelectorAll("[data-team]").forEach((b) => b.onclick = () => { net.teamModus = b.dataset.team; renderNet(); broadcastLobby(); });
@@ -381,6 +390,8 @@ function onNet(m) {
     net.status = "";
     net.spieler = [];
     net.lobby = null;
+    net.code = m.code ?? null;
+    net.server = m.server ?? null;
     if (net.rolle === "spieler") netSend("host", { typ: "hallo", name: myName(), version: KATALOG_FP });
     if (!net.rolle && lockstep) netAbort("Netz beendet.");
   } else if (m.typ === "raeume") {
@@ -394,6 +405,7 @@ function onNet(m) {
 }
 
 function onHostMessage(from, msg) {
+  if (from === "server") { if (lockstep) netAbort("Verbindung zum Arena-Server verloren."); net.rolle = null; net.fehler = "Verbindung zum Arena-Server verloren."; return; }
   const player = net.spieler.find((p) => p.id === from);
   if (msg.typ === "hallo") {
     if (msg.version !== KATALOG_FP) { netSend(from, { typ: "fehler", text: "Andere KI-Nexus-Version (Teile-Katalog). Bitte beide aktualisieren." }); return; }
@@ -415,6 +427,7 @@ function onHostMessage(from, msg) {
 }
 
 function onClientMessage(msg) {
+  if (msg.typ === "weg") { if (lockstep) netAbort("Verbindung zum Host verloren."); net.rolle = null; net.fehler = "Verbindung zum Host verloren."; return; }
   if (msg.typ === "lobby") net.lobby = msg;
   else if (msg.typ === "fehler") net.fehler = String(msg.text ?? "Fehler");
   else if (msg.typ === "start") startNetMatch(msg, false);

@@ -216,6 +216,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _confirmMode = ConfirmModes.Manual;
     [ObservableProperty] private bool _desktopSafeguards = true;
 
+    /// <summary>Arena-Server fürs Internet (A4), eine Adresse pro Zeile.</summary>
+    [ObservableProperty] private string _arenaServers = "";
+
     public IReadOnlyList<SettingChoice> ConfirmModeChoices { get; } =
     [
         new(ConfirmModes.Manual, "Manuell: vor jeder Aktion fragen (Standard)"),
@@ -626,6 +629,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         CodeAskBeforeRun = settings.Tools.CodeAskBeforeRun;
         DesktopSafeguards = settings.Tools.DesktopSafeguards;
+        ArenaServers = string.Join(Environment.NewLine, settings.Arena.RelayServers);
         ConfirmMode = ConfirmModeChoices.FirstOrDefault(c => c.Value == settings.Tools.ConfirmMode)?.Value ?? ConfirmModes.Manual;
         CodeTimeout = CodeTimeoutChoices.FirstOrDefault(c => c.Value == ToText(settings.Tools.CodeTimeoutSeconds))?.Value ?? "60";
         McpServers.Clear();
@@ -682,6 +686,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.Tools.CodeAskBeforeRun = CodeAskBeforeRun;
         settings.Tools.ConfirmMode = ConfirmMode;
         settings.Tools.DesktopSafeguards = DesktopSafeguards;
+        settings.Arena.RelayServers = [.. ArenaServers.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         settings.Tools.CodeTimeoutSeconds = int.Parse(CodeTimeout.Length == 0 ? "60" : CodeTimeout, CultureInfo.InvariantCulture);
         settings.Tools.MaxSteps = int.Parse(ToolMaxSteps.Length == 0 ? "8" : ToolMaxSteps, CultureInfo.InvariantCulture);
         settings.Tools.SearchProvider = "duckduckgo";

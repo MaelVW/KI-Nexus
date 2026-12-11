@@ -29,6 +29,14 @@ public sealed class AppSettings
     public WindowSettings Window { get; set; } = new();
     public ToolSettings Tools { get; set; } = new();
     public TrainingSettings Training { get; set; } = new();
+    public ArenaSettings Arena { get; set; } = new();
+}
+
+/// <summary>Arena (Bauplan A4): Vermittlungsserver fürs Internet-Spiel, der Reihe nach probiert (z.B. Cloudflare Worker, dann eigener Server).</summary>
+public sealed class ArenaSettings
+{
+    /// <summary>Adressen wie https://kinexus-arena.name.workers.dev oder http://unraid:8080. Leer = nur Heimnetz.</summary>
+    public List<string> RelayServers { get; set; } = [];
 }
 
 /// <summary>Tools im Chat (Bauplan W1).</summary>

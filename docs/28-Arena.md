@@ -1,4 +1,4 @@
-# Arena (Bauplan A0 bis A3)
+# Arena (Bauplan A0 bis A4)
 
 Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
@@ -31,6 +31,12 @@ Pro Bot der Knopf **Steuerung**: **Regeln** (die eigenen Regeln), **KI-Taktik (l
 - **Ports:** UDP 47820 (Räume melden), TCP 47821 (Spiel). Windows (oder simplewall) fragt beim ersten Mal: für das private Netz erlauben.
 - **Ablauf:** `ArenaNetwork` (C#) leitet nur weiter. `net.js`: Der Host plant jede Eingabe 8 Ticks in die Zukunft und schickt alle 3 Ticks den Takt mit den Eingaben; ein Spieler rechnet nie über den Takt hinaus. Der Host bleibt höchstens 30 Ticks vor dem langsamsten Spieler. Jede Sekunde schickt jeder Spieler seine Prüfsumme; weicht sie ab, ist der Kampf ungültig.
 - **Ohne zweiten PC testen:** Raum in KI-Nexus eröffnen, dann `node scripts\arena-testgast.mjs 127.0.0.1 47821 2` (spielt mit Vorlage 2 ohne Bild mit und zeigt das Ergebnis mit Prüfsumme).
+
+## Internet (A4)
+
+- **Server eintragen:** Einstellungen → Tools im Chat → **Arena: Server fürs Internet-Spiel** (eine Adresse pro Zeile: zuerst Cloudflare Worker, dann eigener Server). Alle Spieler brauchen dieselben Einträge.
+- **Im Internet eröffnen** → Raum-Code (z.B. `DF8ZVE`) an die Freunde schicken. Sie geben ihn bei **Mit Code beitreten** ein. Danach wie im Heimnetz.
+- Server aufsetzen (Cloudflare und Unraid): [server/arena-relay/README.md](../server/arena-relay/README.md). Gleiches Protokoll wie im Heimnetz, nur per WebSocket (`ArenaNetwork.RelayAsync`).
 
 ## Aufbau
 
