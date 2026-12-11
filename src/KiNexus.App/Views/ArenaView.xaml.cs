@@ -62,7 +62,7 @@ public partial class ArenaView : UserControl
                     return;
                 }
 
-                await vm.HandleAsync(message, reply => Dispatcher.BeginInvoke(() => core.PostWebMessageAsJson(reply.ToJsonString())));
+                await vm.HandleAsync(message, reply => Dispatcher.BeginInvoke(() => Post(core, reply)));
             };
             Web.Source = new Uri($"https://{Host}/index.html?akzent={Uri.EscapeDataString(AccentHex())}");
         }
@@ -70,6 +70,21 @@ public partial class ArenaView : UserControl
                                        or System.Runtime.InteropServices.COMException)
         {
             Status.Text = $"Die Arena konnte nicht starten: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Antwort an die Seite. Kommt sie erst, wenn die Arena schon zu ist (z.B. eine KI-Taktik beim Schliessen der App), wird sie verworfen.
+    /// </summary>
+    private static void Post(CoreWebView2 core, System.Text.Json.Nodes.JsonObject reply)
+    {
+        try
+        {
+            core.PostWebMessageAsJson(reply.ToJsonString());
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException)
+        {
+            // Seite oder WebView2 schon geschlossen: niemand wartet mehr auf die Antwort.
         }
     }
 
