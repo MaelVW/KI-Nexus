@@ -20,7 +20,9 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-`wrangler` wird dabei von npm geholt (einmalig, einige MB). Am Ende steht die Adresse, z.B. `https://kinexus-arena.<dein-name>.workers.dev`.
+`wrangler` wird dabei von npm geholt (einmalig, einige MB). Am Ende steht die Adresse `https://battlebot-fight.<subdomain>.workers.dev`.
+Maels Worker: `https://battlebot-fight.kinexus-arena-relay.workers.dev` (11.12.2026). Neues Hochladen nach Änderungen: wieder `npx wrangler deploy`.
+Die Subdomain (Teil vor `.workers.dev`) ändert man im Cloudflare-Dashboard unter Workers & Pages → Einstellungen; danach die Adresse in KI-Nexus anpassen.
 Prüfen: Die Adresse im Browser öffnen, es erscheint „KI-Nexus Arena-Server läuft.“
 
 ## Docker auf Unraid

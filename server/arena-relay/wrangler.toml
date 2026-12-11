@@ -1,5 +1,5 @@
 # Cloudflare Worker für die KI-Nexus-Arena. Hochladen: npx wrangler deploy (siehe README.md).
-name = "kinexus-arena"
+name = "battlebot-fight"
 main = "worker.js"
 compatibility_date = "2025-09-01"
 
