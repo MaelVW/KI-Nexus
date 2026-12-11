@@ -4,7 +4,11 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
-## [Unveröffentlicht]
+## [1.22.0] – 2026-12-11 – Arena: neue Waffen und Modelle, Gefahren, Kameras, Sound, Replays
+
+### Wichtig für Mitspieler
+- Neuer Teile-Katalog: Netzspiel nur, wenn alle 1.22.0 haben.
+
 
 ### Neu
 - **Arena (A6): Feinschliff.** Gefahren: zwei Bodensägen fahren alle 20 s für 4 s aus (ab Sekunde 10), ein Arena-Hammer an der Bande schlägt zu, wenn ein Bot in seinem Feld steht (beides nach festem Zeitplan, im Netz gleich). Kameras: Übersicht, Verfolger (hinter deinem Bot), Frei, Kino (Taste C). Sound direkt im Browser erzeugt: Motoren nach Tempo, Treffer, Hammer, Säge, Flammen, Grube, Jubel beim K.O.; Lautstärke-Regler. Replays: nach dem Kampf speichern (`data\arena\replays`), Liste, abspielen, „Importieren“ für Dateien von Freunden, Ordner öffnen. Zuschauen im Netzspiel ohne eigenen Bot. Getestet: Determinismus, in der App Replay gespeichert und gleich abgespielt (Prüfsumme 46c59704), Zuschauer per Test-Gast im Heimnetz identisch (715b8b4a), Kameras im Vorschau-Browser. Sound nur ohne Fehler geprüft, nicht angehört.
