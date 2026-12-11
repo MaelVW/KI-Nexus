@@ -20,6 +20,14 @@ irm https://raw.githubusercontent.com/MaelVW/KI-Nexus/main/scripts/install.ps1 |
 ```
 
 Er lädt die neueste freigegebene Version nach `%USERPROFILE%\KI-Nexus`, richtet llama.cpp und uv selbst ein, baut die App und startet sie. Für einen anderen oder schon bestehenden Ordner: siehe `docs/12-Updates.md`.
+
+**Kein Platz auf C:?** Dann auf eine andere Festplatte installieren, z.B. `D:`:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/MaelVW/KI-Nexus/main/scripts/install.ps1))) -Path "D:\KI-Nexus"
+```
+
+Modelle, Python-Umgebungen und Daten liegen dann alle auf `D:`. Die Zwischenspeicher für Python-Pakete (uv) und NuGet legt der Installer daneben nach `D:\KI-Nexus-Cache` (Umgebungsvariablen `UV_CACHE_DIR`, `NUGET_PACKAGES`, nur wenn sie noch nicht gesetzt sind). Auf C: bleibt nur das .NET SDK (etwa 1 GB).
 **Selbst installieren musst du nur das .NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`).
 **Fehlercode?** Geht etwas schief, zeigt eine Windows-Meldung einen Code wie `KN-101`. Was er bedeutet und wie du es behebst: [docs/13-Fehlercodes.md](docs/13-Fehlercodes.md).
 **KI-Assistenten (LLMs)**, die KI-Nexus für jemanden installieren: [docs/14-LLM-Installation.md](docs/14-LLM-Installation.md).

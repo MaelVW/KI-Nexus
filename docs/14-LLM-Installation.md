@@ -69,7 +69,7 @@ Ein erstes Sprachmodell lädt der Benutzer in der App: Tab **Create-Hub** → Hu
 |---|---|---|
 | 100 / 101 | .NET 10 SDK fehlt | Schritt 1 |
 | 102 | Build fehlgeschlagen | `data\logs\build.log` lesen |
-| 104 | unter 3 GB frei | anderes Laufwerk mit `-Path` |
+| 104 | unter 3 GB frei | anderes Laufwerk mit `-Path` (dann kommen auch die uv- und NuGet-Caches dorthin, Ordner `KI-Nexus-Cache` daneben) |
 | 200–202 | GitHub/Download | Internet prüfen, wiederholen |
 | 204 | App läuft noch | `KI-Nexus.exe` schliessen |
 | 300–302 | llama.cpp | wiederholen; 302: `winget install Microsoft.VCRedist.2015+.x64` |

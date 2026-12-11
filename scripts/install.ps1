@@ -20,6 +20,7 @@
        und deine KIs in kis\ (neue Beispiel-KIs kommen dazu, bestehende werden nie ueberschrieben).
     4. Legt bei einer neuen Installation die Verknuepfung "KI-Nexus" auf dem Desktop an.
     5. Richtet llama.cpp und uv ein (scripts\einrichten.ps1) und startet Start-KI-Nexus.bat: Es baut die App und startet sie.
+    Liegt der Ordner nicht auf dem Windows-Laufwerk, kommen die Caches von uv und NuGet daneben (Ordner KI-Nexus-Cache).
 
     Selbst installieren muss man nur das .NET 10 SDK. Fehlt es oder geht etwas schief, zeigt eine
     Windows-Meldung den Fehlercode (KN-xxx). Liste mit Loesungen: docs/13-Fehlercodes.md.
@@ -28,6 +29,8 @@
 
 .PARAMETER Path
     Wohin KI-Nexus kommt. Standard: %USERPROFILE%\KI-Nexus. Beim Update der Ordner der App.
+    Andere Festplatte (ohne Parameter geht "irm | iex" nicht):
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/MaelVW/KI-Nexus/main/scripts/install.ps1))) -Path "D:\KI-Nexus"
 .PARAMETER Tag
     Eine bestimmte Version, z.B. v1.12.0. Standard: die neueste.
 .PARAMETER WaitForPid
@@ -144,6 +147,27 @@ try {
 catch { $freeGb = 999 }
 if ($freeGb -lt 3) {
     Stop-KnInstall "KN-104" ("Auf {0} sind nur noch {1:N1} GB frei, noetig sind mindestens 3 GB." -f $drive, $freeGb)
+}
+
+# Caches auf dasselbe Laufwerk wie KI-Nexus, wenn das nicht das Windows-Laufwerk ist (z.B. C: ist voll):
+# Python-Pakete (uv, mit PyTorch mehrere GB) und NuGet. Nur wenn der Benutzer sie nicht schon selbst gesetzt hat.
+# Gilt dauerhaft fuer diesen Windows-Benutzer (Umgebungsvariablen UV_CACHE_DIR und NUGET_PACKAGES).
+$systemDrive = [IO.Path]::GetPathRoot($env:SystemRoot)
+if ($drive -and -not $drive.Equals($systemDrive, [StringComparison]::OrdinalIgnoreCase)) {
+    $parent = Split-Path $Path -Parent
+    if ([string]::IsNullOrWhiteSpace($parent)) { $parent = $Path }
+    $cacheRoot = Join-Path $parent "KI-Nexus-Cache"
+    foreach ($pair in @(@("UV_CACHE_DIR", "uv"), @("NUGET_PACKAGES", "nuget"))) {
+        $name = $pair[0]
+        $value = [Environment]::GetEnvironmentVariable($name, "User")
+        if ([string]::IsNullOrWhiteSpace($value)) {
+            $value = Join-Path $cacheRoot $pair[1]
+            New-Item -ItemType Directory -Force -Path $value | Out-Null
+            [Environment]::SetEnvironmentVariable($name, $value, "User")
+            Write-Host "Cache $name -> $value (nicht auf $systemDrive)"
+        }
+        Set-Item -Path "Env:$name" -Value $value
+    }
 }
 
 $current = $null

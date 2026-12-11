@@ -4,6 +4,11 @@ Alle wichtigen Änderungen an KI-Nexus stehen hier.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 Version 1.0.0 = Meilensteine M0 bis M4.
 
+## [Unveröffentlicht]
+
+### Neu
+- **Installieren auf eine andere Festplatte:** Mit `-Path "D:\KI-Nexus"` legt der Installer jetzt auch die Zwischenspeicher für Python-Pakete (uv, mit PyTorch mehrere GB) und NuGet auf dieses Laufwerk (`D:\KI-Nexus-Cache`), wenn es nicht das Windows-Laufwerk ist und die Variablen noch nicht gesetzt sind. Befehl dafür im README. Getestet: Syntax und Logik (mit Prozess-Variablen), nicht eine ganze Installation auf einem zweiten Laufwerk.
+
 ## [1.21.0] – 2026-12-11 – Arena: KI-Taktik, Heimnetz, Internet, Rangliste
 
 ### Wichtig für Mitspieler
