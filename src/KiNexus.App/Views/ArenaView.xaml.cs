@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -53,6 +54,16 @@ public partial class ArenaView : UserControl
             };
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.NavigationCompleted += (_, _) => Status.Visibility = Visibility.Collapsed;
+            // Nachrichten der Seite (KI-Liste, Bot bauen lassen). Antworten gehen auf dem UI-Thread zurück.
+            core.WebMessageReceived += async (_, e) =>
+            {
+                if (JsonNode.Parse(e.WebMessageAsJson) is not JsonObject message)
+                {
+                    return;
+                }
+
+                await vm.HandleAsync(message, reply => Dispatcher.BeginInvoke(() => core.PostWebMessageAsJson(reply.ToJsonString())));
+            };
             Web.Source = new Uri($"https://{Host}/index.html?akzent={Uri.EscapeDataString(AccentHex())}");
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException

@@ -7,6 +7,12 @@ export const TICK_RATE = 60;
 export const MAX_SECONDS = 120;
 export const ARENA_RADIUS = 9.0;
 const UPSIDE_DOWN_TICKS = 5 * TICK_RATE;
+/** Wer so lange nicht fahren kann (z.B. hochkant an der Bande), verliert („bewegungsunfähig“, wie bei Robot Wars). */
+const STUCK_TICKS = 8 * TICK_RATE;
+/** Grube in der Mitte (A1): quadratisch, öffnet sich nach einer Minute. Wer hineinfällt, verliert. */
+export const PIT_HALF = 1.5;
+export const PIT_OPEN_TICK = 60 * TICK_RATE;
+const PIT_DEPTH = 3;
 
 /** Kleiner, schneller Zufall mit Seed (mulberry32). Nie Math.random im Kampf. */
 export function rng(seed) {
@@ -61,13 +67,25 @@ export class Match {
     this.world.timestep = 1 / TICK_RATE;
     this.buildArena();
     const count = specs.length;
-    this.bots = specs.map((spec, i) => this.spawn(spec, i, count));
+    this.bots = specs.map((spec, i) => this.spawn({ ...spec, id: spec.id || `bot${i + 1}` }, i, count));
   }
 
   buildArena() {
     const R = this.R;
     const ground = this.world.createRigidBody(R.RigidBodyDesc.fixed());
-    this.world.createCollider(R.ColliderDesc.cuboid(30, 0.5, 30).setTranslation(0, -0.5, 0).setFriction(0.8), ground);
+    // Boden mit quadratischem Loch für die Grube: vier Platten rundherum, der Deckel ist ein eigener Körper.
+    const P = PIT_HALF, S = 30;
+    const plate = (hx, hz, x, z) => this.world.createCollider(R.ColliderDesc.cuboid(hx, 0.5, hz).setTranslation(x, -0.5, z).setFriction(0.8), ground);
+    plate((S - P) / 2, S, -(S + P) / 2, 0);
+    plate((S - P) / 2, S, (S + P) / 2, 0);
+    plate(P, (S - P) / 2, 0, -(S + P) / 2);
+    plate(P, (S - P) / 2, 0, (S + P) / 2);
+    this.world.createCollider(R.ColliderDesc.cuboid(P, 0.5, P).setTranslation(0, -PIT_DEPTH - 0.5, 0).setFriction(0.8), ground);
+    for (const [hx, hz, x, z] of [[0.05, P, -P - 0.05, 0], [0.05, P, P + 0.05, 0], [P, 0.05, 0, -P - 0.05], [P, 0.05, 0, P + 0.05]]) {
+      this.world.createCollider(R.ColliderDesc.cuboid(hx, PIT_DEPTH / 2, hz).setTranslation(x, -PIT_DEPTH / 2, z), ground);
+    }
+    this.pitCover = this.world.createCollider(R.ColliderDesc.cuboid(P, 0.5, P).setTranslation(0, -0.5, 0).setFriction(0.8), ground);
+    this.pitOpen = false;
     const segments = 64;
     const half = (Math.PI * (ARENA_RADIUS + 0.2)) / segments + 0.05;
     for (let i = 0; i < segments; i++) {
@@ -116,15 +134,15 @@ export class Match {
     let sensorDesc;
     if (w.art === "drehbalken") {
       sensorDesc = R.ColliderDesc.cylinder(0.1, w.radius).setTranslation(0, w.hoehe, 0);
-    } else {
+    } else if (w.art !== "keine") {
       sensorDesc = R.ColliderDesc.cuboid(w.reichweite / 2, 0.25, hull.breite / 2).setTranslation(hull.laenge / 2 - w.reichweite / 2 + 0.15, 0.35, 0);
     }
-    const sensor = this.world.createCollider(sensorDesc.setSensor(true).setMass(0), body);
+    const sensor = sensorDesc ? this.world.createCollider(sensorDesc.setSensor(true).setMass(0), body) : null;
     return {
       spec, body, chassis, sensor,
       hp: spec.leben, maxHp: spec.leben,
       energy: 1, cooldown: 0, flip: 0, spin: 0,
-      upsideDown: 0, out: false, reason: null,
+      upsideDown: 0, stuck: 0, righting: 0, out: false, reason: null,
       throttle: 0, turn: 0,
     };
   }
@@ -151,7 +169,7 @@ export class Match {
     }
     const r = Math.hypot(p.x, p.z);
     const angleToCenter = r < 0.01 ? 0 : wrap(Math.atan2(p.z, -p.x) - heading);
-    return { p, fwd, up, heading, target, distance: best, angleToEnemy, angleToCenter, radius: r };
+    return { p, fwd, up, heading, target, distance: best, angleToEnemy, angleToCenter, radius: r, nearPit: this.pitOpen && r < PIT_HALF + 1.3 };
   }
 
   /** Regeln aus bots.json: die erste passende gilt. */
@@ -163,11 +181,15 @@ export class Match {
       if (c.waffeBereit !== undefined && c.waffeBereit !== ready) continue;
       if (c.nahAnWand !== undefined && c.nahAnWand !== v.radius > ARENA_RADIUS - 1.6) continue;
       if (c.lebenUnter !== undefined && !(bot.hp / bot.maxHp < c.lebenUnter)) continue;
+      if (c.grubeOffen !== undefined && c.grubeOffen !== this.pitOpen) continue;
+      if (c.nahAnGrube !== undefined && c.nahAnGrube !== v.nearPit) continue;
+      if (c.aufDemRuecken !== undefined && c.aufDemRuecken !== v.up.y < -0.3) continue;
       const d = rule.dann;
       let aim = 0;
       if (d.drehen === "zumGegner") aim = v.angleToEnemy;
       else if (d.drehen === "zurMitte") aim = v.angleToCenter;
       else if (d.drehen === "weg") aim = wrap(v.angleToEnemy + Math.PI);
+      else if (d.drehen === "vonGrubeWeg") aim = wrap(v.angleToCenter + Math.PI);
       else if (typeof d.drehen === "number") aim = d.drehen;
       let throttle = clamp(d.fahren ?? 0, -1, 1);
       if (Math.abs(aim) > 1.0 && throttle > 0) throttle *= 0.35;
@@ -181,6 +203,11 @@ export class Match {
   step() {
     if (this.over) return;
     const dt = 1 / TICK_RATE;
+    if (!this.pitOpen && this.tick >= PIT_OPEN_TICK) {
+      this.world.removeCollider(this.pitCover, true);
+      this.pitOpen = true;
+      this.events.push({ tick: this.tick, art: "grube" });
+    }
     for (const bot of this.bots) {
       if (bot.reason) continue;
       const v = this.view(bot);
@@ -193,7 +220,7 @@ export class Match {
       if (grounded) {
         const vel = bot.body.linvel();
         const forwardSpeed = vel.x * v.fwd.x + vel.z * v.fwd.z;
-        const accel = clamp(ctrl.throttle * s.tempo - forwardSpeed, -s.tempo, s.tempo) * 0.12;
+        const accel = clamp(ctrl.throttle * s.tempo - forwardSpeed, -s.tempo, s.tempo) * 0.12 * (s.schub ?? 1);
         // Seitliches Rutschen bremsen (Reifen greifen).
         const side = { x: -v.fwd.z, z: v.fwd.x };
         const sideSpeed = vel.x * side.x + vel.z * side.z;
@@ -206,16 +233,29 @@ export class Match {
         bot.body.setAngvel({ x: av.x, y: av.y + (ctrl.turn * s.drehen - av.y) * 0.25, z: av.z }, true);
       }
       // Waffe aufladen und auslösen
-      bot.energy = Math.min(1, bot.energy + dt / s.waffe.aufladen);
+      bot.energy = s.waffe.art === "keine" ? 0 : Math.min(1, bot.energy + (dt * (s.laden ?? 1)) / s.waffe.aufladen);
       bot.cooldown = Math.max(0, bot.cooldown - dt);
       bot.flip = Math.max(0, bot.flip - dt * 4);
       bot.spin = s.waffe.art === "drehbalken" ? bot.energy : 0;
-      for (const enemy of this.bots) {
-        if (enemy === bot || enemy.reason) continue;
-        if (this.world.intersectionPair(bot.sensor, enemy.chassis)) this.hit(bot, enemy, v);
+      if (bot.sensor) {
+        for (const enemy of this.bots) {
+          if (enemy === bot || enemy.reason) continue;
+          if (this.world.intersectionPair(bot.sensor, enemy.chassis)) this.hit(bot, enemy, v);
+        }
+      }
+      // Aufrichter: nach einer Dreiviertelsekunde auf dem Rücken zurückdrehen (dann 3 s Pause).
+      bot.righting = Math.max(0, bot.righting - dt);
+      bot.stuck = grounded ? 0 : bot.stuck + 1;
+      if (s.aufrichter && bot.stuck > 45 && bot.righting <= 0) {
+        bot.body.applyImpulse({ x: 0, y: 3.5 * s.masse, z: 0 }, true);
+        bot.body.applyTorqueImpulse({ x: v.fwd.x * s.masse * 1.4, y: 0, z: v.fwd.z * s.masse * 1.4 }, true);
+        bot.righting = 3;
+        bot.flip = 1;
+        this.events.push({ tick: this.tick, art: "aufrichten", an: s.id });
       }
       // Rückenlage
       bot.upsideDown = v.up.y < -0.3 && !s.invertierbar ? bot.upsideDown + 1 : 0;
+      if (s.invertierbar && v.up.y < -0.3) bot.upsideDown = 0;
     }
     this.world.step();
     this.tick++;
@@ -239,19 +279,32 @@ export class Match {
       bot.body.applyImpulse({ x: -dir.x * w.wucht * 0.35 * power * bot.spec.masse, y: 0, z: -dir.z * w.wucht * 0.35 * power * bot.spec.masse }, true);
       bot.energy = 0;
       this.events.push({ tick: this.tick, art: "treffer", von: bot.spec.id, an: enemy.spec.id, staerke: power });
+    } else if (w.art === "hammer") {
+      if (bot.cooldown > 0) return;
+      this.damage(enemy, w.schaden, bot);
+      enemy.body.applyImpulse({ x: v.fwd.x * w.wucht * m, y: -1.5 * m, z: v.fwd.z * w.wucht * m }, true);
+      bot.cooldown = w.aufladen / (bot.spec.laden ?? 1);
+      bot.flip = 1;
+      this.events.push({ tick: this.tick, art: "hammer", von: bot.spec.id, an: enemy.spec.id, staerke: 1 });
+    } else if (w.art === "saege") {
+      if (bot.cooldown > 0) return;
+      this.damage(enemy, w.schaden, bot);
+      enemy.body.applyImpulse({ x: dir.x * w.wucht * m, y: 0.3 * m, z: dir.z * w.wucht * m }, true);
+      bot.cooldown = w.aufladen / (bot.spec.laden ?? 1);
+      this.events.push({ tick: this.tick, art: "saege", von: bot.spec.id, an: enemy.spec.id, staerke: 0.3 });
     } else {
       if (bot.cooldown > 0) return;
       this.damage(enemy, w.schaden, bot);
       enemy.body.applyImpulse({ x: v.fwd.x * 1.5 * m, y: w.wucht * m, z: v.fwd.z * 1.5 * m }, true);
       enemy.body.applyTorqueImpulse({ x: -v.fwd.z * m * 1.2, y: 0, z: v.fwd.x * m * 1.2 }, true);
-      bot.cooldown = w.aufladen;
+      bot.cooldown = w.aufladen / (bot.spec.laden ?? 1);
       bot.flip = 1;
       this.events.push({ tick: this.tick, art: "flip", von: bot.spec.id, an: enemy.spec.id, staerke: 1 });
     }
   }
 
   damage(bot, amount, by) {
-    bot.hp = Math.max(0, bot.hp - Math.round(amount));
+    bot.hp = Math.max(0, bot.hp - Math.round(amount * (1 - (bot.spec.schutz ?? 0))));
     if (bot.hp === 0 && !bot.reason) {
       bot.reason = "kaputt";
       this.events.push({ tick: this.tick, art: "ko", an: bot.spec.id, von: by.spec.id });
@@ -262,8 +315,10 @@ export class Match {
     for (const bot of this.bots) {
       if (bot.reason) continue;
       const p = bot.body.translation();
-      if (Math.hypot(p.x, p.z) > ARENA_RADIUS + 0.6 || p.y < -2) bot.reason = "aus der Arena";
+      if (p.y < -0.5 && Math.abs(p.x) < PIT_HALF + 0.2 && Math.abs(p.z) < PIT_HALF + 0.2) bot.reason = "in der Grube";
+      else if (Math.hypot(p.x, p.z) > ARENA_RADIUS + 0.6 || p.y < -2) bot.reason = "aus der Arena";
       else if (bot.upsideDown > UPSIDE_DOWN_TICKS) bot.reason = "auf dem Rücken";
+      else if (bot.stuck > STUCK_TICKS) bot.reason = "bewegungsunfähig";
     }
     const alive = this.bots.filter((b) => !b.reason);
     if (alive.length <= 1) {
@@ -306,6 +361,11 @@ export class Match {
       p: b.body.translation(), q: b.body.rotation(),
       hp: b.hp, maxHp: b.maxHp, energy: b.energy, spin: b.spin, flip: b.flip, reason: b.reason,
     }));
+  }
+
+  /** Sekunden bis die Grube aufgeht (0 = offen). */
+  get pitCountdown() {
+    return Math.max(0, (PIT_OPEN_TICK - this.tick) / TICK_RATE);
   }
 
   free() {

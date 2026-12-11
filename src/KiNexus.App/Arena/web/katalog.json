@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "budget": 100,
+  "maxMasse": 60,
+  "maxRegeln": 8,
+  "rumpf": [
+    { "id": "leicht", "name": "Leichter Rumpf", "form": "quader", "laenge": 0.9, "breite": 0.7, "hoehe": 0.28, "masse": 14, "leben": 80, "punkte": 10, "invertierbar": true, "info": "Klein und leicht, wenig Leben." },
+    { "id": "mittel", "name": "Mittlerer Rumpf", "form": "quader", "laenge": 1.0, "breite": 0.8, "hoehe": 0.3, "masse": 20, "leben": 100, "punkte": 18, "invertierbar": true, "info": "Ausgewogen. Fährt auch auf dem Rücken." },
+    { "id": "schwer", "name": "Schwerer Rumpf", "form": "quader", "laenge": 1.1, "breite": 0.9, "hoehe": 0.34, "masse": 28, "leben": 130, "punkte": 28, "invertierbar": true, "info": "Viel Leben, schwer zu schieben." },
+    { "id": "keil", "name": "Keil-Rumpf", "form": "keil", "laenge": 1.1, "breite": 0.85, "hoehe": 0.35, "masse": 22, "leben": 100, "punkte": 22, "invertierbar": false, "info": "Flache Front schiebt Gegner hoch. Auf dem Rücken hilflos ohne Aufrichter." }
+  ],
+  "antrieb": [
+    { "id": "einfach", "name": "Einfacher Antrieb", "tempo": 3.5, "drehen": 3.0, "schub": 1.0, "masse": 5, "punkte": 6, "info": "Langsam, billig." },
+    { "id": "schnell", "name": "Schneller Antrieb", "tempo": 5.5, "drehen": 4.6, "schub": 1.0, "masse": 6, "punkte": 18, "info": "Schnell und wendig." },
+    { "id": "stark", "name": "Starker Antrieb", "tempo": 4.0, "drehen": 3.4, "schub": 1.7, "masse": 9, "punkte": 18, "info": "Schiebt kräftig (gut gegen die Wand oder in die Grube)." }
+  ],
+  "waffe": [
+    { "id": "keine", "name": "Keine Waffe", "art": "keine", "masse": 0, "punkte": 0, "info": "Nur rammen und schieben." },
+    { "id": "drehbalken", "name": "Drehbalken", "art": "drehbalken", "radius": 0.68, "hoehe": 0.55, "schaden": 22, "wucht": 7, "aufladen": 1.8, "masse": 12, "punkte": 34, "info": "Grosser Schaden und Rückstoss, danach Aufladen." },
+    { "id": "flipper", "name": "Flipper", "art": "flipper", "reichweite": 0.8, "schaden": 9, "wucht": 6.5, "aufladen": 2.2, "masse": 10, "punkte": 28, "info": "Wirft Gegner hoch, oft auf den Rücken oder aus der Arena." },
+    { "id": "hammer", "name": "Hammer", "art": "hammer", "reichweite": 0.9, "schaden": 17, "wucht": 1.5, "aufladen": 1.3, "masse": 9, "punkte": 26, "info": "Schlägt von oben, guter Schaden." },
+    { "id": "saege", "name": "Kreissäge", "art": "saege", "reichweite": 0.55, "schaden": 3, "wucht": 0.4, "aufladen": 0.2, "masse": 7, "punkte": 20, "info": "Wenig Schaden pro Treffer, aber dauernd." }
+  ],
+  "panzerung": [
+    { "id": "keine", "name": "Keine Panzerung", "schutz": 0, "masse": 0, "punkte": 0 },
+    { "id": "leicht", "name": "Leichte Panzerung", "schutz": 0.2, "masse": 6, "punkte": 12, "info": "20 % weniger Schaden." },
+    { "id": "schwer", "name": "Schwere Panzerung", "schutz": 0.4, "masse": 14, "punkte": 24, "info": "40 % weniger Schaden, aber schwer." }
+  ],
+  "batterie": [
+    { "id": "klein", "name": "Kleine Batterie", "laden": 1.0, "masse": 2, "punkte": 3 },
+    { "id": "gross", "name": "Grosse Batterie", "laden": 1.4, "masse": 5, "punkte": 12, "info": "Waffe lädt 40 % schneller." }
+  ],
+  "aufrichter": [
+    { "id": "nein", "name": "Kein Aufrichter", "masse": 0, "punkte": 0 },
+    { "id": "ja", "name": "Aufrichter", "masse": 3, "punkte": 8, "info": "Dreht den Bot zurück, wenn er auf dem Rücken liegt." }
+  ],
+  "frei": { "laenge": [0.7, 1.4], "breite": [0.6, 1.1], "hoehe": [0.2, 0.45], "keilwinkel": [10, 40] },
+  "bedingungen": ["gegnerDistanz", "waffeBereit", "nahAnWand", "lebenUnter", "grubeOffen", "nahAnGrube", "aufDemRuecken"],
+  "drehen": ["zumGegner", "zurMitte", "weg", "vonGrubeWeg"]
+}

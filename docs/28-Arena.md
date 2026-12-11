@@ -1,6 +1,6 @@
-# Arena (Bauplan A0)
+# Arena (Bauplan A0 und A1)
 
-Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A0: zwei feste Bots kämpfen lokal, deterministisch, mit Replay. Die KI baut noch keine Bots (kommt in A1), Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
+Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A1: Eine KI baut ihren Bot aus einem Teile-Katalog und kämpft lokal gegen einfache Bots oder eine zweite KI. Deterministisch, mit Replay. Netzwerk ab A3. Plan und Entscheide: [Bauplan-Module.md](Bauplan-Module.md#arena-roboterkampf-mit-ki-gebauten-bots--wunsch-von-mael-11122026).
 
 ## Bedienen
 
@@ -9,6 +9,13 @@ Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A0: zwei fest
 - **1× / 2× / 4×:** Tempo der Wiedergabe. Maus: drehen (links ziehen), zoomen (Rad). Die Kamera folgt den Bots.
 - Sieg: Gegner kaputt (Leben 0), aus der Arena geflogen oder 5 s auf dem Rücken (der Kreisel ist invertierbar). Nach 2 Minuten gewinnt, wer mehr Leben übrig hat.
 
+## Vorbereitung (A1)
+
+- **Gleiches Modell:** Alle bauen mit Qwen3 1.7B (`models\qwen3-1.7b`), nur Teile aus dem Katalog. **Frei:** eigene KI, zusätzlich Grösse und Form (`form`).
+- Pro Bot wählt der Knopf der Reihe nach einen **einfachen Bot** (Kreisel, Roter Keil, Schieber, Hammer-Hans, Säger, Zielscheibe) oder die **KI**. Optional ein Wunsch an die KI („schnell mit Flipper“).
+- **Bots bauen:** Jede KI hat 3 Minuten. Sie antwortet als JSON nach einem Schema mit den erlaubten Teilen; `ArenaCatalog` (C#) prüft Budget (100 Punkte), Gewicht (60 kg) und Regeln, bei Fehlern gibt es einen neuen Versuch mit den Fehlern. Schafft sie es nicht, kämpft die Vorlage. Die Seite prüft den Bot nochmals mit `katalog.js`.
+- **Grube:** öffnet sich nach 60 Sekunden, wer hineinfällt, verliert. **Bewegungsunfähig:** 8 Sekunden nicht fahren können (z.B. hochkant an der Bande) verliert auch. Der **Aufrichter** dreht den Bot zurück.
+
 ## Aufbau
 
 | Teil | Datei |
@@ -16,7 +23,8 @@ Tab **Arena**: Roboterkampf in einfachem 3D, wie Robot Wars. Stand A0: zwei fest
 | Tab (WebView2, eigenes Profil in `data\arena\webview`, nur die eigene Seite) | `src/KiNexus.App/Views/ArenaView.xaml(.cs)`, `ViewModels/ArenaViewModel.cs` |
 | Simulation (ohne Bild, läuft auch in Node) | `src/KiNexus.App/Arena/web/sim.js` |
 | Darstellung, Anzeige, Funken, Kamera | `arena.js`, `index.html` |
-| Bots (Masse, Waffe, Verhalten als Regeln) | `bots.json` |
+| Teile-Katalog, Prüfung, Vorlage-Bots | `katalog.json`, `katalog.js`; C#: `src/KiNexus.Core/Arena/ArenaCatalog.cs` |
+| KI-Bauer (3 Minuten, Schema, neue Versuche) | `src/KiNexus.Core/Arena/ArenaBotBuilder.cs`, Brücke `ViewModels/ArenaViewModel.cs` |
 | Modelle (GLB) | `Arena/web/assets/`, gebaut von `scripts/blender/arena_build.py` |
 | Quellen: Texturen und CC0-Modell | `Arena/source/` (mit `QUELLEN.md`) |
 | Bibliotheken | `Arena/web/lib/`: three.js 0.187 (MIT), Rapier 0.21 deterministisch (Apache-2.0) |
@@ -33,6 +41,6 @@ node scripts\arena-pruefen.mjs
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup -P scripts\blender\arena_build.py
 ```
 
-## Bots-Format (A0, wird in A1 zum Katalog)
+## Bauplan-Format (was die KI schickt)
 
-`rumpf` (quader oder keil, Masse in m), `masse` (kg), `leben`, `tempo` (m/s), `drehen` (rad/s), `invertierbar`, `waffe` (`drehbalken`: radius, hoehe, schaden, wucht, aufladen; `flipper`: reichweite, schaden, wucht, aufladen) und `verhalten`: Liste von Regeln `{ "wenn": {…}, "dann": { "fahren": -1..1, "drehen": "zumGegner" | "zurMitte" | "weg" | Zahl } }`. Bedingungen: `gegnerDistanz {min,max}`, `waffeBereit`, `nahAnWand`, `lebenUnter`. Die erste passende Regel gilt. Bots sind nur Daten, nie Code.
+`{ "name", "farbe": "#rrggbb", "rumpf", "antrieb", "waffe", "panzerung", "batterie", "aufrichter", "form"?: {laenge, breite, hoehe, keilwinkel}, "verhalten": [ { "wenn": {…}, "dann": { "fahren": -1..1, "drehen": "zumGegner" | "zurMitte" | "weg" | "vonGrubeWeg" } } ] }`. Teile-IDs stehen in `katalog.json`. Bedingungen: `gegnerDistanz {min,max}`, `waffeBereit`, `nahAnWand`, `lebenUnter`, `grubeOffen`, `nahAnGrube`, `aufDemRuecken`. Höchstens 8 Regeln, die erste passende gilt. Bots sind nur Daten, nie Code.

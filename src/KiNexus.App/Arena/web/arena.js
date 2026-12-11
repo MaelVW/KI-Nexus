@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import RAPIER from "./lib/rapier.mjs";
 import { Match, TICK_RATE, MAX_SECONDS } from "./sim.js";
+import { compile, VORLAGEN, BODEN } from "./katalog.js";
 
 const params = new URLSearchParams(location.search);
 const accent = params.get("akzent");
@@ -59,6 +60,7 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 
+
 // ------------------------------------------------------------------ Laden
 const loader = new GLTFLoader();
 const load = (url) => new Promise((ok, fail) => loader.load(url, ok, undefined, fail));
@@ -68,24 +70,95 @@ const shadows = (root) => root.traverse((o) => { if (o.isMesh) { o.castShadow = 
 const ARENAS = { stahl: "assets/kolosseum.glb", rom: "assets/kolosseum_rom.glb" };
 const arenaCache = {};
 let arenaRoot = null;
+let pitCover = null;
 async function showArena(key) {
   if (!ARENAS[key]) key = "stahl";
   arenaCache[key] ??= await load(ARENAS[key]).then((g) => { shadows(g.scene); return g.scene; });
   if (arenaRoot) scene.remove(arenaRoot);
   arenaRoot = arenaCache[key];
+  pitCover = arenaRoot.getObjectByName("grube_deckel");
+  pitCover?.userData.y0 === undefined && pitCover && (pitCover.userData.y0 = pitCover.position.y);
   scene.add(arenaRoot);
   for (const b of $("arena").querySelectorAll("button")) b.classList.toggle("an", b.dataset.arena === key);
   localStorage.setItem("arena", key);
 }
-const [, specs] = await Promise.all([
+const [, katalog, teileGltf] = await Promise.all([
   RAPIER.init(),
-  fetch("bots.json").then((r) => r.json()),
+  fetch("katalog.json").then((r) => r.json()),
+  load("assets/teile.glb"),
   showArena(params.get("arena") || localStorage.getItem("arena") || "stahl"),
 ]);
 for (const b of $("arena").querySelectorAll("button")) b.onclick = () => showArena(b.dataset.arena);
-const botModels = {};
-for (const spec of specs) botModels[spec.id] = (await load(spec.modell)).scene;
+const teile = teileGltf.scene;
 $("laden").remove();
+
+// ------------------------------------------------------------------ Bots aus Teilen zusammensetzen (nur Optik)
+function part(name) {
+  const node = teile.getObjectByName(name).clone(true);
+  node.position.set(0, 0, 0);
+  node.rotation.set(0, 0, 0);
+  node.scale.set(1, 1, 1);
+  shadows(node);
+  return node;
+}
+
+function buildModel(spec) {
+  const root = new THREE.Group();
+  const r = spec.rumpf;
+  const L = r.laenge, W = r.breite, H = r.hoehe, top = BODEN + H;
+  const body = part(r.form === "keil" ? "rumpf_keil" : "rumpf_quader");
+  body.scale.set(L, H, W);
+  body.position.y = r.form === "keil" ? BODEN : BODEN + H / 2;
+  body.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(spec.farbe); } });
+  root.add(body);
+  for (const [x, z] of [[0.3, 1], [-0.3, 1], [0.3, -1], [-0.3, -1]]) {
+    const wheel = part("rad");
+    wheel.position.set(x * L, 0.15, z * (W / 2 + 0.06));
+    root.add(wheel);
+  }
+  if (spec.teile.panzerung !== "keine") {
+    const t = spec.teile.panzerung === "schwer" ? 0.06 : 0.03;
+    for (const z of [1, -1]) {
+      const plate = part("panzer_platte");
+      plate.scale.set(L * 0.85, H * 0.9, t);
+      plate.position.set(0, BODEN + H * 0.45, z * (W / 2 + 0.14));
+      root.add(plate);
+    }
+  }
+  if (spec.aufrichter) {
+    const arm = part("aufrichter_arm");
+    arm.position.set(-L / 2 + 0.06, top + 0.03, 0);
+    root.add(arm);
+  }
+  const w = spec.waffe;
+  let weapon = null, base = 0;
+  if (w.art === "drehbalken") {
+    weapon = part("waffe_drehbalken");
+    weapon.position.y = w.hoehe;
+  } else if (w.art === "flipper") {
+    weapon = part("waffe_flipper");
+    if (r.form === "keil") {
+      const slope = Math.atan2(H * 0.9, L * 0.95);
+      const x = -L * 0.18;
+      weapon.position.set(x, BODEN + H - (x + L / 2) * Math.tan(slope) + 0.03, 0);
+      base = -slope;
+    } else {
+      weapon.position.set(-0.1, top + 0.02, 0);
+    }
+  } else if (w.art === "hammer") {
+    weapon = part("waffe_hammer");
+    weapon.position.set(-L * 0.15, top + 0.06, 0);
+    base = 1.2;
+  } else if (w.art === "saege") {
+    weapon = part("waffe_saege");
+    weapon.position.set(L / 2 + 0.12, BODEN + H * 0.6, 0);
+  }
+  if (weapon) {
+    weapon.rotation.z = base;
+    root.add(weapon);
+  }
+  return { root, weapon, base };
+}
 
 // ------------------------------------------------------------------ Funken bei Treffern
 const sparks = [];
@@ -111,53 +184,163 @@ function updateSparks(dt) {
   }
 }
 
+// ------------------------------------------------------------------ Vorbereitung: wer baut welchen Bot
+// Ohne KI-Nexus (z.B. im normalen Browser) gibt es nur die Vorlagen.
+const host = window.chrome?.webview ?? null;
+const send = (msg) => host?.postMessage(msg);
+let kis = [];
+let arenaModel = null; // {name, verfuegbar}
+let modus = "gleich";
+const slots = [0, 1].map((i) => ({ i, quelle: "vorlage", vorlage: i, ki: null, wunsch: "", bauplan: VORLAGEN[i], info: "Einfacher Bot (Vorlage)", busy: false }));
+
+function slotSpec(slot, index) {
+  const c = compile(slot.bauplan, katalog, modus);
+  if (c.fehler.length) return null;
+  return { ...c.spec, id: `bot${index + 1}` };
+}
+
+function renderPrep() {
+  const busy = slots.some((s) => s.busy);
+  $("modus").querySelectorAll("button").forEach((b) => { b.classList.toggle("an", b.dataset.modus === modus); b.disabled = busy; });
+  $("slots").innerHTML = slots.map((s) => {
+    const c = compile(s.bauplan, katalog, modus);
+    const quelle = s.quelle === "vorlage" ? `Einfacher Bot: ${VORLAGEN[s.vorlage].name} ▸` : modus === "gleich" ? `KI: ${arenaModel?.name ?? "Arena-Modell"}` : `KI: ${kis.find((k) => k.id === s.ki)?.name ?? "wählen"}`;
+    const teile = c.spec ? `${c.spec.teile.rumpf} · ${c.spec.teile.antrieb} · ${c.spec.teile.waffe} · Panzer ${c.spec.teile.panzerung} · ${c.punkte} P · ${c.masse} kg` : c.fehler.join(" ");
+    return `<div class="slot">
+      <div class="kopf"><b style="color:${c.spec?.farbe ?? "#888"}">${s.bauplan?.name ?? "?"}</b><span>Bot ${s.i + 1}</span></div>
+      <button data-quelle="${s.i}" ${busy ? "disabled" : ""} title="Klick wechselt: einfache Bots, dann KI">${quelle}</button>
+      ${s.quelle === "ki" ? `<input data-wunsch="${s.i}" placeholder="Wunsch an die KI (optional), z.B. schnell mit Flipper" value="${s.wunsch.replace(/"/g, "&quot;")}" ${busy ? "disabled" : ""}>` : ""}
+      <div class="teile">${teile}</div>
+      <div class="status" id="status_${s.i}">${s.info}</div>
+    </div>`;
+  }).join("");
+  $("slots").querySelectorAll("[data-quelle]").forEach((b) => b.onclick = () => cycleSource(slots[Number(b.dataset.quelle)]));
+  $("slots").querySelectorAll("[data-wunsch]").forEach((inp) => inp.oninput = () => { slots[Number(inp.dataset.wunsch)].wunsch = inp.value; });
+  const anyKi = slots.some((s) => s.quelle === "ki");
+  $("bauen").style.display = anyKi ? "" : "none";
+  $("bauen").disabled = busy;
+  $("start").disabled = busy || running;
+  $("abbrechen").style.display = busy ? "" : "none";
+}
+
+function cycleSource(slot) {
+  // Reihenfolge: alle einfachen Bots, dann die KI (gleiches Modell) bzw. jede eigene KI (frei), dann wieder von vorne.
+  // Ohne KI-Nexus (normaler Browser) nur die einfachen Bots.
+  const choices = [
+    ...VORLAGEN.map((_, k) => ({ quelle: "vorlage", vorlage: k })),
+    ...(!host ? [] : modus === "gleich" ? [{ quelle: "ki", ki: "arena" }] : kis.map((k) => ({ quelle: "ki", ki: k.id }))),
+  ];
+  const current = choices.findIndex((c) => c.quelle === slot.quelle && (c.quelle === "vorlage" ? c.vorlage === slot.vorlage : c.ki === slot.ki));
+  Object.assign(slot, choices[(current + 1) % choices.length]);
+  if (slot.quelle === "vorlage") { slot.bauplan = VORLAGEN[slot.vorlage]; slot.info = "Einfacher Bot (Vorlage)"; }
+  else { slot.bauplan = VORLAGEN[slot.vorlage]; slot.info = "Noch nicht gebaut: „Bots bauen“ drücken. Bis dahin kämpft die Vorlage."; }
+  renderPrep();
+  newMatch(seed);
+}
+
+$("modus").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  modus = b.dataset.modus;
+  for (const s of slots) if (s.quelle === "ki") { s.bauplan = VORLAGEN[s.vorlage]; s.info = "Noch nicht gebaut: „Bots bauen“ drücken."; s.ki = modus === "frei" ? (kis[0]?.id ?? null) : "arena"; }
+  renderPrep();
+  newMatch(seed);
+});
+
+let buildQueue = [];
+$("bauen").onclick = () => {
+  buildQueue = slots.filter((s) => s.quelle === "ki");
+  nextBuild();
+};
+$("abbrechen").onclick = () => { buildQueue = []; send({ typ: "abbrechen" }); };
+
+function nextBuild() {
+  const slot = buildQueue.shift();
+  if (!slot) { renderPrep(); newMatch(seed); return; }
+  slot.busy = true;
+  slot.info = "Startet …";
+  renderPrep();
+  const gegner = slots[1 - slot.i];
+  send({ typ: "bauen", slot: slot.i, ki: modus === "gleich" ? "arena" : slot.ki, modus, wunsch: slot.wunsch, gegner: gegner.bauplan });
+}
+
+host?.addEventListener("message", (e) => {
+  const m = e.data;
+  if (m.typ === "kis") {
+    kis = m.kis;
+    arenaModel = m.arenaModell;
+    renderPrep();
+  } else if (m.typ === "fortschritt") {
+    const slot = slots[m.slot];
+    slot.info = `${m.text}${m.rest !== undefined ? ` · noch ${Math.floor(m.rest / 60)}:${String(m.rest % 60).padStart(2, "0")}` : ""}`;
+    const el = $(`status_${m.slot}`);
+    if (el) el.textContent = slot.info;
+  } else if (m.typ === "bot" || m.typ === "fehler") {
+    const slot = slots[m.slot];
+    slot.busy = false;
+    if (m.typ === "bot") {
+      const c = compile(m.bauplan, katalog, modus);
+      if (c.fehler.length) {
+        slot.info = `Ungültig, Vorlage bleibt: ${c.fehler[0]}`;
+      } else {
+        slot.bauplan = m.bauplan;
+        slot.info = m.notfall ? `Kein gültiger Bot in der Zeit, Ersatz-Bot (${m.versuche} Versuche)` : `Gebaut in ${m.versuche} Versuch${m.versuche === 1 ? "" : "en"}, ${m.sekunden} s`;
+      }
+    } else {
+      slot.info = `Fehler: ${m.text}`;
+    }
+    nextBuild();
+  }
+});
+send({ typ: "hallo" });
+
 // ------------------------------------------------------------------ Kampf
 let match = null;
 let views = [];
 let seed = Date.now() % 100000;
 let lastChecksums = null;
 let lastSeed = null;
+let lastPlans = null;
 let speed = 1;
 let accumulator = 0;
 let eventIndex = 0;
+let running = false;
 
-function hud() {
-  $("oben").innerHTML = "";
-  const left = specs[0], right = specs[1];
+function hud(specs) {
   const card = (s) => `<div class="bot"><div class="name"><span style="color:${s.farbe}">${s.name}</span><span id="hp_${s.id}"></span></div>
       <div class="balken"><div id="bar_${s.id}" style="background:${s.farbe};width:100%"></div></div>
       <div class="balken energie"><div id="en_${s.id}" style="background:#ffd24a;width:100%"></div></div></div>`;
-  $("oben").innerHTML = card(left) + `<div class="zeit" id="zeit">2:00</div>` + card(right);
+  $("oben").innerHTML = card(specs[0]) + `<div class="mitte"><div class="zeit" id="zeit">2:00</div><div class="grube" id="grube"></div></div>` + card(specs[1]);
 }
 
 function newMatch(useSeed) {
+  const specs = slots.map(slotSpec);
+  if (specs.some((s) => !s)) return;
   for (const v of views) scene.remove(v.root);
   match?.free();
   match = new Match(RAPIER, specs, useSeed);
   eventIndex = 0;
   accumulator = 0;
-  views = specs.map((spec) => {
-    const root = botModels[spec.id].clone(true);
-    shadows(root);
-    const weapon = root.getObjectByName("weapon");
-    scene.add(root);
-    return { spec, root, weapon, base: weapon ? weapon.quaternion.clone() : null };
-  });
+  views = specs.map((spec) => ({ spec, ...buildModel(spec) }));
+  for (const v of views) scene.add(v.root);
+  if (pitCover) pitCover.position.y = pitCover.userData.y0;
   $("ergebnis").style.display = "none";
   $("info").textContent = `Seed ${useSeed}`;
-  hud();
+  hud(specs);
   draw(0);
 }
 
 function draw(dt) {
+  if (!match) return;
   const snap = match.snapshot();
   snap.forEach((b, i) => {
     const v = views[i];
     v.root.position.set(b.p.x, b.p.y, b.p.z);
     v.root.quaternion.set(b.q.x, b.q.y, b.q.z, b.q.w);
+    const art = v.spec.waffe.art;
     if (v.weapon) {
-      if (v.spec.waffe.art === "drehbalken") v.weapon.rotateY(b.spin * dt * 45);
-      else v.weapon.quaternion.copy(v.base).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), b.flip * 0.9));
+      if (art === "drehbalken") v.weapon.rotateY(b.spin * dt * 45);
+      else if (art === "saege") v.weapon.rotateZ(-dt * 40);
+      else if (art === "hammer") v.weapon.rotation.z = v.base * (1 - b.flip);
+      else v.weapon.rotation.z = v.base + b.flip * 0.9;
     }
     $(`hp_${b.id}`).textContent = b.reason ? b.reason : `${b.hp}`;
     $(`bar_${b.id}`).style.width = `${(100 * b.hp) / b.maxHp}%`;
@@ -165,46 +348,61 @@ function draw(dt) {
   });
   const left = Math.max(0, MAX_SECONDS - match.tick / TICK_RATE);
   $("zeit").textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
+  const pit = match.pitCountdown;
+  $("grube").textContent = pit > 0 ? `Grube in ${Math.ceil(pit)} s` : "Grube offen";
+  if (pitCover && match.pitOpen) pitCover.position.y = Math.max(pitCover.userData.y0 - 3.3, pitCover.position.y - dt * 4);
   for (; eventIndex < match.events.length; eventIndex++) {
     const e = match.events[eventIndex];
     const target = views.find((v) => v.spec.id === e.an);
-    if (target) burst(target.root.position.clone().add(new THREE.Vector3(0, 0.5, 0)), e.art === "flip" ? 0xffd24a : 0xfff3c0, e.art === "ko" ? 60 : 24);
+    if (target) {
+      const color = e.art === "flip" ? 0xffd24a : e.art === "saege" ? 0xffa040 : 0xfff3c0;
+      burst(target.root.position.clone().add(new THREE.Vector3(0, 0.5, 0)), color, e.art === "ko" ? 60 : e.art === "saege" ? 6 : 24);
+    }
   }
 }
 
 function showResult() {
   const r = match.result;
-  const winner = specs.find((s) => s.id === r.winner);
+  const winner = match.bots.find((b) => b.spec.id === r.winner)?.spec;
   $("sieger").textContent = winner ? `${winner.name} gewinnt!` : r.how;
   $("sieger").style.color = winner ? winner.farbe : "";
   $("wie").textContent = `${r.how} nach ${(r.tick / TICK_RATE).toFixed(1)} s${r.out.length ? " · " + r.out.join(", ") : ""}`;
   const sum = match.checksums.at(-1);
-  if (lastSeed === match.seed && lastChecksums) {
+  const plans = JSON.stringify(slots.map((s) => s.bauplan));
+  if (lastSeed === match.seed && lastChecksums && lastPlans === plans) {
     const same = JSON.stringify(lastChecksums) === JSON.stringify(match.checksums);
     $("pruefung").textContent = same ? `Replay identisch ✓ (Prüfsumme ${sum})` : `Replay WEICHT AB ✗ (${sum})`;
   } else {
     $("pruefung").textContent = `Prüfsumme ${sum}`;
   }
   lastSeed = match.seed;
+  lastPlans = plans;
   lastChecksums = [...match.checksums];
   $("ergebnis").style.display = "block";
   $("replay").disabled = false;
-  $("start").disabled = false;
   running = false;
+  renderPrep();
 }
 
-let running = false;
-$("start").onclick = () => { newMatch(seed); running = true; $("start").disabled = true; };
-$("neu").onclick = () => { seed = (seed * 48271 + 11) % 100000; lastChecksums = null; newMatch(seed); running = true; $("start").disabled = true; };
-$("replay").onclick = () => { newMatch(lastSeed); running = true; $("start").disabled = true; };
+function begin(useSeed) {
+  newMatch(useSeed);
+  if (!match) return;
+  running = true;
+  renderPrep();
+}
+$("start").onclick = () => begin(seed);
+$("neu").onclick = () => { seed = (seed * 48271 + 11) % 100000; lastChecksums = null; begin(seed); };
+$("replay").onclick = () => begin(lastSeed);
 $("tempo").onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; $("tempo").textContent = `${speed}×`; };
 
+renderPrep();
 newMatch(seed);
-window.arenaDebug = () => ({ match, specs });
+window.arenaDebug = () => ({ match, slots, katalog });
 
 // Kamera schaut weich auf die Mitte zwischen den Bots (nur Optik).
 const focus = new THREE.Vector3();
 function follow() {
+  if (!match) return;
   const alive = views.filter((v, i) => !match.bots[i].reason);
   if (alive.length === 0) return;
   focus.set(0, 0, 0);
@@ -218,7 +416,7 @@ function follow() {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (running && !match.over) {
+  if (running && match && !match.over) {
     accumulator += dt * speed;
     while (accumulator >= 1 / TICK_RATE && !match.over) {
       match.step();

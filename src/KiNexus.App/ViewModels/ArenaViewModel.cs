@@ -1,17 +1,106 @@
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using KiNexus.Core.Arena;
+using KiNexus.Core.Inference;
+using KiNexus.Core.Kis;
 using KiNexus.Core.Paths;
+using Microsoft.Extensions.Logging;
 
 namespace KiNexus.App.ViewModels;
 
 /// <summary>
-/// Tab Arena (Bauplan A0): Roboterkampf in 3D. Die Seite (three.js + Rapier) liegt neben der App in Arena\web,
-/// die Ansicht zeigt sie in WebView2. Der Kampf läuft ganz in der Seite und ist deterministisch (gleicher Seed = gleicher Kampf).
+/// Tab Arena (Bauplan A0/A1): Roboterkampf in 3D. Die Seite (three.js + Rapier) liegt neben der App in Arena\web,
+/// die Ansicht zeigt sie in WebView2. Der Kampf läuft ganz in der Seite und ist deterministisch.
+/// Hier: Nachrichten der Seite beantworten (KI-Liste, Bot bauen lassen).
 /// </summary>
-public sealed class ArenaViewModel(AppPaths paths) : TabViewModel("arena", "Arena", Glyphs.Game)
+public sealed class ArenaViewModel(AppPaths paths, EngineManager engines, IKiRegistry kis, ILogger<ArenaViewModel> logger)
+    : TabViewModel("arena", "Arena", Glyphs.Game)
 {
+    private CancellationTokenSource? _build;
+
     /// <summary>Ordner mit index.html, Bibliotheken und Modellen (wird beim Bauen neben die App kopiert).</summary>
     public string WebFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Arena", "web");
 
     /// <summary>Eigenes WebView2-Profil der Arena (getrennt vom KI-Browser).</summary>
     public string ProfileFolder { get; } = Path.Combine(paths.DataDirectory, "arena", "webview");
+
+    private KiProfile ArenaModel => ArenaBotBuilder.ArenaModel();
+
+    private bool ArenaModelAvailable => File.Exists(paths.Resolve(ArenaModel.BaseModel.Path!));
+
+    /// <summary>Eine Nachricht der Seite. <paramref name="post"/> schickt eine Antwort zurück (als JSON).</summary>
+    public async Task HandleAsync(JsonObject message, Action<JsonObject> post)
+    {
+        switch ((string?)message["typ"])
+        {
+            case "hallo":
+                post(new JsonObject
+                {
+                    ["typ"] = "kis",
+                    ["kis"] = new JsonArray([.. kis.All.Select(k => (JsonNode?)new JsonObject { ["id"] = k.Id, ["name"] = k.DisplayName })]),
+                    ["arenaModell"] = new JsonObject { ["name"] = ArenaModel.DisplayName, ["verfuegbar"] = ArenaModelAvailable },
+                });
+                break;
+            case "abbrechen":
+                _build?.Cancel();
+                break;
+            case "bauen":
+                await BuildAsync(message, post);
+                break;
+        }
+    }
+
+    private async Task BuildAsync(JsonObject message, Action<JsonObject> post)
+    {
+        var slot = (int?)message["slot"] ?? 0;
+        var mode = (string?)message["modus"] == "frei" ? "frei" : "gleich";
+        var kiId = (string?)message["ki"];
+        var ki = kiId == "arena" || mode == "gleich" ? ArenaModel : kis.Find(kiId);
+        if (ki is null || (ki.Id == ArenaModel.Id && !ArenaModelAvailable))
+        {
+            post(Error(slot, ki is null ? "Diese KI gibt es nicht." : $"Das Arena-Modell fehlt: {ArenaModel.BaseModel.Path}"));
+            return;
+        }
+
+        _build?.Dispose();
+        _build = new CancellationTokenSource();
+        var token = _build.Token;
+        try
+        {
+            var catalog = ArenaCatalog.Load(Path.Combine(WebFolder, "katalog.json"));
+            var started = DateTime.UtcNow;
+            var time = ArenaBotBuilder.DefaultTime;
+            var progress = new Progress<string>(text => post(new JsonObject
+            {
+                ["typ"] = "fortschritt", ["slot"] = slot, ["text"] = text,
+                ["rest"] = Math.Max(0, (int)(time - (DateTime.UtcNow - started)).TotalSeconds),
+            }));
+            var builder = new ArenaBotBuilder((request, ct) => engines.StreamAsync(request, new Progress<string>(text => ((IProgress<string>)progress).Report(text)), ct));
+            var result = await Task.Run(() => builder.BuildAsync(ki, catalog, mode, (string?)message["wunsch"] ?? "", message["gegner"] as JsonObject,
+                progress, time, token), token);
+            if (result.Plan is null)
+            {
+                post(Error(slot, $"Kein gültiger Bot in {time.TotalMinutes:0} Minuten ({result.Attempts} Versuche). Die Vorlage kämpft."));
+                return;
+            }
+
+            post(new JsonObject
+            {
+                ["typ"] = "bot", ["slot"] = slot, ["bauplan"] = result.Plan, ["punkte"] = result.Check!.Points, ["masse"] = result.Check.Mass,
+                ["versuche"] = result.Attempts, ["sekunden"] = (int)result.Seconds,
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            post(Error(slot, "Abgebrochen."));
+        }
+        catch (Exception ex) when (ex is InferenceException or IOException or JsonException or InvalidDataException)
+        {
+            logger.LogError(ex, "Arena: Bot bauen fehlgeschlagen.");
+            post(Error(slot, ex.Message));
+        }
+    }
+
+    private static JsonObject Error(int slot, string text) => new() { ["typ"] = "fehler", ["slot"] = slot, ["text"] = text };
 }

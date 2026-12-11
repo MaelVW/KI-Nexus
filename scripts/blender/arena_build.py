@@ -15,6 +15,8 @@ OUT = os.path.join(ROOT, "src", "KiNexus.App", "Arena", "web", "assets")
 os.makedirs(OUT, exist_ok=True)
 
 ARENA_R = 9.0  # Innenradius der Kampffläche
+PIT = 1.5  # halbe Seitenlänge der Grube (wie PIT_HALF in sim.js)
+PIT_DEPTH = 3.0
 
 
 def reset():
@@ -133,8 +135,23 @@ def export(path, objects=None):
 def build_floor(m_floor, m_wall, m_glow, m_line, m_danger):
     """Kampffläche mit Bande: in allen Arenen gleich (die Physik in sim.js rechnet genau damit)."""
     floor = cylinder("Boden", ARENA_R + 0.4, 0.3, (0, 0, -0.15), vertices=96)
+    hole = box("Loch", (2 * PIT, 2 * PIT, 1.0), (0, 0, 0))
+    cut = floor.modifiers.new("Grube", "BOOLEAN")
+    cut.operation = "DIFFERENCE"
+    cut.object = hole
+    bpy.context.view_layer.objects.active = floor
+    bpy.ops.object.modifier_apply(modifier=cut.name)
+    bpy.data.objects.remove(hole)
     finish(floor, m_floor, uv_scale=0.35)
-    finish(ring("Mittelkreis", 1.9, 2.0, 0.002, 0.004), m_line)
+    finish(ring("Mittelkreis", 2.4, 2.5, 0.002, 0.004), m_line)
+    # Grube: Wände, Boden, Leuchtrand und der Deckel (öffnet sich nach einer Minute, die Seite bewegt ihn)
+    m_pit = material("Grube", color=(0.05, 0.05, 0.06, 1), rough=0.9)
+    for i, (sx, sy, x, y) in enumerate(((0.1, 2 * PIT, -PIT - 0.05, 0), (0.1, 2 * PIT, PIT + 0.05, 0), (2 * PIT, 0.1, 0, -PIT - 0.05), (2 * PIT, 0.1, 0, PIT + 0.05))):
+        finish(box(f"Grubenwand_{i}", (sx, sy, PIT_DEPTH), (x, y, -PIT_DEPTH / 2)), m_pit)
+        finish(box(f"Grubenrand_{i}", (sx + (0.02 if sx < 1 else 0.2), sy + (0.02 if sy < 1 else 0.2), 0.02), (x, y, 0.001)), m_glow)
+    finish(box("Grubenboden", (2 * PIT, 2 * PIT, 0.1), (0, 0, -PIT_DEPTH)), m_pit)
+    deckel = box("grube_deckel", (2 * PIT - 0.02, 2 * PIT - 0.02, 0.3), (0, 0, -0.15))
+    finish(deckel, m_danger, bevel=0.01)
     finish(ring("Gefahrenzone", ARENA_R - 0.9, ARENA_R, 0.002, 0.004), m_danger)
     for side in (-1, 1):
         finish(box(f"Startfeld_{side}", (1.6, 1.6, 0.004), (side * 5.5, 0, 0.003)), m_line)
@@ -228,69 +245,60 @@ def build_rome():
 
 
 # ------------------------------------------------------------------ Bots
-def wheels(prefix, length, width, r, mat):
-    for i, (x, y) in enumerate(((length * 0.3, width / 2), (-length * 0.3, width / 2), (length * 0.3, -width / 2), (-length * 0.3, -width / 2))):
-        w = cylinder(f"{prefix}_rad_{i}", r, 0.12, (x, y, r), rot=(math.pi / 2, 0, 0), vertices=24)
-        finish(w, mat, smooth=True)
-
-
-def build_kreisel():
-    """Blauer Bot mit waagrechtem Drehbalken (Spinner). Masse: L 1.0, B 0.8, H 0.3."""
+def build_parts():
+    """Alle Bot-Teile in einer Datei. Die Seite setzt daraus jeden Bot zusammen und färbt den Rumpf in seiner Farbe.
+    Grössen: Rumpf als Einheitskörper (wird skaliert), alles andere in Metern. Vorne ist +X."""
     reset()
-    m_body = material("Kreisel Rumpf", "bot_blau", metal=0.7, rough=0.4)
+    m_body = material("Rumpf", "boden", color=(1, 1, 1, 1), metal=0.6, rough=0.45)
     m_tire = material("Reifen", color=(0.03, 0.03, 0.03, 1), rough=0.9)
-    m_blade = material("Klinge", color=(0.75, 0.75, 0.8, 1), metal=1.0, rough=0.2)
-    m_light = material("Kreisel Licht", color=(0.1, 0.5, 1, 1), emit=(0.1, 0.5, 1, 1), emit_strength=5)
-    body = box("chassis", (1.0, 0.8, 0.3), (0, 0, 0.3))
-    finish(body, m_body, uv_scale=0.8, bevel=0.04)
-    finish(box("chassis_licht", (0.04, 0.5, 0.05), (0.5, 0, 0.36)), m_light)
-    wheels("kreisel", 1.0, 0.92, 0.17, m_tire)
-    hub = cylinder("weapon_nabe", 0.12, 0.12, (0, 0, 0.5), vertices=24)
-    finish(hub, m_blade, smooth=True)
-    blade = box("weapon", (1.3, 0.14, 0.06), (0, 0, 0.55))
-    finish(blade, m_blade, bevel=0.015)
-    hub.parent = blade
-    hub.matrix_parent_inverse = blade.matrix_world.inverted()
-    export(os.path.join(OUT, "bot_kreisel.glb"))
-
-
-def build_keil():
-    """Roter Keil mit Flipper. Masse: L 1.1, B 0.85, H 0.35 hinten, vorne flach."""
-    reset()
-    m_body = material("Keil Rumpf", "bot_rot", metal=0.6, rough=0.5)
-    m_tire = material("Reifen", color=(0.03, 0.03, 0.03, 1), rough=0.9)
-    m_plate = material("Flipper", color=(0.85, 0.75, 0.1, 1), metal=0.9, rough=0.3)
-    m_light = material("Keil Licht", color=(1, 0.15, 0.05, 1), emit=(1, 0.15, 0.05, 1), emit_strength=5)
-    mesh = bpy.data.meshes.new("chassis")
+    m_steel = material("Stahl", color=(0.75, 0.75, 0.8, 1), metal=1.0, rough=0.25)
+    m_yellow = material("Flipper", color=(0.9, 0.75, 0.1, 1), metal=0.8, rough=0.35)
+    m_dark = material("Panzer", "wand", color=(0.6, 0.6, 0.6, 1), metal=0.7, rough=0.5)
+    # Rumpf Quader: Würfel 1 m, Mitte im Ursprung
+    finish(box("rumpf_quader", (1, 1, 1), (0, 0, 0)), m_body, uv_scale=0.8, bevel=0.03)
+    # Rumpf Keil: Einheit, hinten 1 hoch, vorne 0.1, Unterkante bei z=0
+    mesh = bpy.data.meshes.new("rumpf_keil")
     bm = bmesh.new()
-    L, W, H, z0 = 1.1, 0.85, 0.35, 0.12
-    v = [bm.verts.new(p) for p in (
-        (-L / 2, -W / 2, z0), (L / 2, -W / 2, z0), (L / 2, W / 2, z0), (-L / 2, W / 2, z0),
-        (-L / 2, -W / 2, z0 + H), (L / 2 - 0.05, -W / 2, z0 + 0.04), (L / 2 - 0.05, W / 2, z0 + 0.04), (-L / 2, W / 2, z0 + H))]
+    v = [bm.verts.new(p) for p in ((-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0),
+                                    (-0.5, -0.5, 1), (0.45, -0.5, 0.1), (0.45, 0.5, 0.1), (-0.5, 0.5, 1))]
     for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        bm.faces.new([v[i] for i in f])
+        bm.faces.new([v[k] for k in f])
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
-    body = bpy.data.objects.new("chassis", mesh)
-    bpy.context.collection.objects.link(body)
-    finish(body, m_body, uv_scale=0.8, bevel=0.02)
-    finish(box("chassis_licht", (0.04, 0.4, 0.06), (-0.55, 0, 0.4)), m_light)
-    wheels("keil", 0.9, 0.97, 0.15, m_tire)
-    # Flipper: Platte auf der Schräge, Drehpunkt (Ursprung) an der hinteren Kante
-    plate = box("weapon", (0.7, 0.7, 0.03), (0, 0, 0))
+    keil = bpy.data.objects.new("rumpf_keil", mesh)
+    bpy.context.collection.objects.link(keil)
+    finish(keil, m_body, uv_scale=0.8)
+    finish(cylinder("rad", 0.15, 0.12, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=24), m_tire, smooth=True)
+    # Drehbalken mit Nabe
+    blade = box("waffe_drehbalken", (1.3, 0.14, 0.06), (0, 0, 0))
+    finish(blade, m_steel, bevel=0.015)
+    hub = cylinder("drehbalken_nabe", 0.12, 0.12, (0, 0, -0.05), vertices=24)
+    finish(hub, m_steel, smooth=True)
+    hub.parent = blade
+    # Flipper: Platte, Drehpunkt an der hinteren Kante
+    plate = box("waffe_flipper", (0.7, 0.7, 0.03), (0, 0, 0))
     for vert in plate.data.vertices:
-        vert.co.x += 0.35  # Platte reicht vom Drehpunkt 0.7 m nach vorne
-    finish(plate, m_plate, bevel=0.01)
-    slope = math.atan2(H - 0.04, L - 0.05)
-    hinge_x = -0.2
-    plate.location = (hinge_x, 0, z0 + H - (hinge_x + L / 2) * math.tan(slope) + 0.025)
-    plate.rotation_euler = (0, slope, 0)
-    export(os.path.join(OUT, "bot_keil.glb"))
+        vert.co.x += 0.35
+    finish(plate, m_yellow, bevel=0.01)
+    # Hammer: Arm nach vorne (+X), Kopf am Ende, Drehpunkt im Ursprung
+    arm = box("waffe_hammer", (0.75, 0.08, 0.08), (0, 0, 0))
+    for vert in arm.data.vertices:
+        vert.co.x += 0.375
+    finish(arm, m_steel)
+    head = box("hammer_kopf", (0.16, 0.3, 0.22), (0.72, 0, -0.05))
+    finish(head, m_dark, bevel=0.02)
+    head.parent = arm
+    # Kreissäge: senkrechte Scheibe
+    saw = cylinder("waffe_saege", 0.26, 0.025, (0, 0, 0), rot=(math.pi / 2, 0, 0), vertices=32)
+    finish(saw, m_steel, smooth=True)
+    # Panzerplatte (Einheit, wird an die Seiten skaliert) und Aufrichter-Arm
+    finish(box("panzer_platte", (1, 1, 1), (0, 0, 0)), m_dark, uv_scale=0.8, bevel=0.01)
+    finish(box("aufrichter_arm", (0.08, 0.4, 0.05), (0, 0, 0)), m_yellow)
+    export(os.path.join(OUT, "teile.glb"))
 
 
 build_colosseum()
 build_rome()
-build_kreisel()
-build_keil()
+build_parts()
 print("Fertig.")
