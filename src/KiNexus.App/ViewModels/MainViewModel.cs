@@ -144,16 +144,56 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
 
     [ObservableProperty] private KiProfile? _selectedKi;
 
-    [ObservableProperty] private EngineManagerState _engineState;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PowerToolTip))]
+    private EngineManagerState _engineState;
     [ObservableProperty] private string _engineStatus = "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UnloadCommand))]
+    [NotifyPropertyChangedFor(nameof(PowerToolTip))]
     private bool _isModelLoaded;
+
+    /// <summary>Power-Knopf: geladen = entladen, sonst die KI des Chats schon vorab laden (z.B. am Morgen).</summary>
+    public string PowerToolTip => EngineState == EngineManagerState.Loading
+        ? "Modell wird geladen …"
+        : IsModelLoaded
+            ? "Modell entladen: gibt VRAM und RAM sofort frei, z.B. vor dem Gamen"
+            : $"Modell laden: {(Chat.Session.Ki ?? SelectedKi)?.DisplayName ?? "KI"} schon jetzt laden, damit die erste Antwort nicht warten muss";
+
+    /// <summary>Klick auf den Power-Knopf: entladen, wenn ein Modell geladen ist, sonst vorab laden.</summary>
+    [RelayCommand]
+    private async Task TogglePowerAsync()
+    {
+        if (IsModelLoaded)
+        {
+            await UnloadAsync();
+            return;
+        }
+
+        if (EngineState == EngineManagerState.Loading || (Chat.Session.Ki ?? SelectedKi) is not { } ki)
+        {
+            return;
+        }
+
+        try
+        {
+            await _engines.EnsureLoadedAsync(ki, null, _shutdown.Token);
+        }
+        catch (Exception ex) when (ex is InferenceException or OperationCanceledException or System.IO.IOException)
+        {
+            _logger.LogError(ex, "Vorab laden fehlgeschlagen.");
+            EngineStatus = ex.Message;
+        }
+    }
 
     IReadOnlyList<KiProfile> IChatShell.Kis => Kis;
 
-    partial void OnSelectedKiChanged(KiProfile? value) => Chat.Session.Ki = value;
+    partial void OnSelectedKiChanged(KiProfile? value)
+    {
+        Chat.Session.Ki = value;
+        OnPropertyChanged(nameof(PowerToolTip));
+    }
 
     public void SetStyle(ChatStyle style) => Chat.Style = style;
 

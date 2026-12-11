@@ -254,18 +254,39 @@
                         <views:OpenWebUiPanel />
                     </Popup>
                 </Grid>
-                <Button Width="40" Height="36" Padding="0" Command="{Binding UnloadCommand}" AutomationProperties.Name="Modell entladen"
-                        ToolTip="Modell entladen: gibt VRAM und RAM sofort frei, z.B. vor dem Gamen">
+                <!-- Power: geladen = entladen; nicht geladen = Modell vorab laden. Beim Drüberfahren ein runder Knopf in der Akzentfarbe. -->
+                <Button Width="40" Height="36" Padding="0" Command="{Binding TogglePowerCommand}" AutomationProperties.Name="Modell laden oder entladen"
+                        ToolTip="{Binding PowerToolTip}" Cursor="Hand">
                     <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid Background="Transparent">
+                                            <Border Width="32" Height="32" CornerRadius="16" Background="{TemplateBinding Background}" />
+                                            <TextBlock Style="{StaticResource Text.Icon}" Text="{x:Static app:Glyphs.Power}" FontSize="15"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsModelLoaded}" Value="True">
                                     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding EngineState}" Value="Loading">
+                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+                                </Trigger>
                             </Style.Triggers>
                         </Style>
                     </Button.Style>
-                    <TextBlock Style="{StaticResource Text.Icon}" Text="{x:Static app:Glyphs.Power}" />
                 </Button>
                 <Button Style="{StaticResource Button.Ghost}" Width="40" Height="36" Padding="0" Margin="2,0,0,0"
                         Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Einstellungen"
