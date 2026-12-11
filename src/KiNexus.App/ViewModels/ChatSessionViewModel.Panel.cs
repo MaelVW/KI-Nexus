@@ -21,9 +21,9 @@ public sealed partial class ChatSessionViewModel
     /// <summary>Kurz für den Knopf unter dem Eingabefeld: wann Tools nachfragen.</summary>
     public string ConfirmModeText => _settings.Current.Tools.ConfirmMode switch
     {
-        ConfirmModes.Auto => "Fragen: Auto",
-        ConfirmModes.Always => "Fragen: nie",
-        _ => "Fragen: immer",
+        ConfirmModes.Auto => "Nachfragen: Auto",
+        ConfirmModes.Always => "Immer erlauben",
+        _ => "Nachfragen: Manuell",
     };
 
     /// <summary>Wechselt Manuell → Auto → Immer erlauben → Manuell (gilt für alle Chats, wie in den Einstellungen).</summary>

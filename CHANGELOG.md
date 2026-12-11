@@ -7,7 +7,7 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 ## [Unveröffentlicht]
 
 ### Neu
-- **Nachfragen vor Aktionen:** Einstellung für alle Tools (Einstellungen → Tools im Chat und Knopf „Fragen: …“ unter dem Eingabefeld). Manuell = immer fragen, Auto = Harmloses selbst erlauben (Dateien im Arbeitsordner, Code ohne Internet, Bildbearbeitung, Notiz vergessen), Heikles fragen (Kaufen/Senden im Browser, fremde Dateien überschreiben, externe Tools), Immer erlauben = nie fragen. Fragen der KI an dich kommen immer. Was ohne Nachfrage lief, steht in der Tool-Karte („auto“).
+- **Nachfragen vor Aktionen:** Einstellung für alle Tools (Einstellungen → Tools im Chat und Knopf „Nachfragen: …“ unter dem Eingabefeld). Manuell = immer fragen, Auto = Harmloses selbst erlauben (Dateien im Arbeitsordner, Code ohne Internet, Bildbearbeitung, Notiz vergessen), Heikles fragen (Kaufen/Senden im Browser, fremde Dateien überschreiben, externe Tools), Immer erlauben = nie fragen. Fragen der KI an dich kommen immer. Was ohne Nachfrage lief, steht in der Tool-Karte („auto“).
 - **Datei-Änderungen sichtbar:** Die Tool-Karte zeigt geänderte Dateien mit +/− und Diff (grün/rot), auch zugeklappt. Die Bestätigung zeigt den Diff statt nur die ersten 600 Zeichen.
 - **Dateien: ersetzen:** Neues Werkzeug ersetzt eine genaue Textstelle, statt die ganze Datei neu zu schreiben.
 
@@ -15,7 +15,7 @@ Version 1.0.0 = Meilensteine M0 bis M4.
 - **Dateien:** Grössere Dateien wurden beim Schreiben abgeschnitten (Antwort höchstens 4096 Token, jetzt 16'384). Anhängen sichert jetzt auch als .bak.
 
 ### Getestet
-- Build 0/0, alle Unit-Tests grün (neu: Ersetzen, Diff, Modi). In der App selbst noch nicht geprüft.
+- Build 0/0, alle Unit-Tests grün (neu: Ersetzen, Diff, Modi). In der App geprüft: Knopf wechselt den Modus, im Modus Auto ändert die KI eine Datei im Arbeitsordner mit ersetzen ohne Nachfrage, die Tool-Karte zeigt den Diff. Nicht geprüft: Browser-Klicks und externe Tools im Modus Auto.
 
 ## [1.19.1] – 2026-12-03 – Lizenzabfrage für Hunyuan3D
 
