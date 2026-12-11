@@ -1,6 +1,6 @@
 # Bauplan: Mech-Spiel (eigenes Projekt)
 
-**Wunsch von Mael (11.12.2026).** Ein Mech-Spiel nach dem Vorbild der Spielmechanik von MechWarrior 5, ergänzt mit Ideen aus anderen Spielen und eigenen Anpassungen. Du bist der **Pilot**, eine kleine lokale KI ist das **Bordsystem** des Mechs. Status: 💤 geplant, noch nichts gebaut. Arbeitstitel: „KI-Nexus Mech“ (Name noch offen).
+**Wunsch von Mael (11.12.2026).** Ein Mech-Spiel nach dem Vorbild der Spielmechanik von MechWarrior 5, ergänzt mit Ideen aus anderen Spielen und eigenen Anpassungen. Du bist der **Pilot**, eine kleine lokale KI ist das **Bordsystem** des Mechs. Status: 📝 freigegeben, M0 startet. **Projektname: „Lost in Space“**, eigenes Repository (Ordner `C:\Users\mael\ki\Lost-in-Space`).
 
 ## Entscheide (Mael, 11.12.2026)
 
@@ -12,6 +12,9 @@
 | Reihenfolge | Etappen wie vorgeschlagen (siehe unten). **Zuerst allein gegen Computer-Gegner**, Netzspiel mit Freunden später |
 | Steuerung | **Der Mensch steuert selbst** (fahren, Torso, Waffengruppen). **Die KI darf manche Waffensysteme selbst abfeuern** (z.B. Raketen mit Zielerfassung, Abwehrsysteme) |
 | Eingabe | **Primär W/A/S/D + Maus.** **Joystick-Unterstützung wie bei MechWarrior** (Fluggerät/HOTAS) ist erwünscht, aber **sekundär und erst später** |
+| Projektname | **„Lost in Space“**, **eigenes Repository** (Entscheid 11.12.2026) |
+| Mitgeliefertes Modell | **Möglichst klein**, Wahl durch Claude. Weitergeben ist erlaubt, nicht kommerziell (nichts wird verkauft). Lizenz muss Weitergabe erlauben (z.B. Apache 2.0). Vorschlag: **Qwen3 1.7B** (Apache 2.0), notfalls **Qwen3 0.6B**; vor dem Bau Lizenz und Grösse prüfen |
+| KI feuert selbst | **Raketen mit Aufschaltung** und **Raketenabwehr**. Ausserdem verwaltet die KI die **Schildprojektoren** (Schilde) |
 | Name „Atlas“ | **Ein Mech heisst „Atlas“** (Maels Tribut an das Spiel; der Name ist ein allgemeines Wort). Nur der Name, **nicht** das Aussehen, die Werte oder Grafiken des Originals |
 | Urheberrecht | Mechaniken dürfen ähnlich sein. Keine Namen (ausser „Atlas“), Designs, Logos, Grafiken, Texte oder Töne aus MechWarrior/BattleTech. Modelle **selbst in Blender** oder **CC0** (z.B. Quaternius, Kenney, Poly Haven) |
 
@@ -48,7 +51,5 @@ Lokale Modelle brauchen 0.3 bis 3 Sekunden pro Antwort, ein Mech braucht 60 Befe
 
 ## Offen (vor M0 klären)
 
-- Projektname und Ordner (eigenes Repository?).
-- Genaues Modell, Grösse und Lizenz für die Weitergabe mit dem Spiel; wie llama.cpp mitgeliefert wird.
 - Grafikziel für 8 GB VRAM (Spiel und Modell gleichzeitig).
-- Welche Waffen die KI selbst abfeuern darf (Vorschlag: Raketen mit Aufschaltung, Raketenabwehr).
+- Wie llama.cpp mit dem Spiel mitgeliefert wird.
