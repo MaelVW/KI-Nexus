@@ -31,3 +31,7 @@ __pycache__/
 kis/*.json
 
 /python/code/.venv/
+
+# Erweiterungen der Spieler (Elios), lokal
+/mods/
+/mods.aus/

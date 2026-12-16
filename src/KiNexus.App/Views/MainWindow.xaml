@@ -325,6 +325,9 @@
                                         <DataTrigger Binding="{Binding HasIconGeometry}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasIconImage}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
@@ -332,6 +335,8 @@
                         <Path Data="{Binding IconGeometry}" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"
                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"
                               Visibility="{Binding HasIconGeometry, Converter={StaticResource BoolToVisibility}}" />
+                        <Image Source="{Binding IconImage}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"
+                               Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding Title}" />
                     </StackPanel>
                 </DataTemplate>

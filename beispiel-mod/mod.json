@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "notizen",
+  "name": "Notizen",
+  "version": "1.0.0",
+  "author": "Xiruprojekts",
+  "description": "Beispiel-Erweiterung: ein Reiter für schnelle Notizen, auf Wunsch von der KI zusammengefasst.",
+  "game": "ki-nexus",
+  "gameVersion": "1.22.0",
+  "kind": "tab",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "options": [
+    { "id": "schrift", "label": "Schriftgrösse", "type": "number", "min": 10, "max": 28, "default": 15 },
+    { "id": "titel", "label": "Überschrift", "type": "text", "default": "Meine Notizen" }
+  ],
+  "permissions": ["ki"]
+}

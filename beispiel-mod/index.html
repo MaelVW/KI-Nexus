@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Notizen</title>
+<style>
+  body { margin: 0; padding: 24px; background: #08080D; color: #E8E8F0; font-family: "Segoe UI", sans-serif; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+  textarea { width: 100%; height: 50vh; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #2A2A38;
+             background: #12121A; color: #E8E8F0; resize: vertical; }
+  .knoepfe { margin-top: 12px; display: flex; gap: 8px; align-items: center; }
+  button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--akzent); color: #08080D; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { color: #9A9AB0; font-size: 13px; }
+  #antwort { margin-top: 16px; white-space: pre-wrap; color: #C8C8D8; }
+</style>
+</head>
+<body>
+<h1 id="titel">Notizen</h1>
+<textarea id="text" placeholder="Hier schreiben …"></textarea>
+<div class="knoepfe">
+  <button id="zusammenfassen">Von der KI zusammenfassen</button>
+  <span id="status"></span>
+</div>
+<div id="antwort"></div>
+<script>
+  // window.KiNexus stellt KI-Nexus bereit (siehe docs/modding.md).
+  const text = document.getElementById('text');
+  const status = document.getElementById('status');
+  document.documentElement.style.setProperty('--akzent', KiNexus.akzent);
+
+  (async () => {
+    const e = await KiNexus.einstellungen();
+    document.getElementById('titel').textContent = e.titel;
+    text.style.fontSize = e.schrift + 'px';
+    text.value = (await KiNexus.lesen('daten/notizen.txt')) ?? '';
+  })();
+
+  // Nach kurzer Pause im eigenen Ordner speichern.
+  let timer;
+  text.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      await KiNexus.schreiben('daten/notizen.txt', text.value);
+      status.textContent = 'Gespeichert';
+    }, 600);
+  });
+
+  document.getElementById('zusammenfassen').addEventListener('click', async e => {
+    e.target.disabled = true;
+    status.textContent = 'Die KI denkt …';
+    try {
+      document.getElementById('antwort').textContent =
+        await KiNexus.ki(text.value, 'Fasse die Notizen in drei kurzen Punkten auf Deutsch zusammen.');
+      status.textContent = '';
+    } catch (fehler) {
+      status.textContent = fehler.message;
+    } finally {
+      e.target.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

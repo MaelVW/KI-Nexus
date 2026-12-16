@@ -22,6 +22,11 @@ public abstract class TabViewModel(string id, string title, string icon) : Obser
     public virtual Geometry? IconGeometry => null;
 
     public bool HasIconGeometry => IconGeometry is not null;
+
+    /// <summary>Ein Bild als Symbol (z.B. icon.png einer Erweiterung). Null = Glyphe oder Form.</summary>
+    public virtual ImageSource? IconImage => null;
+
+    public bool HasIconImage => IconImage is not null;
 }
 
 /// <summary>Ein Tab, der erst in einem späteren Meilenstein gebaut wird.</summary>

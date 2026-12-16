@@ -9,6 +9,7 @@ using KiNexus.Core.Inference;
 using KiNexus.Core.Kis;
 using KiNexus.Core.Resources;
 using KiNexus.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace KiNexus.App.ViewModels;
@@ -73,6 +74,7 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
             mixer,
             arena,
             .. Modules.AppModules.Loaded.SelectMany(module => module.CreateTabs(services, this)),
+            .. LoadModTabs(services),
         ];
         createHub.Shell = this;
         training.Shell = this;
@@ -119,6 +121,29 @@ public sealed partial class MainViewModel : ObservableObject, IChatShell
     }
 
     public string AppVersion { get; } = AppInfo.Version;
+
+    /// <summary>Erweiterungen, die nicht geladen wurden (für einen Hinweis nach dem Start). Leer = alles gut.</summary>
+    public IReadOnlyList<KiNexus.Core.Mods.ModProblem> ModProblems { get; private set; } = [];
+
+    /// <summary>Erweiterungen aus &lt;KI-Nexus&gt;/mods (Elios, Art "tab") als eigene Reiter, ganz rechts.</summary>
+    private List<TabViewModel> LoadModTabs(IServiceProvider services)
+    {
+        var paths = services.GetRequiredService<KiNexus.Core.Paths.AppPaths>();
+        var scan = KiNexus.Core.Mods.ModLoader.Scan(System.IO.Path.Combine(paths.Root, KiNexus.Core.Mods.ModLoader.FolderName), AppInfo.Version);
+        foreach (var problem in scan.Problems)
+        {
+            _logger.LogWarning("Erweiterung {Folder} nicht geladen: {Reason}", problem.Folder, problem.Reason);
+        }
+
+        foreach (var mod in scan.Mods)
+        {
+            _logger.LogInformation("Erweiterung geladen: {Id} {Version} ({Kind}, Rechte: {Permissions})", mod.Id, mod.Version, mod.Kind, string.Join(", ", mod.Permissions));
+        }
+
+        ModProblems = scan.Problems;
+        var profile = System.IO.Path.Combine(paths.DataDirectory, "mods", "webview");
+        return [.. scan.Mods.Select(mod => (TabViewModel)new ModTabViewModel(mod, profile, _engines, this))];
+    }
 
     public ChatTabViewModel Chat { get; }
 

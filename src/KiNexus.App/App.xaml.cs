@@ -49,6 +49,12 @@ public partial class App : Application
             MainWindow = _services.GetRequiredService<MainWindow>();
             MainWindow.Show();
             Views.QuickWindow.RegisterHotkey(MainWindow, _services);
+            if (MainWindow.DataContext is ViewModels.MainViewModel { ModProblems.Count: > 0 } main)
+            {
+                var lines = string.Join("\n", main.ModProblems.Select(p => $"• {p.Folder}: {p.Reason}"));
+                MessageBox.Show(MainWindow, $"Diese Erweiterungen wurden nicht geladen:\n\n{lines}", "KI-Nexus: Erweiterungen",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         catch (Exception ex)
         {

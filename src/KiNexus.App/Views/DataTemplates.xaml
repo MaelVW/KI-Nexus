@@ -84,6 +84,11 @@
         <views:ArenaView />
     </DataTemplate>
 
+    <!-- Erweiterungen (Elios, Art "tab"): Seite der Erweiterung in WebView2. -->
+    <DataTemplate DataType="{x:Type vm:ModTabViewModel}">
+        <views:ModTabView />
+    </DataTemplate>
+
     <!-- Create-Hub (M3). -->
     <DataTemplate DataType="{x:Type vm:CreateHubViewModel}">
         <views:CreateHubView />
