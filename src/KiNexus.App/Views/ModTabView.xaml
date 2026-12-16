@@ -1,10 +1,9 @@
 <UserControl x:Class="KiNexus.App.Views.ModTabView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
              Background="{DynamicResource Brush.Background}">
-    <Grid>
-        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#08080D" AutomationProperties.Name="Erweiterung" />
+    <!-- WebView2 entsteht im Code: WPF nutzt diese Ansicht für alle Erweiterungs-Reiter, pro Erweiterung braucht es ein neues. -->
+    <Grid x:Name="Root">
         <TextBlock x:Name="Status" Text="Erweiterung wird geladen …" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" />
     </Grid>

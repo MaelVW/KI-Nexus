@@ -6,6 +6,7 @@ using System.Windows.Media;
 using KiNexus.App.ViewModels;
 using KiNexus.Core.Mods;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace KiNexus.App.Views;
 
@@ -19,28 +20,62 @@ public partial class ModTabView : UserControl
     private const string OfflinePolicy =
         "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' data: blob:; form-action 'self'";
 
-    private bool _started;
+    private ModTabViewModel? _shown;
+    private WebView2? _web;
 
     public ModTabView()
     {
         InitializeComponent();
         Loaded += async (_, _) => await StartAsync();
+        // WPF zeigt alle Erweiterungs-Reiter mit derselben Ansicht: Beim Wechsel die Seite der anderen Erweiterung laden.
+        DataContextChanged += async (_, _) =>
+        {
+            if (IsLoaded)
+            {
+                await StartAsync();
+            }
+        };
+        Unloaded += (_, _) => Reset();
+    }
+
+    private void Reset()
+    {
+        if (_web is not null)
+        {
+            Root.Children.Remove(_web);
+            _web.Dispose();
+            _web = null;
+        }
+
+        _shown = null;
+        Status.Text = "Erweiterung wird geladen …";
+        Status.Visibility = Visibility.Visible;
     }
 
     private async Task StartAsync()
     {
-        if (_started || DataContext is not ModTabViewModel vm)
+        if (DataContext is not ModTabViewModel vm || vm == _shown)
         {
             return;
         }
 
-        _started = true;
+        Reset();
+        _shown = vm;
+        var web = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x08, 0x08, 0x0D) };
+        System.Windows.Automation.AutomationProperties.SetName(web, vm.Mod.Name);
+        Root.Children.Insert(0, web);
+        _web = web;
         try
         {
             Directory.CreateDirectory(vm.ProfileFolder);
             var environment = await CoreWebView2Environment.CreateAsync(null, vm.ProfileFolder);
-            await Web.EnsureCoreWebView2Async(environment);
-            var core = Web.CoreWebView2;
+            await web.EnsureCoreWebView2Async(environment);
+            if (_web != web)
+            {
+                return;
+            }
+
+            var core = web.CoreWebView2;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsPasswordAutosaveEnabled = false;
@@ -91,7 +126,7 @@ public partial class ModTabView : UserControl
                 }
             };
             await core.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript(AccentHex()));
-            Web.Source = new Uri(origin + vm.Mod.Entry);
+            web.Source = new Uri(origin + vm.Mod.Entry);
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException
                                        or System.Runtime.InteropServices.COMException or ArgumentException)
