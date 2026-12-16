@@ -6,7 +6,7 @@
   "author": "Xiruprojekts",
   "description": "Beispiel-Erweiterung: ein Reiter für schnelle Notizen, auf Wunsch von der KI zusammengefasst.",
   "game": "ki-nexus",
-  "gameVersion": "1.22.0",
+  "gameVersion": "1.23.0",
   "kind": "tab",
   "entry": "index.html",
   "icon": "icon.png",

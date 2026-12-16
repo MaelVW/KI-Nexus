@@ -26,7 +26,7 @@ KI-Nexus lädt Erweiterungen nach der Elios-Vorgabe (Format 1). Elios installier
   "author": "Name",
   "description": "Ein Reiter für schnelle Notizen.",
   "game": "ki-nexus",
-  "gameVersion": "1.22.0",
+  "gameVersion": "1.23.0",
   "kind": "tab",
   "entry": "index.html",
   "icon": "icon.png",
